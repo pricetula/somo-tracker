@@ -27,15 +27,9 @@ export function StudentsTable() {
   }) => {
     return (
       <>
-        <DropdownMenuItem onSelect={() => {}}>
-          View
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => {}}>
-          Edit
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => {}}>
-          Deactivate
-        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => {}}>View</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => {}}>Edit</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => {}}>Deactivate</DropdownMenuItem>
       </>
     );
   };
@@ -65,6 +59,7 @@ export function StudentsTable() {
   return (
     <div className="w-full">
       <DataTable<Student>
+        id="student-table"
         queryKey={["students"]}
         columns={studentsColumns}
         fetchPage={fetchPage}

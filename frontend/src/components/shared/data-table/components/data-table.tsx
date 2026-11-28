@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useToastManager } from "@/components/ui/toast";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 
 import { useDataTable } from "../hooks/use-data-table";
 import { DataTableToolbar } from "./data-table-toolbar";
@@ -15,6 +17,7 @@ import type { DataTableProps } from "../types";
 import type { RowData } from "@tanstack/react-table";
 
 export function DataTable<T extends RowData>({
+  id,
   queryKey,
   columns,
   fetchPage,
@@ -61,6 +64,7 @@ export function DataTable<T extends RowData>({
     selectionColumnWidth,
     actionsColumnWidth,
   } = useDataTable<T>({
+    id,
     queryKey,
     columns,
     fetchPage,
@@ -176,6 +180,7 @@ export function DataTable<T extends RowData>({
   return (
     <div className="relative flex flex-col h-full border border-background rounded-md bg-background">
       <DataTableToolbar
+        id={id}
         search={search}
         setSearch={setSearch}
         filters={filterConfig}
@@ -225,20 +230,20 @@ export function DataTable<T extends RowData>({
           <DataTableEmpty />
         )}
         {hasMorePages && (
-          <div className="py-4 text-center border-t border-background/50">
-            {isLoadingMore ? (
-              <div className="inline-flex items-center gap-2 text-muted-foreground animate-pulse">
-                Loading more…
-              </div>
-            ) : (
-              <button
-                onClick={loadMore}
-                disabled={isLoadingMore}
-                className="inline-flex items-center gap-2 border border-input rounded-md bg-background px-4 py-2 font-medium hover:bg-accent transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Load more
-              </button>
-            )}
+          <div className="flex justify-center items-center p-4">
+            <Button
+              onClick={loadMore}
+              disabled={isLoadingMore}
+              variant="outline"
+            >
+              {isLoadingMore ? (
+                <span className="flex gap-2">
+                  <Spinner /> Fetching
+                </span>
+              ) : (
+                <span>Load more</span>
+              )}
+            </Button>
           </div>
         )}
       </div>

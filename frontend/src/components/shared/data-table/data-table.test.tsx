@@ -74,6 +74,7 @@ const renderTable = (overrides: Partial<Parameters<typeof DataTable>[0]> = {}) =
 
   const utils = render(
     <DataTable<User>
+      id="test-table"
       columns={testColumns}
       fetchPage={vi.fn(async () => ({ data: mockUsers, nextCursor: null, hasMore: false })) as any}
       getRowId={(row) => row.id}
@@ -218,7 +219,7 @@ describe('DataTable', () => {
     Object.assign(defaultTableApi, { hasMorePages: true, isLoadingMore: true })
     renderTable()
 
-    expect(screen.getByText('Loading more…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /fetching/i })).toBeInTheDocument()
   })
 
   it('keeps existing rows visible while loading more', () => {

@@ -54,6 +54,8 @@ export interface DataTableFilter {
 }
 
 export interface DataTableProps<T extends RowData> {
+  id: string;
+
   queryKey: QueryKey;
 
   columns: ColumnDef<any, T, unknown>[];

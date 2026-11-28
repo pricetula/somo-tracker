@@ -18,6 +18,7 @@ import { Search } from "lucide-react";
 import type { DataTableFilter } from "../types";
 
 interface DataTableToolbarProps {
+  id: string;
   search: string;
   setSearch: (value: string) => void;
   filters: DataTableFilter[];
@@ -28,6 +29,7 @@ interface DataTableToolbarProps {
 }
 
 export function DataTableToolbar({
+  id,
   search,
   setSearch,
   filters,
@@ -67,11 +69,17 @@ export function DataTableToolbar({
 
   const hasFilters = filters.length > 0;
 
+  const searchId = `${id}-search`;
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-end sm:gap-4 gap-3 border-b border-background pb-2">
-      <div className="flex mb-1 bg-input/20 items-center gap-1 rounded-md border border-input px-2 focus-within:ring-2 focus-within:ring-ring/30">
+      <label
+        id={searchId}
+        className="flex mb-1 bg-input/20 items-center gap-1 rounded-md border border-input px-2 focus-within:ring-2 focus-within:ring-ring/30"
+      >
         <Search className="size-4 text-muted-foreground" />
         <Input
+          id={searchId}
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           placeholder="Search…"
@@ -79,7 +87,7 @@ export function DataTableToolbar({
           style={{ background: "transparent" }}
           className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6.5"
         />
-      </div>
+      </label>
 
       {hasFilters && (
         <div className="mt-3 sm:mt-0 sm:w-[260px] space-y-2">

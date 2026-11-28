@@ -131,6 +131,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -161,6 +162,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -186,6 +188,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -234,6 +237,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -273,6 +277,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -302,6 +307,7 @@ describe("useDataTable", () => {
 
     const { result: result2 } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -334,6 +340,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -368,6 +375,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -395,6 +403,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -422,6 +431,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [
           { id: "name", header: "Name", meta: { width: "200px" } },
@@ -459,6 +469,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -497,6 +508,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,
@@ -540,6 +552,7 @@ describe("useDataTable", () => {
 
     const { result } = renderHook(() =>
       useDataTable<{ id: string }>({
+        id: "test-table",
         queryKey: ["test"],
         columns: [],
         fetchPage: mockFetchPage,

@@ -2,15 +2,15 @@
 
 ## Metadata
 
-| Field | Value |
-|-------|-------|
-| id | ADR-0027 |
-| title | Reusable Server-Driven DataTable |
-| status | accepted |
-| date | 2026-11-26 |
-| author | frontend, backend |
-| deciders | frontend, backend |
-| relates_to | |
+| Field      | Value                            |
+| ---------- | -------------------------------- |
+| id         | ADR-0027                         |
+| title      | Reusable Server-Driven DataTable |
+| status     | accepted                         |
+| date       | 2026-11-26                       |
+| author     | frontend, backend                |
+| deciders   | frontend, backend                |
+| relates_to |                                  |
 
 ## Status
 
@@ -32,13 +32,13 @@ The shared component will own the common data lifecycle and table interactions. 
 
 ### Technology responsibilities
 
-| Technology | Responsibility |
-|------------|----------------|
-| TanStack Query | Data fetching, caching, infinite queries and mutations |
-| TanStack Table | Column definitions, sorting, filtering state and row selection |
-| TanStack Virtual | Efficient rendering of large loaded datasets |
-| shadcn/ui | Table controls, dialogs, dropdowns, toolbars and other UI primitives |
-| Next.js | Application routing and client/server component boundaries |
+| Technology       | Responsibility                                                       |
+| ---------------- | -------------------------------------------------------------------- |
+| TanStack Query   | Data fetching, caching, infinite queries and mutations               |
+| TanStack Table   | Column definitions, sorting, filtering state and row selection       |
+| TanStack Virtual | Efficient rendering of large loaded datasets                         |
+| shadcn/ui        | Table controls, dialogs, dropdowns, toolbars and other UI primitives |
+| Next.js          | Application routing and client/server component boundaries           |
 
 ### Pagination
 
@@ -61,7 +61,40 @@ The virtualizer controls rendering, not backend pagination.
 
 The backend must provide deterministic ordering and stable cursor semantics.
 
-### Row virtualization
+### 2.3 Loading states
+
+**Decision: Skeletons render inside DataTableBody, headers always visible.**
+
+Loading states use shadcn `<Skeleton>` primitives rendered directly inside `DataTableBody`:
+
+**Initial load** (`isInitialLoading`):
+
+- `DataTableToolbar` and `DataTableHeader` are always visible.
+- Only the row section renders skeletons: 5 rows matching the column grid,
+  cell borders, and sticky column structure (selection + actions columns).
+- Previously loaded rows (none on first load) are not replaced — there are none.
+- No centered "Loading records…" text; skeletons provide the visual feedback.
+
+**Load more** (`isLoadingMore` while data exists):
+
+- Previously loaded data rows remain visible in `DataTableBody`.
+- 5 skeleton rows stack **below** the existing data rows.
+- The "Loading more…" text appears in the load-more bar beneath the skeletons.
+- When the page arrives, skeletons unmount and `DataTableBody` renders all rows
+  (old + new).
+
+Skeleton rows mirror `DataTableBody` exactly:
+
+- Same `gridTemplateColumns` from `columnWidths`.
+- Same cell borders (`border-r border-border`) and row borders (`border-b border-border`).
+- Same padding (`px-4 py-3`).
+- Same sticky selection column (with `<Skeleton>` instead of `<Checkbox>`).
+- Same sticky actions column (with `<Skeleton>` instead of dropdown menu).
+
+The standalone `DataTableLoading` and `DataTableSkeleton` components have been removed.
+All loading UI lives inside `DataTableBody` via `renderRowsLoading()`.
+
+### 2.3 Row virtualization
 
 Use TanStack Virtual to render only the rows needed for the current viewport and its overscan region.
 
@@ -308,15 +341,15 @@ The shared component provides the rendering location and row context, not resour
 
 ## Alternatives Considered
 
-| Alternative | Pros | Cons | Why rejected |
-|-------------|------|------|--------------|
-| Per-resource table implementations (duplicate table logic per page) | Simple initially, no shared abstraction needed | High duplication, inconsistent behavior, slow to add new pages | Rejected — does not scale across many resources |
-| Client-side pagination (load all records upfront) | No cursor complexity, instant navigation after load | Poor performance on large datasets, excessive memory | Rejected — datasets can be large |
-| Exact total count in every response | Simple UI for "X of Y" indicators | Expensive count queries on large tables | Rejected — count is optional per ADR |
-| Optimistic deletion | Faster perceived deletion | Complex rollback on failure, partial success handling harder | Rejected — defer to future |
-| Multi-column sorting | More flexible sorting | More complex cursor and backend logic | Rejected — single-column sufficient initially |
-| Traditional page-number pagination | Familiar UI pattern | Less efficient than cursor pagination for large datasets | Rejected — cursor chosen |
-| Generic advanced filter builder | Users can build arbitrary filters | Significant complexity, not needed initially | Rejected — resource-defined filters sufficient |
+| Alternative                                                         | Pros                                                | Cons                                                           | Why rejected                                    |
+| ------------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------- |
+| Per-resource table implementations (duplicate table logic per page) | Simple initially, no shared abstraction needed      | High duplication, inconsistent behavior, slow to add new pages | Rejected — does not scale across many resources |
+| Client-side pagination (load all records upfront)                   | No cursor complexity, instant navigation after load | Poor performance on large datasets, excessive memory           | Rejected — datasets can be large                |
+| Exact total count in every response                                 | Simple UI for "X of Y" indicators                   | Expensive count queries on large tables                        | Rejected — count is optional per ADR            |
+| Optimistic deletion                                                 | Faster perceived deletion                           | Complex rollback on failure, partial success handling harder   | Rejected — defer to future                      |
+| Multi-column sorting                                                | More flexible sorting                               | More complex cursor and backend logic                          | Rejected — single-column sufficient initially   |
+| Traditional page-number pagination                                  | Familiar UI pattern                                 | Less efficient than cursor pagination for large datasets       | Rejected — cursor chosen                        |
+| Generic advanced filter builder                                     | Users can build arbitrary filters                   | Significant complexity, not needed initially                   | Rejected — resource-defined filters sufficient  |
 
 ## Consequences
 
@@ -356,13 +389,13 @@ Example:
 
 Supported parameters:
 
-| Parameter | Description |
-|-----------|-------------|
-| `limit` | Requested page size |
-| `cursor` | Opaque pagination cursor |
-| `search` | Search query |
-| `sort` | Whitelisted sortable field |
-| `order` | `asc` or `desc` |
+| Parameter        | Description                         |
+| ---------------- | ----------------------------------- |
+| `limit`          | Requested page size                 |
+| `cursor`         | Opaque pagination cursor            |
+| `search`         | Search query                        |
+| `sort`           | Whitelisted sortable field          |
+| `order`          | `asc` or `desc`                     |
 | Resource filters | Resource-specific filter parameters |
 
 Example:
@@ -525,7 +558,6 @@ components/
             ├── data-table-toolbar.tsx
             ├── data-table-selection-sheet.tsx
             ├── data-table-delete-dialog.tsx
-            ├── data-table-loading.tsx
             ├── data-table-empty.tsx
             └── data-table-error.tsx
         ├── hooks/
@@ -591,6 +623,12 @@ The implementation is considered successful when:
 14. Changing sorting preserves selection.
 15. The component does not depend on exact total record counts.
 16. Backend authorization is enforced independently of frontend state.
+17. During initial load, `DataTableToolbar` and `DataTableHeader` remain visible;
+    only the row section renders shadcn `<Skeleton>` rows inside `DataTableBody`.
+18. During load more, previously loaded data rows remain visible and skeleton rows
+    stack below them inside `DataTableBody`.
+19. Skeleton rows match the exact grid, borders, padding, and sticky column
+    structure of real data rows.
 
 ### Implementation principle
 

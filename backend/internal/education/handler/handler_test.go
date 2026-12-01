@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"database/sql"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -59,6 +60,85 @@ func (m *mockEduStore) ListEducationSystemGradingBands(ctx context.Context, educ
 func (m *mockEduStore) ListEducationSystemSubjects(ctx context.Context, educationSystemID uuid.UUID) ([]storegen.ListEducationSystemSubjectsRow, error) {
 	args := m.Called(ctx, educationSystemID)
 	return args.Get(0).([]storegen.ListEducationSystemSubjectsRow), args.Error(1)
+}
+
+// School configuration
+
+func (m *mockEduStore) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.GetSchoolsByUserRow, error) {
+	args := m.Called(ctx, userID)
+	return args.Get(0).([]storegen.GetSchoolsByUserRow), args.Error(1)
+}
+
+func (m *mockEduStore) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storegen.GetSchoolByIDRow, error) {
+	args := m.Called(ctx, schoolID)
+	return args.Get(0).(*storegen.GetSchoolByIDRow), args.Error(1)
+}
+
+func (m *mockEduStore) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, schoolType, languageOfInstruction string) error {
+	args := m.Called(ctx, schoolID, name, schoolType, languageOfInstruction)
+	return args.Error(0)
+}
+
+func (m *mockEduStore) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID) (*storegen.SchoolGradingScale, error) {
+	args := m.Called(ctx, schoolID)
+	return args.Get(0).(*storegen.SchoolGradingScale), args.Error(1)
+}
+
+func (m *mockEduStore) ListSchoolGradingBands(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolGradingBand, error) {
+	args := m.Called(ctx, schoolID)
+	return args.Get(0).([]storegen.SchoolGradingBand), args.Error(1)
+}
+
+func (m *mockEduStore) UpsertSchoolGradingScale(ctx context.Context, schoolID, educationSystemID uuid.UUID, name string, isDefault, isActive bool) (*storegen.SchoolGradingScale, error) {
+	args := m.Called(ctx, schoolID, educationSystemID, name, isDefault, isActive)
+	return args.Get(0).(*storegen.SchoolGradingScale), args.Error(1)
+}
+
+func (m *mockEduStore) UpsertSchoolGradingBand(ctx context.Context, scaleID uuid.UUID, grade, scaleType string, rubricLevel sql.NullString, minScore, maxScore string, sortOrder int32) (*storegen.SchoolGradingBand, error) {
+	args := m.Called(ctx, scaleID, grade, scaleType, rubricLevel, minScore, maxScore, sortOrder)
+	return args.Get(0).(*storegen.SchoolGradingBand), args.Error(1)
+}
+
+func (m *mockEduStore) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolSubject, error) {
+	args := m.Called(ctx, schoolID)
+	return args.Get(0).([]storegen.SchoolSubject), args.Error(1)
+}
+
+func (m *mockEduStore) UpsertSchoolSubject(ctx context.Context, schoolID, educationLevelID uuid.UUID, code, name string, isCompulsory, isActive bool) (*storegen.SchoolSubject, error) {
+	args := m.Called(ctx, schoolID, educationLevelID, code, name, isCompulsory, isActive)
+	return args.Get(0).(*storegen.SchoolSubject), args.Error(1)
+}
+
+// Academic years and terms
+
+func (m *mockEduStore) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.AcademicYear, error) {
+	args := m.Called(ctx, schoolID, yearLabel, startDate, endDate, isActive)
+	return args.Get(0).(*storegen.AcademicYear), args.Error(1)
+}
+
+func (m *mockEduStore) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error) {
+	args := m.Called(ctx, schoolID)
+	return args.Get(0).([]storegen.AcademicYear), args.Error(1)
+}
+
+func (m *mockEduStore) UpdateAcademicYear(ctx context.Context, yearID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
+	args := m.Called(ctx, yearID, yearLabel, startDate, endDate, isActive)
+	return args.Error(0)
+}
+
+func (m *mockEduStore) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) (*storegen.AcademicTerm, error) {
+	args := m.Called(ctx, schoolID, academicYearID, termName, startDate, endDate, sortOrder)
+	return args.Get(0).(*storegen.AcademicTerm), args.Error(1)
+}
+
+func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicTerm, error) {
+	args := m.Called(ctx, schoolID)
+	return args.Get(0).([]storegen.AcademicTerm), args.Error(1)
+}
+
+func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
+	args := m.Called(ctx, termID, termName, startDate, endDate, sortOrder)
+	return args.Error(0)
 }
 
 func newTestHandlerWithStore(mockStore *mockEduStore) *Handler {

@@ -96,6 +96,11 @@ FROM schools s
 JOIN user_schools us ON us.school_id = s.id AND us.organization_id = s.organization_id
 WHERE us.user_id = $1 AND us.status = 'ACTIVE' AND s.deleted_at IS NULL;
 
+-- name: GetUserSchoolByID :one
+SELECT us.id, us.organization_id, us.user_id, us.school_id, us.role, us.status, us.created_at, us.revoked_at
+FROM user_schools us
+WHERE us.user_id = $1 AND us.school_id = $2 AND us.status = 'ACTIVE' AND us.revoked_at IS NULL;
+
 -- name: GetSchoolByID :one
 SELECT s.id, s.organization_id, s.name, s.country_id, s.education_system_id,
        s.school_type, s.language_of_instruction, s.registration_number,
@@ -178,8 +183,14 @@ ORDER BY ay.start_date DESC;
 
 -- name: UpdateAcademicYear :exec
 UPDATE academic_years
-SET year_label = $2, start_date = $3, end_date = $4, is_active = $5, updated_at = NOW()
-WHERE id = $1 AND deleted_at IS NULL;
+SET year_label = $3, start_date = $4, end_date = $5, is_active = $6, updated_at = NOW()
+WHERE id = $1 AND school_id = $2 AND deleted_at IS NULL;
+
+-- name: GetAcademicYearByID :one
+SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
+       ay.is_active, ay.created_at, ay.updated_at
+FROM academic_years ay
+WHERE ay.id = $1 AND ay.deleted_at IS NULL;
 
 -- name: CreateAcademicTerm :one
 INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
@@ -195,5 +206,5 @@ ORDER BY at.sort_order;
 
 -- name: UpdateAcademicTerm :exec
 UPDATE academic_terms
-SET term_name = $2, start_date = $3, end_date = $4, sort_order = $5
-WHERE id = $1;
+SET term_name = $3, start_date = $4, end_date = $5, sort_order = $6
+WHERE id = $1 AND school_id = $2;

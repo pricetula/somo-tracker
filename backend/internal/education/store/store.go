@@ -60,6 +60,18 @@ func (s *Store) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]store
 	return s.q.GetSchoolsByUser(ctx, userID)
 }
 
+// GetUserSchoolByID returns the user's membership on a school, used for authorization checks.
+func (s *Store) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
+	us, err := s.q.GetUserSchoolByID(ctx, storegen.GetUserSchoolByIDParams{
+		UserID: userID,
+		SchoolID: schoolID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &us, nil
+}
+
 // GetSchoolByID returns a single school by ID.
 func (s *Store) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storegen.GetSchoolByIDRow, error) {
 	row, err := s.q.GetSchoolByID(ctx, schoolID)
@@ -169,15 +181,25 @@ func (s *Store) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]st
 	return s.q.ListAcademicYears(ctx, schoolID)
 }
 
-// UpdateAcademicYear updates an academic year.
-func (s *Store) UpdateAcademicYear(ctx context.Context, yearID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
+// UpdateAcademicYear updates an academic year, scoped to the given school.
+func (s *Store) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
 	return s.q.UpdateAcademicYear(ctx, storegen.UpdateAcademicYearParams{
 		ID:         yearID,
+		SchoolID:   schoolID,
 		YearLabel:  yearLabel,
 		StartDate:  startDate,
 		EndDate:    endDate,
 		IsActive:   isActive,
 	})
+}
+
+// GetAcademicYearByID returns an academic year by ID, used for ownership checks.
+func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.AcademicYear, error) {
+	year, err := s.q.GetAcademicYearByID(ctx, yearID)
+	if err != nil {
+		return nil, err
+	}
+	return &year, nil
 }
 
 // CreateAcademicTerm creates a new academic term for a school.
@@ -201,13 +223,14 @@ func (s *Store) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]st
 	return s.q.ListAcademicTerms(ctx, schoolID)
 }
 
-// UpdateAcademicTerm updates an academic term.
-func (s *Store) UpdateAcademicTerm(ctx context.Context, termID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
+// UpdateAcademicTerm updates an academic term, scoped to the given school.
+func (s *Store) UpdateAcademicTerm(ctx context.Context, termID, schoolID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
 	return s.q.UpdateAcademicTerm(ctx, storegen.UpdateAcademicTermParams{
-		ID:         termID,
-		TermName:   termName,
-		StartDate:  startDate,
-		EndDate:    endDate,
-		SortOrder:  sortOrder,
+		ID:        termID,
+		SchoolID:  schoolID,
+		TermName:  termName,
+		StartDate: startDate,
+		EndDate:   endDate,
+		SortOrder: sortOrder,
 	})
 }

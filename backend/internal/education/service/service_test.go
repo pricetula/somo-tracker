@@ -65,6 +65,11 @@ func (m *mockEduStore) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) (
 	return args.Get(0).([]storegen.GetSchoolsByUserRow), args.Error(1)
 }
 
+func (m *mockEduStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
+	args := m.Called(ctx, userID, schoolID)
+	return args.Get(0).(*storegen.UserSchool), args.Error(1)
+}
+
 func (m *mockEduStore) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storegen.GetSchoolByIDRow, error) {
 	args := m.Called(ctx, schoolID)
 	return args.Get(0).(*storegen.GetSchoolByIDRow), args.Error(1)
@@ -117,8 +122,13 @@ func (m *mockEduStore) ListAcademicYears(ctx context.Context, schoolID uuid.UUID
 	return args.Get(0).([]storegen.AcademicYear), args.Error(1)
 }
 
-func (m *mockEduStore) UpdateAcademicYear(ctx context.Context, yearID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
-	args := m.Called(ctx, yearID, yearLabel, startDate, endDate, isActive)
+func (m *mockEduStore) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.AcademicYear, error) {
+	args := m.Called(ctx, yearID)
+	return args.Get(0).(*storegen.AcademicYear), args.Error(1)
+}
+
+func (m *mockEduStore) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
+	args := m.Called(ctx, yearID, schoolID, yearLabel, startDate, endDate, isActive)
 	return args.Error(0)
 }
 
@@ -132,8 +142,8 @@ func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID
 	return args.Get(0).([]storegen.AcademicTerm), args.Error(1)
 }
 
-func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
-	args := m.Called(ctx, termID, termName, startDate, endDate, sortOrder)
+func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID, schoolID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
+	args := m.Called(ctx, termID, schoolID, termName, startDate, endDate, sortOrder)
 	return args.Error(0)
 }
 

@@ -28,29 +28,26 @@ export function useSchools() {
   });
 }
 
-export function useSchool(schoolId: string) {
+export function useSchool() {
   return useQuery({
-    queryKey: schoolKeys.detail(schoolId),
-    queryFn: () => getSchool(schoolId),
-    enabled: !!schoolId,
+    queryKey: schoolKeys.detail(),
+    queryFn: () => getSchool(),
     staleTime: 5 * 60 * 1000,
   });
 }
 
-export function useSchoolSubjects(schoolId: string) {
+export function useSchoolSubjects() {
   return useQuery({
-    queryKey: schoolKeys.subjects(schoolId),
-    queryFn: () => getSchoolSubjects(schoolId),
-    enabled: !!schoolId,
+    queryKey: schoolKeys.subjects(),
+    queryFn: () => getSchoolSubjects(),
     staleTime: 5 * 60 * 1000,
   });
 }
 
-export function useAcademicYears(schoolId: string) {
+export function useAcademicYears() {
   return useQuery({
-    queryKey: schoolKeys.academicYears(schoolId),
-    queryFn: () => listAcademicYears(schoolId),
-    enabled: !!schoolId,
+    queryKey: schoolKeys.academicYears(),
+    queryFn: () => listAcademicYears(),
     staleTime: 5 * 60 * 1000,
   });
 }
@@ -59,10 +56,10 @@ export function useUpdateSchool() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ schoolId, input }: { schoolId: string; input: { name: string; schoolType?: string; languageOfInstruction?: string } }) =>
-      updateSchool(schoolId, input),
-    onSuccess: (_, { schoolId }) => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.detail(schoolId) });
+    mutationFn: (input: { name: string; schoolType?: string; languageOfInstruction?: string }) =>
+      updateSchool(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.detail() });
       queryClient.invalidateQueries({ queryKey: schoolKeys.list() });
     },
   });
@@ -72,10 +69,10 @@ export function useUpdateSchoolGradingBands() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ schoolId, bands }: { schoolId: string; bands: GradingBandInput[] }) =>
-      updateSchoolGradingBands(schoolId, bands),
-    onSuccess: (_, { schoolId }) => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.detail(schoolId) });
+    mutationFn: (bands: GradingBandInput[]) =>
+      updateSchoolGradingBands(bands),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.detail() });
     },
   });
 }
@@ -84,11 +81,11 @@ export function useUpsertSchoolSubject() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ schoolId, subjects }: { schoolId: string; subjects: SchoolSubjectInput[] }) =>
-      upsertSchoolSubject(schoolId, subjects),
-    onSuccess: (_, { schoolId }) => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.subjects(schoolId) });
-      queryClient.invalidateQueries({ queryKey: schoolKeys.detail(schoolId) });
+    mutationFn: (subjects: SchoolSubjectInput[]) =>
+      upsertSchoolSubject(subjects),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.subjects() });
+      queryClient.invalidateQueries({ queryKey: schoolKeys.detail() });
     },
   });
 }
@@ -97,11 +94,11 @@ export function useCreateAcademicYear() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ schoolId, input }: { schoolId: string; input: AcademicYearInput }) =>
-      createAcademicYear(schoolId, input),
-    onSuccess: (_, { schoolId }) => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.academicYears(schoolId) });
-      queryClient.invalidateQueries({ queryKey: schoolKeys.detail(schoolId) });
+    mutationFn: (input: AcademicYearInput) =>
+      createAcademicYear(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.academicYears() });
+      queryClient.invalidateQueries({ queryKey: schoolKeys.detail() });
     },
   });
 }
@@ -110,11 +107,11 @@ export function useUpdateAcademicYear() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ schoolId, yearId, input }: { schoolId: string; yearId: string; input: AcademicYearInput }) =>
-      updateAcademicYear(schoolId, yearId, input),
-    onSuccess: (_, { schoolId }) => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.academicYears(schoolId) });
-      queryClient.invalidateQueries({ queryKey: schoolKeys.detail(schoolId) });
+    mutationFn: ({ yearId, input }: { yearId: string; input: AcademicYearInput }) =>
+      updateAcademicYear(yearId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.academicYears() });
+      queryClient.invalidateQueries({ queryKey: schoolKeys.detail() });
     },
   });
 }
@@ -123,11 +120,11 @@ export function useCreateAcademicTerm() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ schoolId, yearId, input }: { schoolId: string; yearId: string; input: AcademicTermInput }) =>
-      createAcademicTerm(schoolId, yearId, input),
-    onSuccess: (_, { schoolId, yearId }) => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.academicYears(schoolId) });
-      queryClient.invalidateQueries({ queryKey: schoolKeys.detail(schoolId) });
+    mutationFn: ({ yearId, input }: { yearId: string; input: AcademicTermInput }) =>
+      createAcademicTerm(yearId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.academicYears() });
+      queryClient.invalidateQueries({ queryKey: schoolKeys.detail() });
     },
   });
 }
@@ -136,11 +133,11 @@ export function useUpdateAcademicTerm() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ schoolId, yearId, termId, input }: { schoolId: string; yearId: string; termId: string; input: AcademicTermInput }) =>
-      updateAcademicTerm(schoolId, yearId, termId, input),
-    onSuccess: (_, { schoolId }) => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.academicYears(schoolId) });
-      queryClient.invalidateQueries({ queryKey: schoolKeys.detail(schoolId) });
+    mutationFn: ({ yearId, termId, input }: { yearId: string; termId: string; input: AcademicTermInput }) =>
+      updateAcademicTerm(yearId, termId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.academicYears() });
+      queryClient.invalidateQueries({ queryKey: schoolKeys.detail() });
     },
   });
 }

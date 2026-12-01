@@ -234,3 +234,30 @@ export async function updateAcademicTerm(
     throw new Error("Failed to update academic term");
   }
 }
+
+export async function listAcademicTerms(
+  yearId: string,
+): Promise<{ data: AcademicTerm[]; nextCursor: string | null; hasMore: boolean }> {
+  const res = await fetch(
+    `/api/education/schools/academic-years/${yearId}/terms`,
+    {
+      method: "GET",
+      credentials: "include",
+    },
+  );
+
+  if (!res.ok) {
+    throw new Error("Failed to fetch academic terms");
+  }
+
+  const raw = await res.json();
+  const terms = (Array.isArray(raw) ? raw : []).map((t: any) =>
+    mapAcademicTerm(t),
+  );
+
+  return {
+    data: terms,
+    nextCursor: null,
+    hasMore: false,
+  };
+}

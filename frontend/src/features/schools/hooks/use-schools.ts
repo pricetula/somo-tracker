@@ -4,6 +4,7 @@ import {
   createAcademicYear,
   getSchool,
   getSchoolSubjects,
+  listAcademicTerms,
   listAcademicYears,
   listSchools,
   updateAcademicYear,
@@ -48,6 +49,15 @@ export function useAcademicYears() {
   return useQuery({
     queryKey: schoolKeys.academicYears(),
     queryFn: () => listAcademicYears(),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useAcademicTerms(yearId: string) {
+  return useQuery({
+    queryKey: [...schoolKeys.academicYears(), "terms", yearId],
+    queryFn: () => listAcademicTerms(yearId),
+    enabled: !!yearId,
     staleTime: 5 * 60 * 1000,
   });
 }

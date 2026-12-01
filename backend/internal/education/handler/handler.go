@@ -475,6 +475,47 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 	return c.Status(http.StatusCreated).JSON(term)
 }
 
+// @Summary      List academic terms
+// @Description  Get all academic terms for an academic year
+// @Tags         schools
+// @Produce      json
+// @Param        yearId path string true "Academic Year ID"
+// @Success      200 {object} []service.AcademicTermResponse
+// @Failure      400 {object} map[string]interface{}
+// @Failure      404 {object} map[string]interface{}
+// @Router       /api/v1/schools/academic-years/{yearId}/terms [get]
+func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	yearID := c.Params("yearId")
+	if yearID == "" {
+		return apperr.New(apperr.INVALID_REQUEST, "academic year ID required")
+	}
+
+	parsedYearID, err := uuid.Parse(yearID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid academic year ID")
+	}
+
+	// Verify the academic year belongs to the active school (BOLA check)
+	year, err := h.svc.Store().GetAcademicYearByID(c.Context(), parsedYearID)
+	if err != nil {
+		return apperr.New(apperr.NOT_FOUND, "academic year not found")
+	}
+	if year.SchoolID != schoolID {
+		return apperr.New(apperr.INVALID_REQUEST, "academic year does not belong to this school")
+	}
+
+	terms, err := h.svc.Store().ListAcademicTerms(c.Context(), schoolID)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(terms)
+}
+
 // @Summary      Update academic term
 // @Description  Update an academic term for the active school
 // @Tags         schools
@@ -558,6 +599,7 @@ func (h *Handler) RegisterRoutes(edu fiber.Router) {
 	schools.Get("/academic-years", h.ListAcademicYears)
 	schools.Post("/academic-years", h.CreateAcademicYear)
 	schools.Put("/academic-years/:yearId", h.UpdateAcademicYear)
+	schools.Get("/academic-years/:yearId/terms", h.ListAcademicTerms)
 	schools.Post("/academic-years/:yearId/terms", h.CreateAcademicTerm)
 	schools.Put("/academic-years/:yearId/terms/:termId", h.UpdateAcademicTerm)
 }

@@ -339,6 +339,13 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, orgName,
 		return apperr.Wrap(apperr.INTERNAL_ERROR, "add user to school", err)
 	}
 
+	// Seed per-school configuration if education system is specified
+	if educationSystemID.Valid {
+		if err := s.store.SeedSchoolConfig(ctx, school.ID, educationSystemID.UUID); err != nil {
+			return apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
+		}
+	}
+
 	// Upgrade all temporary sessions for this user to full
 	if err := s.store.UpdateSessionType(ctx, userID); err != nil {
 		return apperr.Wrap(apperr.INTERNAL_ERROR, "upgrade session", err)

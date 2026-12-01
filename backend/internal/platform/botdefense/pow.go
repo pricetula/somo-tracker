@@ -148,14 +148,18 @@ func (p *PoWProvider) RiskScore(ctx context.Context, signals BaselineSignals) (i
 // generateChallengeID creates a unique challenge ID.
 func generateChallengeID() string {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic(fmt.Sprintf("generate challenge ID: %v", err))
+	}
 	return hex.EncodeToString(b)
 }
 
 // generateSeed creates a random seed for PoW.
 func generateSeed() string {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic(fmt.Sprintf("generate seed: %v", err))
+	}
 	return base64.StdEncoding.EncodeToString(b)
 }
 

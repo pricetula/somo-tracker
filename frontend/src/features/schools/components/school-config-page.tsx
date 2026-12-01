@@ -254,6 +254,7 @@ export function SchoolConfigPage({ schoolId }: SchoolConfigPageProps) {
             endDate: y.endDate,
             isActive: y.isActive,
           })) as AcademicYear[]}
+
           onSave={handleSaveAcademicYears}
           isPending={
             updateAcademicYearMutation.isPending ||

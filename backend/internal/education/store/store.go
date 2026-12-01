@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	storegen "somotracker/internal/auth/store/gen"
@@ -52,3 +54,160 @@ func (s *Store) ListEducationSystemSubjects(ctx context.Context, educationSystem
 	return s.q.ListEducationSystemSubjects(ctx, educationSystemID)
 }
 
+
+// GetSchoolsByUser returns all schools for a user.
+func (s *Store) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.GetSchoolsByUserRow, error) {
+	return s.q.GetSchoolsByUser(ctx, userID)
+}
+
+// GetSchoolByID returns a single school by ID.
+func (s *Store) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storegen.GetSchoolByIDRow, error) {
+	row, err := s.q.GetSchoolByID(ctx, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// UpdateSchool updates basic school info.
+func (s *Store) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, schoolType, languageOfInstruction string) error {
+	return s.q.UpdateSchool(ctx, storegen.UpdateSchoolParams{
+		ID:                   schoolID,
+		Name:                 name,
+		SchoolType:           sql.NullString{String: schoolType, Valid: schoolType != ""},
+		LanguageOfInstruction: sql.NullString{String: languageOfInstruction, Valid: languageOfInstruction != ""},
+	})
+}
+
+// GetSchoolGradingScale returns the active grading scale for a school.
+func (s *Store) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID) (*storegen.SchoolGradingScale, error) {
+	scale, err := s.q.GetSchoolGradingScale(ctx, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &scale, nil
+}
+
+// ListSchoolGradingBands returns all grading bands for a school's active scale.
+func (s *Store) ListSchoolGradingBands(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolGradingBand, error) {
+	return s.q.ListSchoolGradingBands(ctx, schoolID)
+}
+
+// UpsertSchoolGradingScale creates or updates a school grading scale.
+func (s *Store) UpsertSchoolGradingScale(ctx context.Context, schoolID, educationSystemID uuid.UUID, name string, isDefault, isActive bool) (*storegen.SchoolGradingScale, error) {
+	scale, err := s.q.UpsertSchoolGradingScale(ctx, storegen.UpsertSchoolGradingScaleParams{
+		SchoolID:          schoolID,
+		EducationSystemID: educationSystemID,
+		Name:              name,
+		IsDefault:         isDefault,
+		IsActive:          isActive,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &scale, nil
+}
+
+// UpsertSchoolGradingBand creates or updates a school grading band.
+func (s *Store) UpsertSchoolGradingBand(ctx context.Context, scaleID uuid.UUID, grade, scaleType string, rubricLevel sql.NullString, minScore, maxScore string, sortOrder int32) (*storegen.SchoolGradingBand, error) {
+	band, err := s.q.UpsertSchoolGradingBand(ctx, storegen.UpsertSchoolGradingBandParams{
+		SchoolGradingScaleID: scaleID,
+		Grade:                grade,
+		ScaleType:            scaleType,
+		RubricLevel:          rubricLevel,
+		MinScore:             minScore,
+		MaxScore:             maxScore,
+		SortOrder:            sortOrder,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &band, nil
+}
+
+// GetSchoolSubjects returns all active subjects for a school.
+func (s *Store) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolSubject, error) {
+	return s.q.GetSchoolSubjects(ctx, schoolID)
+}
+
+// UpsertSchoolSubject creates or updates a school subject.
+func (s *Store) UpsertSchoolSubject(ctx context.Context, schoolID, educationLevelID uuid.UUID, code, name string, isCompulsory, isActive bool) (*storegen.SchoolSubject, error) {
+	subject, err := s.q.UpsertSchoolSubject(ctx, storegen.UpsertSchoolSubjectParams{
+		SchoolID:         schoolID,
+		EducationLevelID: educationLevelID,
+		Code:             code,
+		Name:             name,
+		IsCompulsory:     isCompulsory,
+		IsActive:         isActive,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &subject, nil
+}
+
+// CreateAcademicYear creates a new academic year for a school.
+func (s *Store) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.AcademicYear, error) {
+	year, err := s.q.CreateAcademicYear(ctx, storegen.CreateAcademicYearParams{
+		SchoolID:   schoolID,
+		YearLabel:  yearLabel,
+		StartDate:  startDate,
+		EndDate:    endDate,
+		IsActive:   isActive,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &year, nil
+}
+
+// ListAcademicYears returns all academic years for a school.
+func (s *Store) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error) {
+	return s.q.ListAcademicYears(ctx, schoolID)
+}
+
+// UpdateAcademicYear updates an academic year.
+func (s *Store) UpdateAcademicYear(ctx context.Context, yearID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
+	return s.q.UpdateAcademicYear(ctx, storegen.UpdateAcademicYearParams{
+		ID:         yearID,
+		YearLabel:  yearLabel,
+		StartDate:  startDate,
+		EndDate:    endDate,
+		IsActive:   isActive,
+	})
+}
+
+// CreateAcademicTerm creates a new academic term for a school.
+func (s *Store) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) (*storegen.AcademicTerm, error) {
+	term, err := s.q.CreateAcademicTerm(ctx, storegen.CreateAcademicTermParams{
+		SchoolID:        schoolID,
+		AcademicYearID:  academicYearID,
+		TermName:        termName,
+		StartDate:       startDate,
+		EndDate:         endDate,
+		SortOrder:       sortOrder,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &term, nil
+}
+
+// ListAcademicTerms returns all academic terms for a school.
+func (s *Store) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicTerm, error) {
+	return s.q.ListAcademicTerms(ctx, schoolID)
+}
+
+// UpdateAcademicTerm updates an academic term.
+func (s *Store) UpdateAcademicTerm(ctx context.Context, termID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
+	return s.q.UpdateAcademicTerm(ctx, storegen.UpdateAcademicTermParams{
+		ID:         termID,
+		TermName:   termName,
+		StartDate:  startDate,
+		EndDate:    endDate,
+		SortOrder:  sortOrder,
+	})
+}

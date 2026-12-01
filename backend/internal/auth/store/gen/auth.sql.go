@@ -13,6 +13,80 @@ import (
 	"github.com/google/uuid"
 )
 
+const createAcademicTerm = `-- name: CreateAcademicTerm :one
+INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort_order, created_at
+`
+
+type CreateAcademicTermParams struct {
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
+}
+
+func (q *Queries) CreateAcademicTerm(ctx context.Context, arg CreateAcademicTermParams) (AcademicTerm, error) {
+	row := q.db.QueryRowContext(ctx, createAcademicTerm,
+		arg.SchoolID,
+		arg.AcademicYearID,
+		arg.TermName,
+		arg.StartDate,
+		arg.EndDate,
+		arg.SortOrder,
+	)
+	var i AcademicTerm
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.AcademicYearID,
+		&i.TermName,
+		&i.StartDate,
+		&i.EndDate,
+		&i.SortOrder,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createAcademicYear = `-- name: CreateAcademicYear :one
+INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, school_id, year_label, start_date, end_date, is_active, created_at, updated_at
+`
+
+type CreateAcademicYearParams struct {
+	SchoolID  uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+}
+
+func (q *Queries) CreateAcademicYear(ctx context.Context, arg CreateAcademicYearParams) (AcademicYear, error) {
+	row := q.db.QueryRowContext(ctx, createAcademicYear,
+		arg.SchoolID,
+		arg.YearLabel,
+		arg.StartDate,
+		arg.EndDate,
+		arg.IsActive,
+	)
+	var i AcademicYear
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.YearLabel,
+		&i.StartDate,
+		&i.EndDate,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createEmailOutbox = `-- name: CreateEmailOutbox :one
 INSERT INTO email_outbox (challenge_id, message_type, status, encrypted_payload)
 VALUES ($1, 'otp', 'pending', $2)
@@ -419,6 +493,113 @@ func (q *Queries) GetOrganizationsByUser(ctx context.Context, id uuid.UUID) ([]O
 	return items, nil
 }
 
+const getSchoolByID = `-- name: GetSchoolByID :one
+SELECT s.id, s.organization_id, s.name, s.country_id, s.education_system_id,
+       s.school_type, s.language_of_instruction, s.registration_number,
+       s.status, s.created_at, s.updated_at, s.deleted_at
+FROM schools s
+WHERE s.id = $1 AND s.deleted_at IS NULL
+`
+
+type GetSchoolByIDRow struct {
+	ID                    uuid.UUID
+	OrganizationID        uuid.UUID
+	Name                  string
+	CountryID             uuid.NullUUID
+	EducationSystemID     uuid.NullUUID
+	SchoolType            sql.NullString
+	LanguageOfInstruction sql.NullString
+	RegistrationNumber    sql.NullString
+	Status                SchoolStatus
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	DeletedAt             sql.NullTime
+}
+
+func (q *Queries) GetSchoolByID(ctx context.Context, id uuid.UUID) (GetSchoolByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getSchoolByID, id)
+	var i GetSchoolByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.Name,
+		&i.CountryID,
+		&i.EducationSystemID,
+		&i.SchoolType,
+		&i.LanguageOfInstruction,
+		&i.RegistrationNumber,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getSchoolGradingScale = `-- name: GetSchoolGradingScale :one
+SELECT sgs.id, sgs.school_id, sgs.education_system_id, sgs.name,
+       sgs.is_default, sgs.is_active, sgs.created_at, sgs.updated_at
+FROM school_grading_scales sgs
+WHERE sgs.school_id = $1 AND sgs.is_active = TRUE
+LIMIT 1
+`
+
+func (q *Queries) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID) (SchoolGradingScale, error) {
+	row := q.db.QueryRowContext(ctx, getSchoolGradingScale, schoolID)
+	var i SchoolGradingScale
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.EducationSystemID,
+		&i.Name,
+		&i.IsDefault,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getSchoolSubjects = `-- name: GetSchoolSubjects :many
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at
+FROM school_subjects ss
+WHERE ss.school_id = $1 AND ss.is_active = TRUE
+ORDER BY ss.code
+`
+
+func (q *Queries) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]SchoolSubject, error) {
+	rows, err := q.db.QueryContext(ctx, getSchoolSubjects, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SchoolSubject
+	for rows.Next() {
+		var i SchoolSubject
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.EducationLevelID,
+			&i.Code,
+			&i.Name,
+			&i.IsCompulsory,
+			&i.IsActive,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getSchoolsByUser = `-- name: GetSchoolsByUser :many
 SELECT s.id, s.organization_id, s.name, s.status, s.created_at, s.updated_at, s.deleted_at
 FROM schools s
@@ -554,6 +735,130 @@ func (q *Queries) InvalidateChallengesByEmail(ctx context.Context, emailNormaliz
 	return err
 }
 
+const listAcademicTerms = `-- name: ListAcademicTerms :many
+SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
+       at.end_date, at.sort_order, at.created_at
+FROM academic_terms at
+WHERE at.school_id = $1
+ORDER BY at.sort_order
+`
+
+func (q *Queries) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]AcademicTerm, error) {
+	rows, err := q.db.QueryContext(ctx, listAcademicTerms, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AcademicTerm
+	for rows.Next() {
+		var i AcademicTerm
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.AcademicYearID,
+			&i.TermName,
+			&i.StartDate,
+			&i.EndDate,
+			&i.SortOrder,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAcademicYears = `-- name: ListAcademicYears :many
+SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
+       ay.is_active, ay.created_at, ay.updated_at
+FROM academic_years ay
+WHERE ay.school_id = $1 AND ay.deleted_at IS NULL
+ORDER BY ay.start_date DESC
+`
+
+func (q *Queries) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]AcademicYear, error) {
+	rows, err := q.db.QueryContext(ctx, listAcademicYears, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AcademicYear
+	for rows.Next() {
+		var i AcademicYear
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.YearLabel,
+			&i.StartDate,
+			&i.EndDate,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSchoolGradingBands = `-- name: ListSchoolGradingBands :many
+SELECT sgb.id, sgb.school_grading_scale_id, sgb.grade, sgb.scale_type,
+       sgb.rubric_level, sgb.min_score, sgb.max_score, sgb.sort_order,
+       sgb.created_at, sgb.updated_at
+FROM school_grading_bands sgb
+JOIN school_grading_scales sgs ON sgs.id = sgb.school_grading_scale_id
+WHERE sgs.school_id = $1 AND sgs.is_active = TRUE
+ORDER BY sgb.sort_order
+`
+
+func (q *Queries) ListSchoolGradingBands(ctx context.Context, schoolID uuid.UUID) ([]SchoolGradingBand, error) {
+	rows, err := q.db.QueryContext(ctx, listSchoolGradingBands, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SchoolGradingBand
+	for rows.Next() {
+		var i SchoolGradingBand
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolGradingScaleID,
+			&i.Grade,
+			&i.ScaleType,
+			&i.RubricLevel,
+			&i.MinScore,
+			&i.MaxScore,
+			&i.SortOrder,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markChallengeUsed = `-- name: MarkChallengeUsed :exec
 UPDATE login_challenges
 SET used_at = NOW()
@@ -562,6 +867,56 @@ WHERE id = $1 AND used_at IS NULL
 
 func (q *Queries) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, markChallengeUsed, id)
+	return err
+}
+
+const updateAcademicTerm = `-- name: UpdateAcademicTerm :exec
+UPDATE academic_terms
+SET term_name = $2, start_date = $3, end_date = $4, sort_order = $5
+WHERE id = $1
+`
+
+type UpdateAcademicTermParams struct {
+	ID        uuid.UUID
+	TermName  string
+	StartDate time.Time
+	EndDate   time.Time
+	SortOrder int32
+}
+
+func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTermParams) error {
+	_, err := q.db.ExecContext(ctx, updateAcademicTerm,
+		arg.ID,
+		arg.TermName,
+		arg.StartDate,
+		arg.EndDate,
+		arg.SortOrder,
+	)
+	return err
+}
+
+const updateAcademicYear = `-- name: UpdateAcademicYear :exec
+UPDATE academic_years
+SET year_label = $2, start_date = $3, end_date = $4, is_active = $5, updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+type UpdateAcademicYearParams struct {
+	ID        uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+}
+
+func (q *Queries) UpdateAcademicYear(ctx context.Context, arg UpdateAcademicYearParams) error {
+	_, err := q.db.ExecContext(ctx, updateAcademicYear,
+		arg.ID,
+		arg.YearLabel,
+		arg.StartDate,
+		arg.EndDate,
+		arg.IsActive,
+	)
 	return err
 }
 
@@ -578,6 +933,32 @@ type UpdateOrganizationParams struct {
 
 func (q *Queries) UpdateOrganization(ctx context.Context, arg UpdateOrganizationParams) error {
 	_, err := q.db.ExecContext(ctx, updateOrganization, arg.Name, arg.ID)
+	return err
+}
+
+const updateSchool = `-- name: UpdateSchool :exec
+UPDATE schools
+SET name = $2,
+    school_type = $3,
+    language_of_instruction = $4,
+    updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+type UpdateSchoolParams struct {
+	ID                    uuid.UUID
+	Name                  string
+	SchoolType            sql.NullString
+	LanguageOfInstruction sql.NullString
+}
+
+func (q *Queries) UpdateSchool(ctx context.Context, arg UpdateSchoolParams) error {
+	_, err := q.db.ExecContext(ctx, updateSchool,
+		arg.ID,
+		arg.Name,
+		arg.SchoolType,
+		arg.LanguageOfInstruction,
+	)
 	return err
 }
 
@@ -606,4 +987,135 @@ type UpdateUserParams struct {
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) error {
 	_, err := q.db.ExecContext(ctx, updateUser, arg.Name, arg.ID)
 	return err
+}
+
+const upsertSchoolGradingBand = `-- name: UpsertSchoolGradingBand :one
+INSERT INTO school_grading_bands (school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (school_grading_scale_id, grade) DO UPDATE SET
+  scale_type = EXCLUDED.scale_type,
+  rubric_level = EXCLUDED.rubric_level,
+  min_score = EXCLUDED.min_score,
+  max_score = EXCLUDED.max_score,
+  sort_order = EXCLUDED.sort_order,
+  updated_at = NOW()
+RETURNING id, school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order, created_at, updated_at
+`
+
+type UpsertSchoolGradingBandParams struct {
+	SchoolGradingScaleID uuid.UUID
+	Grade                string
+	ScaleType            string
+	RubricLevel          sql.NullString
+	MinScore             string
+	MaxScore             string
+	SortOrder            int32
+}
+
+func (q *Queries) UpsertSchoolGradingBand(ctx context.Context, arg UpsertSchoolGradingBandParams) (SchoolGradingBand, error) {
+	row := q.db.QueryRowContext(ctx, upsertSchoolGradingBand,
+		arg.SchoolGradingScaleID,
+		arg.Grade,
+		arg.ScaleType,
+		arg.RubricLevel,
+		arg.MinScore,
+		arg.MaxScore,
+		arg.SortOrder,
+	)
+	var i SchoolGradingBand
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolGradingScaleID,
+		&i.Grade,
+		&i.ScaleType,
+		&i.RubricLevel,
+		&i.MinScore,
+		&i.MaxScore,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertSchoolGradingScale = `-- name: UpsertSchoolGradingScale :one
+INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (school_id, name) DO UPDATE SET
+  is_default = EXCLUDED.is_default,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id, school_id, education_system_id, name, is_default, is_active, created_at, updated_at
+`
+
+type UpsertSchoolGradingScaleParams struct {
+	SchoolID          uuid.UUID
+	EducationSystemID uuid.UUID
+	Name              string
+	IsDefault         bool
+	IsActive          bool
+}
+
+func (q *Queries) UpsertSchoolGradingScale(ctx context.Context, arg UpsertSchoolGradingScaleParams) (SchoolGradingScale, error) {
+	row := q.db.QueryRowContext(ctx, upsertSchoolGradingScale,
+		arg.SchoolID,
+		arg.EducationSystemID,
+		arg.Name,
+		arg.IsDefault,
+		arg.IsActive,
+	)
+	var i SchoolGradingScale
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.EducationSystemID,
+		&i.Name,
+		&i.IsDefault,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertSchoolSubject = `-- name: UpsertSchoolSubject :one
+INSERT INTO school_subjects (school_id, education_level_id, code, name, is_compulsory, is_active)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (school_id, education_level_id, code) DO UPDATE SET
+  name = EXCLUDED.name,
+  is_compulsory = EXCLUDED.is_compulsory,
+  is_active = EXCLUDED.is_active
+RETURNING id, school_id, education_level_id, code, name, is_compulsory, is_active, created_at
+`
+
+type UpsertSchoolSubjectParams struct {
+	SchoolID         uuid.UUID
+	EducationLevelID uuid.UUID
+	Code             string
+	Name             string
+	IsCompulsory     bool
+	IsActive         bool
+}
+
+func (q *Queries) UpsertSchoolSubject(ctx context.Context, arg UpsertSchoolSubjectParams) (SchoolSubject, error) {
+	row := q.db.QueryRowContext(ctx, upsertSchoolSubject,
+		arg.SchoolID,
+		arg.EducationLevelID,
+		arg.Code,
+		arg.Name,
+		arg.IsCompulsory,
+		arg.IsActive,
+	)
+	var i SchoolSubject
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.EducationLevelID,
+		&i.Code,
+		&i.Name,
+		&i.IsCompulsory,
+		&i.IsActive,
+		&i.CreatedAt,
+	)
+	return i, err
 }

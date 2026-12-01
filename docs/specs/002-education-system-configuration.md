@@ -192,6 +192,36 @@ Concrete grade/year names within a level for this school. Seeded from `education
 | grade_number | INT | Numeric sequence within the level |
 | is_active | BOOL | Whether this grade year is offered |
 
+### `school_grading_scales`
+
+School-specific override of the education system default grading scale. Seeded when a school is created with an `education_system_id`; school admin may override grades/bands for their school only.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID | Primary key |
+| school_id | UUID | References `schools.id` |
+| education_system_id | UUID | References `education_systems.id` |
+| name | TEXT | e.g. "School Default Grading Scale" |
+| is_default | BOOL | Whether this is the school's default scale |
+| is_active | BOOL | Whether this scale is active |
+
+### `school_grading_bands`
+
+School-specific grade bands within a school grading scale. Supports both percentage-based and rubric-based grading. Normalized rows only — no JSONB.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID | Primary key |
+| school_grading_scale_id | UUID | References `school_grading_scales.id` |
+| grade | TEXT | e.g. "A", "B+", "EE1", "ME1" |
+| scale_type | TEXT | `percentage` or `rubric`. Default `percentage`. |
+| rubric_level | TEXT | When `scale_type='rubric'`: e.g. `EE1`, `ME1`. NULL for percentage scales. |
+| min_score | DECIMAL | Inclusive lower bound |
+| max_score | DECIMAL | Inclusive upper bound |
+| sort_order | INT | Ordering within the scale |
+
+---
+
 ### `streams`
 
 A class/stream within a grade year (e.g. "Grade 4 East", "Form 2 Blue").

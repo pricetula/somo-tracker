@@ -408,6 +408,30 @@ type School struct {
 	RegistrationNumber    sql.NullString
 }
 
+type SchoolGradingBand struct {
+	ID                   uuid.UUID
+	SchoolGradingScaleID uuid.UUID
+	Grade                string
+	ScaleType            string
+	RubricLevel          sql.NullString
+	MinScore             string
+	MaxScore             string
+	SortOrder            int32
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
+type SchoolGradingScale struct {
+	ID                uuid.UUID
+	SchoolID          uuid.UUID
+	EducationSystemID uuid.UUID
+	Name              string
+	IsDefault         bool
+	IsActive          bool
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type SchoolSubject struct {
 	ID               uuid.UUID
 	SchoolID         uuid.UUID

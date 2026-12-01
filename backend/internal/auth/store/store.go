@@ -98,6 +98,8 @@ func (s *Store) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, 
 
 // SeedSchoolConfig seeds per-school configuration based on the education system.
 // It is idempotent: safe to re-run on an existing school.
+// Seeds: grade_years, school_subjects, streams, classes, academic_years,
+// academic_terms, school_grading_scales, school_grading_bands.
 func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
 	tx, err := s.pool.StdlibDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -233,6 +235,91 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		)
 		if err != nil {
 			return fmt.Errorf("insert academic term %s: %w", term.name, err)
+		}
+	}
+
+	// 7. Seed school grading scale from the education system default
+	var systemScaleID uuid.UUID
+	err = tx.QueryRowContext(ctx,
+		`SELECT id FROM grading_scales
+		 WHERE education_system_id = $1 AND school_id IS NULL
+		 LIMIT 1`,
+		educationSystemID,
+	).Scan(&systemScaleID)
+	if err != nil && err != sql.ErrNoRows {
+		return fmt.Errorf("find system grading scale: %w", err)
+	}
+
+	if err == nil {
+		var schoolScaleID uuid.UUID
+		err := tx.QueryRowContext(ctx,
+			`INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
+			 VALUES ($1, $2, $3, $4, $5)
+			 RETURNING id`,
+			schoolID, educationSystemID, "School Default Grading Scale", true, true,
+		).Scan(&schoolScaleID)
+		if err != nil {
+			return fmt.Errorf("insert school grading scale: %w", err)
+		}
+
+		// 8. Copy grading bands from system scale to school scale
+		var bandID uuid.UUID
+		err = tx.QueryRowContext(ctx,
+			`SELECT id FROM grading_bands
+			 WHERE grading_scale_id = $1
+			 ORDER BY sort_order LIMIT 1`,
+			systemScaleID,
+		).Scan(&bandID)
+		if err == nil {
+			// Get all bands from the system scale
+			type band struct {
+				grade        string
+				scaleType    string
+				rubricLevel  *string
+				minScore     float64
+				maxScore     float64
+				sortOrder    int
+			}
+			var bands []band
+			rows, err := tx.QueryContext(ctx,
+				`SELECT grade, scale_type, rubric_level, min_score, max_score, sort_order
+				 FROM grading_bands
+				 WHERE grading_scale_id = $1
+				 ORDER BY sort_order`,
+				systemScaleID,
+			)
+			if err != nil {
+				return fmt.Errorf("query system grading bands: %w", err)
+			}
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var b band
+				var rubricLevel sql.NullString
+				if err := rows.Scan(&b.grade, &b.scaleType, &rubricLevel, &b.minScore, &b.maxScore, &b.sortOrder); err != nil {
+					return fmt.Errorf("scan grading band: %w", err)
+				}
+				if rubricLevel.Valid {
+					b.rubricLevel = &rubricLevel.String
+				}
+				bands = append(bands, b)
+			}
+
+			for _, b := range bands {
+				var rubricLevel interface{}
+				if b.rubricLevel != nil {
+					rubricLevel = *b.rubricLevel
+				}
+				_, err := tx.ExecContext(ctx,
+					`INSERT INTO school_grading_bands (school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order)
+					 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+					schoolScaleID, b.grade, b.scaleType, rubricLevel, b.minScore, b.maxScore, b.sortOrder,
+				)
+				if err != nil {
+					return fmt.Errorf("insert school grading band %s: %w", b.grade, err)
+				}
+			}
+		} else if err != sql.ErrNoRows {
+			return fmt.Errorf("query system grading bands: %w", err)
 		}
 	}
 

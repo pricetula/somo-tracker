@@ -22,6 +22,7 @@ type StoreInterface interface {
 
 	// School configuration
 	GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.GetSchoolsByUserRow, error)
+	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error)
 	GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storegen.GetSchoolByIDRow, error)
 	UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, schoolType, languageOfInstruction string) error
 	GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID) (*storegen.SchoolGradingScale, error)
@@ -32,8 +33,9 @@ type StoreInterface interface {
 	UpsertSchoolSubject(ctx context.Context, schoolID, educationLevelID uuid.UUID, code, name string, isCompulsory, isActive bool) (*storegen.SchoolSubject, error)
 	CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.AcademicYear, error)
 	ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error)
-	UpdateAcademicYear(ctx context.Context, yearID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error
+	GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.AcademicYear, error)
+	UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error
 	CreateAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) (*storegen.AcademicTerm, error)
 	ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicTerm, error)
-	UpdateAcademicTerm(ctx context.Context, termID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error
+	UpdateAcademicTerm(ctx context.Context, termID, schoolID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error
 }

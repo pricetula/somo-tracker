@@ -564,104 +564,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schools/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get school configuration
-         * @description Get a school with its full configuration
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description School ID */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["service.SchoolConfigResponse"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            [key: string]: unknown;
-                        };
-                    };
-                };
-            };
-        };
-        /**
-         * Update school
-         * @description Update basic school information
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description School ID */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            /** @description School update request */
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            [key: string]: unknown;
-                        };
-                    };
-                };
-                /** @description Bad Request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            [key: string]: unknown;
-                        };
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/schools/{id}/academic-years": {
+    "/api/v1/schools/academic-years": {
         parameters: {
             query?: never;
             header?: never;
@@ -670,16 +573,13 @@ export interface paths {
         };
         /**
          * List academic years
-         * @description Get all academic years for a school
+         * @description Get all academic years for the active school
          */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    /** @description School ID */
-                    id: string;
-                };
+                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -709,16 +609,13 @@ export interface paths {
         put?: never;
         /**
          * Create academic year
-         * @description Create a new academic year for a school
+         * @description Create a new academic year for the active school
          */
         post: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    /** @description School ID */
-                    id: string;
-                };
+                path?: never;
                 cookie?: never;
             };
             /** @description Academic year request */
@@ -756,7 +653,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schools/{id}/academic-years/{yearId}": {
+    "/api/v1/schools/academic-years/{yearId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -766,15 +663,13 @@ export interface paths {
         get?: never;
         /**
          * Update academic year
-         * @description Update an academic year
+         * @description Update an academic year for the active school
          */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description School ID */
-                    id: string;
                     /** @description Academic Year ID */
                     yearId: string;
                 };
@@ -818,26 +713,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schools/{id}/academic-years/{yearId}/terms": {
+    "/api/v1/schools/academic-years/{yearId}/terms": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List academic terms
+         * @description Get all academic terms for an academic year
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Academic Year ID */
+                    yearId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["service.AcademicTermResponse"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
         put?: never;
         /**
          * Create academic term
-         * @description Create a new academic term for a school
+         * @description Create a new academic term for the active school
          */
         post: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description School ID */
-                    id: string;
                     /** @description Academic Year ID */
                     yearId: string;
                 };
@@ -878,7 +819,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schools/{id}/academic-years/{yearId}/terms/{termId}": {
+    "/api/v1/schools/academic-years/{yearId}/terms/{termId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -888,15 +829,13 @@ export interface paths {
         get?: never;
         /**
          * Update academic term
-         * @description Update an academic term
+         * @description Update an academic term for the active school
          */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description School ID */
-                    id: string;
                     /** @description Academic Year ID */
                     yearId: string;
                     /** @description Term ID */
@@ -942,7 +881,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schools/{id}/grading-bands": {
+    "/api/v1/schools/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get school configuration
+         * @description Get the active school with its full configuration
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["service.SchoolConfigResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        /**
+         * Update school
+         * @description Update basic school information for the active school
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description School update request */
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/schools/grading-bands": {
         parameters: {
             query?: never;
             header?: never;
@@ -952,16 +993,13 @@ export interface paths {
         get?: never;
         /**
          * Update grading bands
-         * @description Update grading bands for a school's active grading scale
+         * @description Update grading bands for the active school's grading scale
          */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    /** @description School ID */
-                    id: string;
-                };
+                path?: never;
                 cookie?: never;
             };
             /** @description Grading bands */
@@ -1002,7 +1040,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/schools/{id}/subjects": {
+    "/api/v1/schools/subjects": {
         parameters: {
             query?: never;
             header?: never;
@@ -1011,16 +1049,13 @@ export interface paths {
         };
         /**
          * Get school subjects
-         * @description Get all active subjects for a school
+         * @description Get all active subjects for the active school
          */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    /** @description School ID */
-                    id: string;
-                };
+                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -1049,16 +1084,13 @@ export interface paths {
         };
         /**
          * Upsert school subject
-         * @description Create or update a school subject
+         * @description Create or update a school subject for the active school
          */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path: {
-                    /** @description School ID */
-                    id: string;
-                };
+                path?: never;
                 cookie?: never;
             };
             /** @description School subject */

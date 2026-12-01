@@ -9,15 +9,20 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import {
   useSchool,
+  useAcademicYears,
+  useCreateAcademicYear,
+  useUpdateAcademicYear,
   useUpdateSchool,
   useUpdateSchoolGradingBands,
   useUpsertSchoolSubject,
   type School,
   type GradingBand,
   type SchoolSubject,
+  type AcademicYear,
 } from "@/features/schools";
 import { GradingBandsEditor } from "./grading-bands-editor";
 import { SubjectsEditor } from "./subjects-editor";
+import { AcademicYearsEditor } from "./academic-years-editor";
 
 const schoolUpdateSchema = z.object({
   name: z.string().min(1, "School name is required"),
@@ -26,14 +31,17 @@ const schoolUpdateSchema = z.object({
 });
 
 interface SchoolConfigPageProps {
-  schoolId: string;
+  schoolId?: string;
 }
 
 export function SchoolConfigPage({ schoolId }: SchoolConfigPageProps) {
-  const { data: schoolData, isPending: schoolPending } = useSchool(schoolId);
+  const { data: schoolData, isPending: schoolPending } = useSchool();
   const updateSchoolMutation = useUpdateSchool();
   const updateGradingBandsMutation = useUpdateSchoolGradingBands();
   const upsertSubjectMutation = useUpsertSchoolSubject();
+  const { data: academicYears, isPending: yearsPending } = useAcademicYears();
+  const createAcademicYearMutation = useCreateAcademicYear();
+  const updateAcademicYearMutation = useUpdateAcademicYear();
 
   const school = schoolData?.school;
 
@@ -53,19 +61,47 @@ export function SchoolConfigPage({ schoolId }: SchoolConfigPageProps) {
   const handleSubmit = async (values: z.infer<typeof schoolUpdateSchema>) => {
     try {
       await updateSchoolMutation.mutateAsync({
-        schoolId,
-        input: {
-          name: values.name,
-          schoolType: values.schoolType,
-          languageOfInstruction: values.languageOfInstruction,
-        },
+        name: values.name,
+        schoolType: values.schoolType,
+        languageOfInstruction: values.languageOfInstruction,
       });
     } catch (err) {
       console.error("Failed to update school", err);
     }
   };
 
-  if (schoolPending) {
+  const handleSaveAcademicYears = async (years: AcademicYear[]) => {
+    const creates = years.filter((y) => !y.id);
+    const updates = years.filter((y) => !!y.id);
+
+    try {
+      await Promise.all([
+        ...creates.map((y) =>
+          createAcademicYearMutation.mutateAsync({
+            yearLabel: y.yearLabel,
+            startDate: y.startDate,
+            endDate: y.endDate,
+            isActive: y.isActive,
+          }),
+        ),
+        ...updates.map((y) =>
+          updateAcademicYearMutation.mutateAsync({
+            yearId: y.id,
+            input: {
+              yearLabel: y.yearLabel,
+              startDate: y.startDate,
+              endDate: y.endDate,
+              isActive: y.isActive,
+            },
+          }),
+        ),
+      ]);
+    } catch (err) {
+      console.error("Failed to save academic years", err);
+    }
+  };
+
+  if (schoolPending || yearsPending) {
     return (
       <div className="flex items-center justify-center min-h-screen p-4">
         <div className="animate-pulse rounded-full h-8 w-8 bg-muted" />
@@ -161,9 +197,8 @@ export function SchoolConfigPage({ schoolId }: SchoolConfigPageProps) {
             sortOrder: b.sort_order ?? 0,
           })) as GradingBand[]}
           onSave={(bands) =>
-            updateGradingBandsMutation.mutateAsync({
-              schoolId,
-              bands: bands.map((b) => ({
+            updateGradingBandsMutation.mutateAsync(
+              bands.map((b) => ({
                 id: b.id,
                 grade: b.grade,
                 scaleType: b.scaleType,
@@ -172,7 +207,7 @@ export function SchoolConfigPage({ schoolId }: SchoolConfigPageProps) {
                 maxScore: b.maxScore,
                 sortOrder: b.sortOrder,
               })),
-            })
+            )
           }
           isPending={updateGradingBandsMutation.isPending}
         />
@@ -192,9 +227,8 @@ export function SchoolConfigPage({ schoolId }: SchoolConfigPageProps) {
             isActive: s.is_active,
           })) as SchoolSubject[]}
           onSave={(subjects) =>
-            upsertSubjectMutation.mutateAsync({
-              schoolId,
-              subjects: subjects.map((s) => ({
+            upsertSubjectMutation.mutateAsync(
+              subjects.map((s) => ({
                 id: s.id,
                 educationLevelId: s.educationLevelId,
                 code: s.code,
@@ -202,9 +236,29 @@ export function SchoolConfigPage({ schoolId }: SchoolConfigPageProps) {
                 isCompulsory: s.isCompulsory,
                 isActive: s.isActive,
               })),
-            })
+            )
           }
           isPending={upsertSubjectMutation.isPending}
+        />
+
+        <Separator>Academic Years</Separator>
+        <p className="text-sm text-muted-foreground">
+          Configure the academic years for this school.
+        </p>
+        <AcademicYearsEditor
+          years={(academicYears ?? []).map((y) => ({
+            id: y.id ?? "",
+            schoolId: y.schoolId ?? "",
+            yearLabel: y.yearLabel,
+            startDate: y.startDate,
+            endDate: y.endDate,
+            isActive: y.isActive,
+          })) as AcademicYear[]}
+          onSave={handleSaveAcademicYears}
+          isPending={
+            updateAcademicYearMutation.isPending ||
+            createAcademicYearMutation.isPending
+          }
         />
       </form>
     </div>

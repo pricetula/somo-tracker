@@ -661,71 +661,9 @@ paths:
       summary: List schools
       tags:
       - schools
-  /api/v1/schools/{id}:
+  /api/v1/schools/academic-years:
     get:
-      description: Get a school with its full configuration
-      parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/service.SchoolConfigResponse'
-        "404":
-          description: Not Found
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Get school configuration
-      tags:
-      - schools
-    put:
-      consumes:
-      - application/json
-      description: Update basic school information
-      parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: School update request
-        in: body
-        name: request
-        required: true
-        schema:
-          type: object
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            additionalProperties: true
-            type: object
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Update school
-      tags:
-      - schools
-  /api/v1/schools/{id}/academic-years:
-    get:
-      description: Get all academic years for a school
-      parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
+      description: Get all academic years for the active school
       produces:
       - application/json
       responses:
@@ -746,13 +684,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Create a new academic year for a school
+      description: Create a new academic year for the active school
       parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
       - description: Academic year request
         in: body
         name: request
@@ -774,17 +707,12 @@ paths:
       summary: Create academic year
       tags:
       - schools
-  /api/v1/schools/{id}/academic-years/{yearId}:
+  /api/v1/schools/academic-years/{yearId}:
     put:
       consumes:
       - application/json
-      description: Update an academic year
+      description: Update an academic year for the active school
       parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
       - description: Academic Year ID
         in: path
         name: yearId
@@ -812,17 +740,42 @@ paths:
       summary: Update academic year
       tags:
       - schools
-  /api/v1/schools/{id}/academic-years/{yearId}/terms:
+  /api/v1/schools/academic-years/{yearId}/terms:
+    get:
+      description: Get all academic terms for an academic year
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.AcademicTermResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List academic terms
+      tags:
+      - schools
     post:
       consumes:
       - application/json
-      description: Create a new academic term for a school
+      description: Create a new academic term for the active school
       parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
       - description: Academic Year ID
         in: path
         name: yearId
@@ -849,17 +802,12 @@ paths:
       summary: Create academic term
       tags:
       - schools
-  /api/v1/schools/{id}/academic-years/{yearId}/terms/{termId}:
+  /api/v1/schools/academic-years/{yearId}/terms/{termId}:
     put:
       consumes:
       - application/json
-      description: Update an academic term
+      description: Update an academic term for the active school
       parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
       - description: Academic Year ID
         in: path
         name: yearId
@@ -892,17 +840,62 @@ paths:
       summary: Update academic term
       tags:
       - schools
-  /api/v1/schools/{id}/grading-bands:
+  /api/v1/schools/config:
+    get:
+      description: Get the active school with its full configuration
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolConfigResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get school configuration
+      tags:
+      - schools
     put:
       consumes:
       - application/json
-      description: Update grading bands for a school's active grading scale
+      description: Update basic school information for the active school
       parameters:
-      - description: School ID
-        in: path
-        name: id
+      - description: School update request
+        in: body
+        name: request
         required: true
-        type: string
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Update school
+      tags:
+      - schools
+  /api/v1/schools/grading-bands:
+    put:
+      consumes:
+      - application/json
+      description: Update grading bands for the active school's grading scale
+      parameters:
       - description: Grading bands
         in: body
         name: request
@@ -927,15 +920,9 @@ paths:
       summary: Update grading bands
       tags:
       - schools
-  /api/v1/schools/{id}/subjects:
+  /api/v1/schools/subjects:
     get:
-      description: Get all active subjects for a school
-      parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
+      description: Get all active subjects for the active school
       produces:
       - application/json
       responses:
@@ -956,13 +943,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Create or update a school subject
+      description: Create or update a school subject for the active school
       parameters:
-      - description: School ID
-        in: path
-        name: id
-        required: true
-        type: string
       - description: School subject
         in: body
         name: request

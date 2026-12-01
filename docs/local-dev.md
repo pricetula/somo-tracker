@@ -132,6 +132,15 @@ cd backend && go test -tags=integration -v -run TestStartup ./internal/app/
 
 Migrations are managed by goose under `backend/migrations/`. They run automatically on backend startup via `app.New()`.
 
+Global/reference seed data (`countries`, `education_systems`, `education_levels`, `grading_scales`, `grading_bands`, `subjects`, `topics`, `sub_topics`) is seeded automatically on every backend startup after migrations. It is idempotent and safe to re-run.
+
+```bash
+# Manual seeding (optional, runs automatically on startup)
+cd backend && go run ./cmd/seed
+# or
+make db-seed
+```
+
 ```bash
 # Check migration status (manual, not via agent)
 cd backend && goose postgres "$DATABASE_URL" status

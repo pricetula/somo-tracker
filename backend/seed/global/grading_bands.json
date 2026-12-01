@@ -1,0 +1,47 @@
+[
+  {
+    "grading_scale_name": "CBC Default Grading Scale",
+    "grade": "A",
+    "scale_type": "percentage",
+    "rubric_level": null,
+    "min_score": 80.0,
+    "max_score": 100.0,
+    "sort_order": 1
+  },
+  {
+    "grading_scale_name": "CBC Default Grading Scale",
+    "grade": "B",
+    "scale_type": "percentage",
+    "rubric_level": null,
+    "min_score": 65.0,
+    "max_score": 79.0,
+    "sort_order": 2
+  },
+  {
+    "grading_scale_name": "CBC Default Grading Scale",
+    "grade": "C",
+    "scale_type": "percentage",
+    "rubric_level": null,
+    "min_score": 50.0,
+    "max_score": 64.0,
+    "sort_order": 3
+  },
+  {
+    "grading_scale_name": "CBC Default Grading Scale",
+    "grade": "D",
+    "scale_type": "percentage",
+    "rubric_level": null,
+    "min_score": 35.0,
+    "max_score": 49.0,
+    "sort_order": 4
+  },
+  {
+    "grading_scale_name": "CBC Default Grading Scale",
+    "grade": "E",
+    "scale_type": "percentage",
+    "rubric_level": null,
+    "min_score": 0.0,
+    "max_score": 34.0,
+    "sort_order": 5
+  }
+]

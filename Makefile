@@ -161,7 +161,7 @@ generate-swag:
 	cd backend && swag init -g cmd/api/main.go -o docs
 
 generate-frontend-types:
-	@echo "Frontend API types generated from OpenAPI via BFF layer"
+	cd frontend && node scripts/gen-types.mjs
 
 # =============================================================================
 # Quality / Compliance
@@ -204,6 +204,16 @@ generate-check:
 		fi; \
 	else \
 		echo "sqlc not found, skipping generate-check"; \
+	fi
+	@if command -v node >/dev/null 2>&1; then \
+		$(MAKE) generate-frontend-types; \
+		if [ -n "$$(git status --porcelain frontend/src/lib/generated/)" ]; then \
+			echo "Generated frontend types have changes. Commit them."; \
+			git diff --stat frontend/src/lib/generated/; \
+			exit 1; \
+		fi; \
+	else \
+		echo "node not found, skipping frontend type generate-check"; \
 	fi
 
 # =============================================================================
@@ -249,9 +259,9 @@ db-migrate-create:
 	cd backend && goose -dir migrations create $(name) sql
 
 db-seed:
-	@if [ -z "$$POSTGRES_DSN" ]; then \
-		echo "POSTGRES_DSN not set. Using default..."; \
-		export POSTGRES_DSN="postgres://somotracker:somotracker@localhost:5432/somotracker?sslmode=disable"; \
+	@if [ -z "$$DATABASE_URL" ]; then \
+		echo "DATABASE_URL not set. Using default..."; \
+		export DATABASE_URL="postgres://somotracker:somotracker@localhost:5432/somotracker?sslmode=disable"; \
 	fi
 	@echo "Seeding database..."
 	@cd backend && go run ./cmd/seed

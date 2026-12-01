@@ -69,9 +69,14 @@ func (m *mockStore) CreateUser(ctx context.Context, orgID uuid.UUID, email, norm
 	return args.Get(0).(storegen.User), args.Error(1)
 }
 
-func (m *mockStore) CreateSchool(ctx context.Context, orgID uuid.UUID, name string) (storegen.School, error) {
-	args := m.Called(ctx, orgID, name)
+func (m *mockStore) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (storegen.School, error) {
+	args := m.Called(ctx, orgID, name, countryID, educationSystemID)
 	return args.Get(0).(storegen.School), args.Error(1)
+}
+
+func (m *mockStore) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+	args := m.Called(ctx, orgID, userID, schoolID)
+	return args.Get(0).(storegen.UserSchool), args.Error(1)
 }
 
 func (m *mockStore) UpdateOrganization(ctx context.Context, orgID uuid.UUID, name string) error {
@@ -104,8 +109,13 @@ func (m *mockStore) CreateSession(ctx context.Context, tokenHash []byte, userID,
 	return args.Get(0).(storegen.Session), args.Error(1)
 }
 
+func (m *mockStore) InvalidateChallengesByEmail(ctx context.Context, emailNormalized string) error {
+	args := m.Called(ctx, emailNormalized)
+	return args.Error(0)
+}
+
 func newTestService(s store.StoreInterface, cs *mockBrevoSender, cfg *config.Config) *Service {
-	return &Service{store: s, codeSender: cs, cfg: cfg, log: logger.Default()}
+	return &Service{store: s, codeSender: cs, redis: nil, cfg: cfg, log: logger.Default()}
 }
 
 func testConfig() *config.Config {
@@ -132,6 +142,9 @@ func TestRequestOTP_Success(t *testing.T) {
 	challengeID := uuid.New()
 
 	store := &mockStore{}
+	store.On("InvalidateChallengesByEmail", ctx, email).
+		Return(nil).
+		Once()
 	store.On("CreateLoginChallenge", ctx, anyUUID(), email, anyCodeMac(), anyTime()).
 		Return(storegen.LoginChallenge{ID: challengeID, EmailNormalized: email}, nil).
 		Once()
@@ -177,6 +190,9 @@ func TestRequestOTP_StoreError(t *testing.T) {
 	email := "user@example.com"
 
 	store := &mockStore{}
+	store.On("InvalidateChallengesByEmail", ctx, email).
+		Return(nil).
+		Once()
 	store.On("CreateLoginChallenge", ctx, anyUUID(), email, anyCodeMac(), anyTime()).
 		Return(storegen.LoginChallenge{}, errors.New("db down")).
 		Once()
@@ -413,7 +429,7 @@ func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {
 		Return(storegen.User{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, fmt.Sprintf("org-%s", challengeID.String()[:8])).
 		Return(org, nil).Once()
-	store.On("CreateSchool", ctx, newOrgID, "School").Return(storegen.School{}, nil).Once()
+	store.On("CreateSchool", ctx, newOrgID, "School", uuid.NullUUID{}, uuid.NullUUID{}).Return(storegen.School{}, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
 		Return(user, nil).Once()
 	store.On("GetSchoolsByUser", ctx, newUserID).Return([]storegen.School{}, nil).Once()
@@ -495,7 +511,7 @@ func TestVerifyOTP_CreatesNewUser(t *testing.T) {
 		Return(storegen.User{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, mock.Anything).
 		Return(org, nil).Once()
-	store.On("CreateSchool", ctx, newOrgID, "School").Return(storegen.School{}, nil).Once()
+	store.On("CreateSchool", ctx, newOrgID, "School", uuid.NullUUID{}, uuid.NullUUID{}).Return(storegen.School{}, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
 		Return(user, nil).Once()
 	store.On("GetSchoolsByUser", ctx, newUserID).Return([]storegen.School{}, nil).Once()
@@ -519,16 +535,47 @@ func TestOnboard_Success(t *testing.T) {
 	ctx := context.Background()
 	userID := uuid.New()
 	orgID := uuid.New()
+	countryID := uuid.New()
+	eduSystemID := uuid.New()
 
 	store := &mockStore{}
 	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(nil).Once()
 	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
-	store.On("CreateSchool", ctx, orgID, "My School").Return(storegen.School{}, nil).Once()
+	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: uuid.New()}, nil).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
 	store.On("UpdateSessionType", ctx, userID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig())
 
-	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe")
+	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
+	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}
+
+	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
+
+	require.NoError(t, err)
+	store.AssertExpectations(t)
+}
+
+func TestOnboard_WithCountryAndEducationSystem(t *testing.T) {
+	ctx := context.Background()
+	userID := uuid.New()
+	orgID := uuid.New()
+	countryID := uuid.New()
+	eduSystemID := uuid.New()
+
+	store := &mockStore{}
+	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(nil).Once()
+	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
+	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: uuid.New()}, nil).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
+	store.On("UpdateSessionType", ctx, userID).Return(nil).Once()
+
+	svc := newTestService(store, &mockBrevoSender{}, testConfig())
+
+	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
+	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}
+
+	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
 
 	require.NoError(t, err)
 	store.AssertExpectations(t)
@@ -544,7 +591,7 @@ func TestOnboard_StoreError(t *testing.T) {
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig())
 
-	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe")
+	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", uuid.NullUUID{}, uuid.NullUUID{})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)

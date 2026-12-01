@@ -1,0 +1,2228 @@
+[
+  {
+    "subject_code": "MATH_G1",
+    "topic_name": "Numbers",
+    "name": "Number Concept",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G1",
+    "topic_name": "Numbers",
+    "name": "Whole Numbers and Operations",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G1",
+    "topic_name": "Numbers",
+    "name": "Fractions",
+    "sort_order": 3
+  },
+  {
+    "subject_code": "MATH_G1",
+    "topic_name": "Measurement",
+    "name": "Length and Mass",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G1",
+    "topic_name": "Measurement",
+    "name": "Money and Time",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENG_G1",
+    "topic_name": "Listening and Speaking",
+    "name": "Pronunciation and Vocabulary",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G1",
+    "topic_name": "Reading",
+    "name": "Word Recognition and Fluency",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G1",
+    "topic_name": "Reading",
+    "name": "Comprehension",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENG_G1",
+    "topic_name": "Writing",
+    "name": "Handwriting and Transcription",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G1",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Sauti na Msamiati",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G1",
+    "topic_name": "Kusoma",
+    "name": "Kusoma kwa ufasaha",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G1",
+    "topic_name": "Kuandika",
+    "name": "Uandishi wa herufi na sentensi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G1",
+    "topic_name": "Natural and Built Environment",
+    "name": "Weather, Plants, and Soil",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G1",
+    "topic_name": "Natural and Built Environment",
+    "name": "Hygiene and Nutrition Practices",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENV_G1",
+    "topic_name": "Social Environment and Safety",
+    "name": "Our School and Community helpers",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G1",
+    "topic_name": "Social Environment and Safety",
+    "name": "Safety and Emergencies",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "CREAT_G1",
+    "topic_name": "Arts and Crafts",
+    "name": "Visual Arts Expression",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_G1",
+    "topic_name": "Music and Performing Arts",
+    "name": "Performance and Singing",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_G1",
+    "topic_name": "Physical Education",
+    "name": "Movement and Coordination",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G1",
+    "topic_name": "Christian Religious Education",
+    "name": "God's Creation and Family",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G1",
+    "topic_name": "Islamic Religious Education",
+    "name": "Iman, Quran and Hadith",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PAST_G1",
+    "topic_name": "Value Formation and Guidance",
+    "name": "Core Moral Foundations",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G10_ARTS",
+    "topic_name": "Spatial Geometry and Estimation",
+    "name": "Geometric Scale and Design Matrices",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "FINE_ART_G10",
+    "topic_name": "Visual Media and Production",
+    "name": "Anatomical Drawing and Industrial Styling",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "FINE_ART_G10",
+    "topic_name": "Art History and Critique",
+    "name": "African Art Traditions and Contemporary Movements",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PERF_ARTS_G10",
+    "topic_name": "Music Theory and Composition",
+    "name": "Harmonic Progression and Digital Orchestration",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PERF_ARTS_G10",
+    "topic_name": "Theatre Arts and Choreography",
+    "name": "Play Directing, Set Design, and Dance",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SPORT_SCI_G10",
+    "topic_name": "Human Anatomy and Biomechanics",
+    "name": "Musculoskeletal System and Motion Forces",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SPORT_SCI_G10",
+    "topic_name": "Sports Management and First Aid",
+    "name": "Officiating Systems and Exercise Injury Treatment",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G10_ARTS",
+    "topic_name": "Creative Expression and Media Literacy",
+    "name": "Scriptwriting and Creative Reviews",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G10_ARTS",
+    "topic_name": "Uandishi wa Kiubunifu na Tamthilia",
+    "name": "Uandishi wa Tamthilia na Uhakiki wa Sanaa",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G10_SS",
+    "topic_name": "Financial Arithmetic and Statistics",
+    "name": "Commercial Taxes and Data Representation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "HIST_G10",
+    "topic_name": "Constitutional Development and Governance",
+    "name": "Kenyan Constitutional History and Devolution",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "HIST_G10",
+    "topic_name": "African History and Global Interactions",
+    "name": "Pan-Africanism and Regional Integration",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "GEOG_G10",
+    "topic_name": "Physical Geography and Climatology",
+    "name": "Internal Land-Forming Processes and Weather Analysis",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "GEOG_G10",
+    "topic_name": "Practical Geography",
+    "name": "Statistical Methods and Fieldwork",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LEGAL_BUS_G10",
+    "topic_name": "Foundations of Law",
+    "name": "Sources of Kenyan Law and Human Rights",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LEGAL_BUS_G10",
+    "topic_name": "Business Management and Economics",
+    "name": "Market Structures and Financial Planning",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G10_SS",
+    "topic_name": "Language and Rhetoric",
+    "name": "Persuasive Writing and Discourse Analysis",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G10_SS",
+    "topic_name": "Mawasiliano na Lugha ya Kimahakama",
+    "name": "Uandishi wa Kitaaluma na Ujadilianaji",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G10",
+    "topic_name": "Algebra and Functions",
+    "name": "Quadratic Equations and Functions",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G10",
+    "topic_name": "Trigonometry and Geometry",
+    "name": "Trigonometric Functions and Sine/Cosine Laws",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G10",
+    "topic_name": "Calculus Foundations",
+    "name": "Limits and Rates of Change",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CHEM_G10",
+    "topic_name": "Atomic Structure and Stoichiometry",
+    "name": "The Mole Concept and Chemical Equations",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CHEM_G10",
+    "topic_name": "Structure and Bonding",
+    "name": "Intermolecular Forces and Metallic Bonding",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PHYS_G10",
+    "topic_name": "Newtonian Mechanics",
+    "name": "Linear Motion and Newton's Laws",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PHYS_G10",
+    "topic_name": "Thermodynamics and Waves",
+    "name": "Gas Laws and Wave Mechanics",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "BIOL_G10",
+    "topic_name": "Cytology and Physiology",
+    "name": "Cell Organelles and Membrane Transport",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "BIOL_G10",
+    "topic_name": "Gaseous Exchange and Transport Systems",
+    "name": "Human and Plant Transport Mechanisms",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "COMP_SCI_G10",
+    "topic_name": "Software Development",
+    "name": "Data Structures and Procedural Programming",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "COMP_SCI_G10",
+    "topic_name": "Data Systems and Databases",
+    "name": "Relational Database Design and Basic SQL",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G10",
+    "topic_name": "Language Proficiency and Communication",
+    "name": "Technical Writing and Professional Register",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G10",
+    "topic_name": "Critical Reading and Literature",
+    "name": "Textual Critique and Stylistic Analysis",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G10",
+    "topic_name": "Mawasiliano na Sarufi ya Kina",
+    "name": "Uandishi wa Kitaaluma na Uchambuzi wa Lugha",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G10",
+    "topic_name": "Uchambuzi wa Fasihi",
+    "name": "Uhakiki wa Kazi za Fasihi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G11_ARTS",
+    "topic_name": "Data Dispersion and Spatial Analysis",
+    "name": "Variance and Project Management Networks",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "FINE_ART_G11",
+    "topic_name": "Visual Specializations and Architecture",
+    "name": "Perspective Renderings and Product Prototyping",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "FINE_ART_G11",
+    "topic_name": "Comparative Design History",
+    "name": "Industrial Revolution to Digital Art Paradigms",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PERF_ARTS_G11",
+    "topic_name": "Advanced Music Theory and Performance",
+    "name": "Chromatic Modulations and Orchestration",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PERF_ARTS_G11",
+    "topic_name": "Dramaturgy and Performance Choreography",
+    "name": "Script Editing, Lighting Design, and Ensembles",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SPORT_SCI_G11",
+    "topic_name": "Exercise Physiology and Energy Pathways",
+    "name": "Aerobic/Anaerobic Pathways and Cardiorespiratory Fitness",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SPORT_SCI_G11",
+    "topic_name": "Sports Psychology and Kinesiology",
+    "name": "Arousal Regulation and Movement Biomechanics",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G11_ARTS",
+    "topic_name": "Media Arts and Creative Critique",
+    "name": "Screenplays and Critical Aesthetics",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G11_ARTS",
+    "topic_name": "Fasihi ya Maonyesho na Uhakiki",
+    "name": "Uandishi wa Michezo ya Redio na Uhakiki wa Usanii",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G11_SS",
+    "topic_name": "Probability and Linear Programming",
+    "name": "Conditional Probability and Inequalities",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "HIST_G11",
+    "topic_name": "Decolonization and Post-Colonial Africa",
+    "name": "Nationalist Movements and Governance Challenges",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "HIST_G11",
+    "topic_name": "International Relations",
+    "name": "The Cold War and Non-Aligned Movement",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "GEOG_G11",
+    "topic_name": "External Land-Forming Processes",
+    "name": "Weathering, Mass Wasting, and Glaciation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "GEOG_G11",
+    "topic_name": "Economic Geography",
+    "name": "Global Forestry and Multi-Sector Mining",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LEGAL_BUS_G11",
+    "topic_name": "Criminal and Civil Law Frameworks",
+    "name": "Elements of Crime and Tort Law",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LEGAL_BUS_G11",
+    "topic_name": "Advanced Corporate Economics",
+    "name": "Macroeconomics and Monetary Policies",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G11_SS",
+    "topic_name": "Rhetoric and Discourse Analysis",
+    "name": "Expository Drafts and Semantic Analysis",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G11_SS",
+    "topic_name": "Lugha, Jamii na Uandishi",
+    "name": "Isimujamii na Makala ya Kitaaluma",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G11",
+    "topic_name": "Calculus and Functions",
+    "name": "Differential Calculus and Applications",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G11",
+    "topic_name": "Calculus and Functions",
+    "name": "Integral Calculus Foundations",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_CORE_G11",
+    "topic_name": "Algebra and Complex Numbers",
+    "name": "Complex Numbers and Vectors in 3D",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CHEM_G11",
+    "topic_name": "Organic Chemistry and Kinetics",
+    "name": "Alkanes, Alkenes, Alkynes, and Reaction Rates",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CHEM_G11",
+    "topic_name": "Chemical Equilibria and Electrochemistry",
+    "name": "Equilibrium Constants and Electrochemical Cells",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PHYS_G11",
+    "topic_name": "Advanced Mechanics and Fields",
+    "name": "Uniform Circular Motion and Gravitation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PHYS_G11",
+    "topic_name": "Electricity and Magnetism",
+    "name": "Electric Fields, Capacitance, and Magnetic Force",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "BIOL_G11",
+    "topic_name": "Metabolic and Regulatory Systems",
+    "name": "Photosynthesis and Respiration Structures",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "BIOL_G11",
+    "topic_name": "Coordination and Homeostasis",
+    "name": "Endocrine System and Plant Hormones",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "COMP_SCI_G11",
+    "topic_name": "Object-Oriented Programming",
+    "name": "Classes, Objects, and Inheritance",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "COMP_SCI_G11",
+    "topic_name": "Systems Analysis and Design",
+    "name": "Software Development Life Cycle (SDLC)",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G11",
+    "topic_name": "Advanced Communication skills",
+    "name": "Technical Reports and Rhetorical Syntaxes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G11",
+    "topic_name": "Mawasiliano ya Kiufundi",
+    "name": "Uandishi wa Tasnifu na Uhakiki wa Kina",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G12_ARTS",
+    "topic_name": "Algorithmic Design and Optimization",
+    "name": "Graph Theory and Resource Allocation Matrices",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "FINE_ART_G12",
+    "topic_name": "Portfolio Production and Curation",
+    "name": "Exhibition Planning, Typography, and Mixed Media",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "FINE_ART_G12",
+    "topic_name": "Contemporary Aesthetic Criticism",
+    "name": "Postmodernism and Global Curatorial Standards",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PERF_ARTS_G12",
+    "topic_name": "Professional Music Analysis and Production",
+    "name": "Orchestral Scores and Professional DAW Mixing",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PERF_ARTS_G12",
+    "topic_name": "Theatrical Production and Festival Directing",
+    "name": "Full-Length Directing and Choreographic Layouts",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SPORT_SCI_G12",
+    "topic_name": "Elite Performance Analysis and Ergogenic Aids",
+    "name": "Biomechanics Software, Ergogenic Aids, and Tapering Protocols",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SPORT_SCI_G12",
+    "topic_name": "Sports Analytics and Traumatology",
+    "name": "Statistical Performance Profiling and Ligament Rehabilitation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G12_ARTS",
+    "topic_name": "Professional Creative Documentation",
+    "name": "Production Portfolios and Critical Theory",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G12_ARTS",
+    "topic_name": "Uandishi na Uhakiki wa Kazi za Maonyesho",
+    "name": "Miswada ya Kina na Uhakiki wa Usanii",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G12_SS",
+    "topic_name": "Statistical Inference and Time Series",
+    "name": "Sampling, Confidence Intervals, and Trends",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "HIST_G12",
+    "topic_name": "World Wars and Global Formations",
+    "name": "World War Conflicts and League/UN Systems",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "HIST_G12",
+    "topic_name": "Governance and Public Finance",
+    "name": "National Budgeting and Audit Systems",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "GEOG_G12",
+    "topic_name": "Oceanography and Sub-Surface Hydrology",
+    "name": "Ocean Configurations, Currents, and Karst Landscapes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "GEOG_G12",
+    "topic_name": "Industrial Geography",
+    "name": "Global Manufacturing Hubs and Energy Mixes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LEGAL_BUS_G12",
+    "topic_name": "Jurisprudence and Constitutionalism",
+    "name": "Rule of Law, Administrative Law, and Treaties",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LEGAL_BUS_G12",
+    "topic_name": "Strategic Corporate Dynamics",
+    "name": "Fiscal Regulations and Global Trade",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G12_SS",
+    "topic_name": "Analytical Syntaxes and Logic",
+    "name": "Legal Research and Logical Frameworks",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G12_SS",
+    "topic_name": "Uchambuzi wa Isimu na Insha Rasmi",
+    "name": "Mabadiliko ya Lugha na Insha za Kitaaluma",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G12",
+    "topic_name": "Advanced Calculus and Differential Equations",
+    "name": "Integration Techniques and Systems",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_CORE_G12",
+    "topic_name": "Linear Algebra and Matrices",
+    "name": "Matrix Transformations and Systems",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CHEM_G12",
+    "topic_name": "Thermodynamics and Coordination Chemistry",
+    "name": "Entropy, Free Energy, and Transition Metals",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CHEM_G12",
+    "topic_name": "Analytical Chemistry and Spectroscopy",
+    "name": "Structural Elucidation Techniques",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PHYS_G12",
+    "topic_name": "Wave Optics and Modern Physics",
+    "name": "Interference, Diffraction, and Quantum Models",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PHYS_G12",
+    "topic_name": "Nuclear and Particle Physics",
+    "name": "Radioactivity, Fission, and Fusion",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "BIOL_G12",
+    "topic_name": "Genetics and Molecular Biology",
+    "name": "DNA Replication, Protein Synthesis, and Inheritance",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "BIOL_G12",
+    "topic_name": "Evolution and Biotechnology",
+    "name": "Natural Selection and Recombinant DNA",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "COMP_SCI_G12",
+    "topic_name": "Data Structures and Algorithms",
+    "name": "Linear Data Structures and Search/Sort Logics",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "COMP_SCI_G12",
+    "topic_name": "Relational Databases",
+    "name": "Normalization and SQL Operations",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G12",
+    "topic_name": "Technical Documentation and Synthesis",
+    "name": "Project Proposals and Systematic Reviews",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G12",
+    "topic_name": "Uandishi wa Kitaaluma na Makala ya Kisayansi",
+    "name": "Tathmini na Tasnifu za Kiufundi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G2",
+    "topic_name": "Numbers",
+    "name": "Number Concept and Whole Numbers",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G2",
+    "topic_name": "Numbers",
+    "name": "Operations",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G2",
+    "topic_name": "Numbers",
+    "name": "Fractions and Patterns",
+    "sort_order": 3
+  },
+  {
+    "subject_code": "MATH_G2",
+    "topic_name": "Measurement",
+    "name": "Length, Mass, and Capacity",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G2",
+    "topic_name": "Measurement",
+    "name": "Time and Money",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G2",
+    "topic_name": "Geometry",
+    "name": "Lines and Shapes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G2",
+    "topic_name": "Listening and Speaking",
+    "name": "Conversational Listening and Talking",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G2",
+    "topic_name": "Reading",
+    "name": "Fluency and Word Recognition",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G2",
+    "topic_name": "Reading",
+    "name": "Reading Comprehension",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENG_G2",
+    "topic_name": "Writing",
+    "name": "Guided and Independent Expression",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G2",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Utamkaji na Maongezi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G2",
+    "topic_name": "Kusoma",
+    "name": "Kusoma kwa Ufasaha na Ufahamu",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G2",
+    "topic_name": "Kuandika",
+    "name": "Uandishi na Tahajia",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G2",
+    "topic_name": "Natural and Local Resources",
+    "name": "Weather Patterns and Soil Care",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G2",
+    "topic_name": "Natural and Local Resources",
+    "name": "Plants, Animals, and Hygiene",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENV_G2",
+    "topic_name": "Social Environment and Civic Safety",
+    "name": "Community and Administration",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G2",
+    "topic_name": "Social Environment and Civic Safety",
+    "name": "Emergency Preparedness",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "CREAT_G2",
+    "topic_name": "Arts and Crafts",
+    "name": "Two and Three Dimensional Forms",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_G2",
+    "topic_name": "Music and Performing Arts",
+    "name": "Vocal and Instrumental Presentation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_G2",
+    "topic_name": "Physical Education",
+    "name": "Locomotor and Non-Locomotor Skills",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G2",
+    "topic_name": "Christian Religious Education",
+    "name": "The Holy Bible and Family Values",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G2",
+    "topic_name": "Islamic Religious Education",
+    "name": "Surahs, Hadith, and Akhlaq",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PAST_G2",
+    "topic_name": "Value Formation and Guidance",
+    "name": "Foundational Moral Architectures",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G3",
+    "topic_name": "Numbers",
+    "name": "Number Concept and Whole Numbers",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G3",
+    "topic_name": "Numbers",
+    "name": "Operations",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G3",
+    "topic_name": "Numbers",
+    "name": "Fractions and Patterns",
+    "sort_order": 3
+  },
+  {
+    "subject_code": "MATH_G3",
+    "topic_name": "Measurement",
+    "name": "Length, Mass, and Capacity",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G3",
+    "topic_name": "Measurement",
+    "name": "Time and Money",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G3",
+    "topic_name": "Geometry",
+    "name": "Lines and Shapes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G3",
+    "topic_name": "Listening and Speaking",
+    "name": "Oral Communication and Auditory Focus",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G3",
+    "topic_name": "Reading",
+    "name": "Fluency and Literacy Skills",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G3",
+    "topic_name": "Writing",
+    "name": "Composition and Mechanics",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G3",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Utamkaji na Maongezi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G3",
+    "topic_name": "Kusoma",
+    "name": "Kusoma kwa Ufasaha na Ufahamu",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G3",
+    "topic_name": "Kuandika",
+    "name": "Uandishi wa Insha na Tahajia",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G3",
+    "topic_name": "Natural and Social Resources",
+    "name": "Weather, Environment, and Soil",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G3",
+    "topic_name": "Natural and Social Resources",
+    "name": "Hygiene and Health Management",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENV_G3",
+    "topic_name": "Social Environment and Safety",
+    "name": "Community Administration and Culture",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_G3",
+    "topic_name": "Social Environment and Safety",
+    "name": "Safety and Disaster Awareness",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "CREAT_G3",
+    "topic_name": "Arts and Crafts",
+    "name": "Creative Expressions and Forms",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_G3",
+    "topic_name": "Music and Performing Arts",
+    "name": "Rhythm and Dramatic Performance",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_G3",
+    "topic_name": "Physical Education",
+    "name": "Gymnastic and Athletic Movements",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G3",
+    "topic_name": "Christian Religious Education",
+    "name": "Biblical Values and Leadership",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G3",
+    "topic_name": "Islamic Religious Education",
+    "name": "Quran, Hadith, and Sirah",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PAST_G3",
+    "topic_name": "Value Formation and Guidance",
+    "name": "Moral and Character Development",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G4",
+    "topic_name": "Numbers",
+    "name": "Whole Numbers up to 10,000",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G4",
+    "topic_name": "Numbers",
+    "name": "Fractions and Decimals",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G4",
+    "topic_name": "Measurement",
+    "name": "Time, Mass, and Volume",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G4",
+    "topic_name": "Geometry and Algebra",
+    "name": "Angles and Algebraic Expressions",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G4",
+    "topic_name": "Listening and Speaking",
+    "name": "Oral Communication and Digital Narratives",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G4",
+    "topic_name": "Reading and Comprehension",
+    "name": "Literacy, Vocabulary, and Media Texts",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G4",
+    "topic_name": "Writing and Language Use",
+    "name": "Grammar and Composition",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G4",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Mawasiliano ya Amali",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G4",
+    "topic_name": "Kusoma na Ufahamu",
+    "name": "Ukusanyaji Taarifa na Fasihi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G4",
+    "topic_name": "Kuandika na Sarufi",
+    "name": "Insha na Muundo wa Lugha",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G4",
+    "topic_name": "Living Things and their Environment",
+    "name": "Human Body and Special Plants",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G4",
+    "topic_name": "Matter and Energy",
+    "name": "States of Matter and Sound Energy",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G4",
+    "topic_name": "Force and Digital Systems",
+    "name": "Effects of Forces and Basic Computing",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G4",
+    "topic_name": "Conservation and Gardening",
+    "name": "Soil Conservation and Small Crops",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G4",
+    "topic_name": "Domestic Animals and Feeding",
+    "name": "Poultry and Small Livestock Maintenance",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G4",
+    "topic_name": "Nutrition and Food Preparation",
+    "name": "Nutrient Groups and Food Hygiene",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G4",
+    "topic_name": "Natural and Physical Environment",
+    "name": "Map Work and Physical Features",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G4",
+    "topic_name": "People and Population Structures",
+    "name": "Cultural Patterns and Historic Elements",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G4",
+    "topic_name": "Resources and Civic Organization",
+    "name": "Economic Assets and Leadership Systems",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G4",
+    "topic_name": "Visual Arts and Design",
+    "name": "Graphic Media and 3D Construction",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G4",
+    "topic_name": "Music and Theatre Arts",
+    "name": "Vocal Expression and Skits",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G4",
+    "topic_name": "Sports and Health Education",
+    "name": "Athletics and Track Execution",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G4",
+    "topic_name": "Christian Religious Education",
+    "name": "Biblical Guidance and Ethical Living",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G4",
+    "topic_name": "Islamic Religious Education",
+    "name": "Surahs, Hadith, and Islamic Character",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PAST_G4",
+    "topic_name": "Character Integration and Ethics",
+    "name": "Value Solidification and Decision-Making",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G5",
+    "topic_name": "Numbers",
+    "name": "Whole Numbers up to 100,000",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G5",
+    "topic_name": "Numbers",
+    "name": "Fractions, Decimals, and Percentages",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G5",
+    "topic_name": "Measurement",
+    "name": "Area, Perimeter, and Volume",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G5",
+    "topic_name": "Geometry and Algebra",
+    "name": "Angles, Circles, and Expressions",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G5",
+    "topic_name": "Listening and Speaking",
+    "name": "Oral Reports and Public Speaking",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G5",
+    "topic_name": "Reading and Comprehension",
+    "name": "Critical Literacy and Literary Texts",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G5",
+    "topic_name": "Writing and Language Use",
+    "name": "Advanced Grammar and Composition",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G5",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Uwasilishaji na Majadiliano",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G5",
+    "topic_name": "Kusoma na Ufahamu",
+    "name": "Uchambuzi wa Makala na Fasihi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G5",
+    "topic_name": "Kuandika na Sarufi",
+    "name": "Uandishi wa Insha na Matumizi ya Lugha",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G5",
+    "topic_name": "Living Things and their Environment",
+    "name": "Human Respiratory System and Vertebrates",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G5",
+    "topic_name": "Matter, Forces, and Energy",
+    "name": "Changes in States of Matter and Light Energy",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G5",
+    "topic_name": "Digital Systems and Application",
+    "name": "Word Processing and Data Handling",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G5",
+    "topic_name": "Soil Fertility and Crop Management",
+    "name": "Organic Manures and Fruit Trees",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G5",
+    "topic_name": "Animal Husbandry",
+    "name": "Rabbits and Small Herbivores",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G5",
+    "topic_name": "Nutrition and Food Preservation",
+    "name": "Deficiency Diseases and Food Preservation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G5",
+    "topic_name": "Physical Environment and Maps",
+    "name": "Position, Size, and Physical Features of Kenya",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G5",
+    "topic_name": "People, Culture, and History",
+    "name": "Migration and Cultural Heritage",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G5",
+    "topic_name": "Resources and Government Systems",
+    "name": "Economic Sectors and National Governance",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G5",
+    "topic_name": "Visual Arts and Crafts",
+    "name": "Pictorial Composition and Puppetry",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G5",
+    "topic_name": "Music and Theatre Arts",
+    "name": "Choral Performance and Play Writing",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G5",
+    "topic_name": "Sports and Health Education",
+    "name": "Gymnastics and Ball Games",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G5",
+    "topic_name": "Christian Religious Education",
+    "name": "Christian Values and Ministries",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G5",
+    "topic_name": "Islamic Religious Education",
+    "name": "Surahs, Hadith, and Islamic History",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PAST_G5",
+    "topic_name": "Ethics and Values Alignment",
+    "name": "Character Solidification and Integrity",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G6",
+    "topic_name": "Numbers",
+    "name": "Whole Numbers up to 1,000,000",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G6",
+    "topic_name": "Numbers",
+    "name": "Fractions, Decimals, and Percentages",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G6",
+    "topic_name": "Measurement",
+    "name": "Surface Area, Volume, and Speed",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G6",
+    "topic_name": "Geometry and Algebra",
+    "name": "Angles on Straight Lines and Simultaneous Expressions",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G6",
+    "topic_name": "Listening and Speaking",
+    "name": "Debates and Critical Oral Evaluation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G6",
+    "topic_name": "Reading and Comprehension",
+    "name": "Advanced Literacy and Informational Texts",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G6",
+    "topic_name": "Writing and Language Use",
+    "name": "Functional Writing and Creative Compositions",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G6",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Uchambuzi wa Mijadala na Hotuba",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G6",
+    "topic_name": "Kusoma na Ufahamu",
+    "name": "Uandishi wa Kina na Fasihi ya Kiswahili",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G6",
+    "topic_name": "Kuandika na Sarufi",
+    "name": "Insha za Kiubunifu na Matumizi ya Sarufi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G6",
+    "topic_name": "Living Things and their Environment",
+    "name": "Human Circulatory System and Invertebrates",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G6",
+    "topic_name": "Matter, Forces, and Energy",
+    "name": "Light Refraction and Simple Machines",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SCI_TECH_G6",
+    "topic_name": "Digital Systems and Application",
+    "name": "Spreadsheets and Coding Logic",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G6",
+    "topic_name": "Water Conservation and Crop Harvesting",
+    "name": "Drip Irrigation and Indigenous Crops",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G6",
+    "topic_name": "Animal Production",
+    "name": "Bee Keeping and Honey Harvesting",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G6",
+    "topic_name": "Nutrition and Food Preservation",
+    "name": "Food Preservation and Safety Standards",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G6",
+    "topic_name": "Physical Environment and Maps",
+    "name": "Position, Size, and Physical Features of East Africa",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G6",
+    "topic_name": "People, Culture, and History",
+    "name": "Historical Interactions and Regional Heritage",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G6",
+    "topic_name": "Resources and Governance Systems",
+    "name": "Regional Trade and Inter-State Administrations",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G6",
+    "topic_name": "Visual Arts and Crafts",
+    "name": "Still Life Painting and Fabric Design",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G6",
+    "topic_name": "Music and Theatre Arts",
+    "name": "Instrumental Orchestration and Scripting",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_G6",
+    "topic_name": "Sports and Health Education",
+    "name": "Athletics Field Events and Gymnastic Flows",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G6",
+    "topic_name": "Christian Religious Education",
+    "name": "Biblical Covenants and Ethical Relationships",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G6",
+    "topic_name": "Islamic Religious Education",
+    "name": "Surahs, Hadith, and Islamic Civic Architecture",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PAST_G6",
+    "topic_name": "Ethics and Values Alignment",
+    "name": "Civic Responsibility and Integrity",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G7",
+    "topic_name": "Numbers",
+    "name": "Whole Numbers and Integers",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G7",
+    "topic_name": "Numbers",
+    "name": "Fractions, Decimals, and Percentages",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G7",
+    "topic_name": "Measurement",
+    "name": "Rate, Ratio, and Conversion",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G7",
+    "topic_name": "Algebra and Geometry",
+    "name": "Linear Equations and Properties of Polygons",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G7",
+    "topic_name": "Listening and Speaking",
+    "name": "Critical Listening and Intonation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G7",
+    "topic_name": "Reading and Literary Appreciation",
+    "name": "Intensive Reading and Set Text Analysis",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G7",
+    "topic_name": "Writing and Language Structure",
+    "name": "Grammar and Functional Writing",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G7",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Mjadala na Utangazaji",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G7",
+    "topic_name": "Kusoma na Uchambuzi wa Fasihi",
+    "name": "Ufahamu na Fasihi Simulizi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G7",
+    "topic_name": "Kuandika na Sarufi",
+    "name": "Uandishi wa Kina na Miundo ya Lugha",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G7",
+    "topic_name": "Mixtures, Elements, and Compounds",
+    "name": "Separation of Mixtures and Acids/Bases",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G7",
+    "topic_name": "Living Things and Systems",
+    "name": "Cellular Structure and Excretory Organs",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G7",
+    "topic_name": "Energy and Environment",
+    "name": "Forms of Energy and Heat Transfer",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G7",
+    "topic_name": "Technical Drawing and Materials",
+    "name": "Geometric Construction and Hand Tools",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G7",
+    "topic_name": "Digital Technologies and Computing",
+    "name": "Computer Systems and Basic Logic",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G7",
+    "topic_name": "Entrepreneurship",
+    "name": "Business Ideas and Financial Literacy",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G7",
+    "topic_name": "Conservation of Resources",
+    "name": "Soil Pollution and Water Retention",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G7",
+    "topic_name": "Food Production and Techniques",
+    "name": "Crop Establishment and Cooking Methods",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G7",
+    "topic_name": "Hygiene and Household Production",
+    "name": "Laundry and Soap Making",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G7",
+    "topic_name": "Maps and Physical Environment",
+    "name": "African Continent Profile and Weather Systems",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G7",
+    "topic_name": "Human Systems and History",
+    "name": "Early Man and African Communities",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G7",
+    "topic_name": "Citizenship and Life Skills Integration",
+    "name": "Human Rights, Governance, and Self-Awareness",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G7",
+    "topic_name": "Arts and Craft",
+    "name": "Graphic Design and Weaving Techniques",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G7",
+    "topic_name": "Music and Performing Arts",
+    "name": "Sight Reading and Performance Execution",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G7",
+    "topic_name": "Sports and Physical Education",
+    "name": "Track Events and Technical Officiating",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G7",
+    "topic_name": "Christian Religious Education",
+    "name": "Creation, Fall, and Christian Virtues",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G7",
+    "topic_name": "Islamic Religious Education",
+    "name": "Quranic Exegesis and Pillars of Iman",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G8",
+    "topic_name": "Numbers",
+    "name": "Squares, Square Roots, and Cubes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G8",
+    "topic_name": "Numbers",
+    "name": "Commercial Arithmetic",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_G8",
+    "topic_name": "Measurement and Data Handling",
+    "name": "Surface Area, Pyramids, and Probability",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G8",
+    "topic_name": "Algebra and Geometry",
+    "name": "Simultaneous Equations and Loci",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G8",
+    "topic_name": "Listening and Speaking",
+    "name": "Active Listening and Interview Dynamics",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G8",
+    "topic_name": "Reading and Literary Appreciation",
+    "name": "Critical Set Text Analysis and Poetry",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G8",
+    "topic_name": "Writing and Language Structure",
+    "name": "Advanced Grammar and Functional Composition",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G8",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Hotuba na Majadiliano Rasmi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G8",
+    "topic_name": "Kusoma na Uchambuzi wa Fasihi",
+    "name": "Ufahamu na Ushairi wa Kiswahili",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G8",
+    "topic_name": "Kuandika na Sarufi",
+    "name": "Uandishi wa Kina na Unyambulishaji",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G8",
+    "topic_name": "Chemical Reactions and Matter",
+    "name": "Chemical Symbols, Equations, and Kinetic Theory",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G8",
+    "topic_name": "Living Systems",
+    "name": "Human Nervous System and Sense Organs",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G8",
+    "topic_name": "Physics and Force Applications",
+    "name": "Linear Motion, Speed, and Velocity",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G8",
+    "topic_name": "Technical Design and Production",
+    "name": "Orthographic Projection and Power Tools",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G8",
+    "topic_name": "Digital Technologies and Logic",
+    "name": "Computer Networks and Conditional Logic",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G8",
+    "topic_name": "Financial Literacy",
+    "name": "Ledger Accounts and Trial Balance",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G8",
+    "topic_name": "Resource Conservation and Planning",
+    "name": "Water Harvesting and Soil Fertility",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G8",
+    "topic_name": "Livestock Management and Production",
+    "name": "Bee and Poultry Husbandry",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G8",
+    "topic_name": "Family Health and Preservation",
+    "name": "First Aid and Advanced Laundry Work",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G8",
+    "topic_name": "Physical Environment and Human Geography",
+    "name": "Climatic Regions of Africa and Settlement Patters",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G8",
+    "topic_name": "History and Governance Systems",
+    "name": "Scramble for Africa and Colonial Rule",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G8",
+    "topic_name": "Civic Literacy and Integration",
+    "name": "National Values and Human Rights",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G8",
+    "topic_name": "Arts and Craft",
+    "name": "Advanced Visual Media and Ornamentation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G8",
+    "topic_name": "Music and Theatre Arts",
+    "name": "Melodic Writing and Script Execution",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G8",
+    "topic_name": "Sports and Physical Education",
+    "name": "Field Events and Sports Mechanics",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G8",
+    "topic_name": "Christian Religious Education",
+    "name": "Prophetic Messages and Personal Virtues",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G8",
+    "topic_name": "Islamic Religious Education",
+    "name": "Quranic Chapters and Pillars of Islam",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G9",
+    "topic_name": "Numbers and Commercial Arithmetic",
+    "name": "Approximations, Accuracy, and Taxes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G9",
+    "topic_name": "Algebra and Data Handling",
+    "name": "Quadratic Expressions and Statistical Dispersion",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_G9",
+    "topic_name": "Geometry and Trigonometry",
+    "name": "Circle Theorems and Trigonometric Ratios",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G9",
+    "topic_name": "Listening and Speaking",
+    "name": "Critical Critiques and Panel Discussions",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G9",
+    "topic_name": "Reading and Literary Appreciation",
+    "name": "Comparative Literature and Advanced Set Texts",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENG_G9",
+    "topic_name": "Writing and Language Structure",
+    "name": "Argumentative Writing and Complex Syntaxes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G9",
+    "topic_name": "Kusikiliza na Kuzungumza",
+    "name": "Uchambuzi wa Semi na Midahalo",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G9",
+    "topic_name": "Kusoma na Fasihi ya Kiswahili",
+    "name": "Uchambuzi wa Riwaya na Ushairi",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "KISW_G9",
+    "topic_name": "Kuandika na Sarufi",
+    "name": "Insha za Kitaaluma na Miundo Changamano",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G9",
+    "topic_name": "Atomic Structure and Chemical Families",
+    "name": "Periodic Table, Bonding, and Acids",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G9",
+    "topic_name": "Genetics and Living Systems",
+    "name": "Reproductive Systems and Basic Inheritance",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "INT_SCI_G9",
+    "topic_name": "Electricity, Magnetism, and Waves",
+    "name": "Electromagnetic Induction and Sound Waves",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G9",
+    "topic_name": "Engineering Design and Systems",
+    "name": "Isometric Drawings and Electronic Circuits",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G9",
+    "topic_name": "Digital Systems and Development",
+    "name": "Web Architecture and Advanced Automation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PRE_TECH_G9",
+    "topic_name": "Financial Accounting",
+    "name": "Financial Statements and Audits",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G9",
+    "topic_name": "Sustainable Land and Crop Management",
+    "name": "Irrigation Systems and Cash Crops",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G9",
+    "topic_name": "Animal Production and Value Addition",
+    "name": "Cattle Husbandry and Dairy Processing",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "AGRI_NUTR_G9",
+    "topic_name": "Community Health and Hospitality",
+    "name": "Catering Operations and Kitchen Safety",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G9",
+    "topic_name": "Global Environments and Resources",
+    "name": "World Climatic Zones and Global Trade Networks",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G9",
+    "topic_name": "Modern History and Global Governance",
+    "name": "Decolonization and International Organizations",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "SOC_STUD_G9",
+    "topic_name": "Civic Literacy and Future Leadership",
+    "name": "Global Citizenship and Conflict Transformation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G9",
+    "topic_name": "Visual Arts and Product Design",
+    "name": "Digital Photography and Industrial Design",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G9",
+    "topic_name": "Music and Performing Arts",
+    "name": "Four-Part Harmonies and Musical Production",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_ART_SPORTS_G9",
+    "topic_name": "Sports and Physical Education",
+    "name": "Advanced Athletics Tactics and Event Management",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G9",
+    "topic_name": "Christian Religious Education",
+    "name": "Eschatology, Parables, and Community Integrity",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_G9",
+    "topic_name": "Islamic Religious Education",
+    "name": "Quranic Jurisprudence and Ethical Leadership",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_PP1",
+    "topic_name": "Local Environment",
+    "name": "Our School",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_PP1",
+    "topic_name": "Local Environment",
+    "name": "Weather and Water",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENV_PP1",
+    "topic_name": "Local Environment",
+    "name": "Plants and Animals",
+    "sort_order": 3
+  },
+  {
+    "subject_code": "ENV_PP1",
+    "topic_name": "Health and Hygiene",
+    "name": "Personal Cleanliness",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_PP1",
+    "topic_name": "Art and Craft",
+    "name": "Drawing and Coloring",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_PP1",
+    "topic_name": "Art and Craft",
+    "name": "Modeling and Manipulation",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "CREAT_PP1",
+    "topic_name": "Music and Movement",
+    "name": "Singing and Rhythm",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "PAST_PP1",
+    "topic_name": "Life Values and Moral Guidance",
+    "name": "Self and Others",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_PP1",
+    "topic_name": "Classification",
+    "name": "Sorting and Grouping",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_PP1",
+    "topic_name": "Classification",
+    "name": "Matching and Pairing",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_PP1",
+    "topic_name": "Classification",
+    "name": "Ordering",
+    "sort_order": 3
+  },
+  {
+    "subject_code": "MATH_PP1",
+    "topic_name": "Classification",
+    "name": "Patterns",
+    "sort_order": 4
+  },
+  {
+    "subject_code": "MATH_PP1",
+    "topic_name": "Numbers",
+    "name": "Rote Counting",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_PP1",
+    "topic_name": "Numbers",
+    "name": "Counting Concrete Objects",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_PP1",
+    "topic_name": "Numbers",
+    "name": "Number Recognition",
+    "sort_order": 3
+  },
+  {
+    "subject_code": "MATH_PP1",
+    "topic_name": "Numbers",
+    "name": "Number Value",
+    "sort_order": 4
+  },
+  {
+    "subject_code": "LANG_PP1",
+    "topic_name": "Listening",
+    "name": "Common Sounds",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LANG_PP1",
+    "topic_name": "Listening",
+    "name": "Listening for Information",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "LANG_PP1",
+    "topic_name": "Speaking",
+    "name": "Self-Expression",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LANG_PP1",
+    "topic_name": "Speaking",
+    "name": "Conversation",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "LANG_PP1",
+    "topic_name": "Pre-Reading",
+    "name": "Book Handling",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LANG_PP1",
+    "topic_name": "Pre-Reading",
+    "name": "Visual Discrimination",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "LANG_PP1",
+    "topic_name": "Pre-Writing",
+    "name": "Fine Motor Skills",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LANG_PP1",
+    "topic_name": "Pre-Writing",
+    "name": "Scribbling and Dot Joining",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_PP2",
+    "topic_name": "Classification",
+    "name": "Sorting and Grouping",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_PP2",
+    "topic_name": "Classification",
+    "name": "Matching and Pairing",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_PP2",
+    "topic_name": "Classification",
+    "name": "Ordering and Patterns",
+    "sort_order": 3
+  },
+  {
+    "subject_code": "MATH_PP2",
+    "topic_name": "Numbers",
+    "name": "Counting",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_PP2",
+    "topic_name": "Numbers",
+    "name": "Number Recognition and Writing",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "MATH_PP2",
+    "topic_name": "Numbers",
+    "name": "Number Value and Operations",
+    "sort_order": 3
+  },
+  {
+    "subject_code": "MATH_PP2",
+    "topic_name": "Measurement",
+    "name": "Money",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "MATH_PP2",
+    "topic_name": "Measurement",
+    "name": "Time and Mass",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "LANG_PP2",
+    "topic_name": "Listening",
+    "name": "Auditory Discrimination",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LANG_PP2",
+    "topic_name": "Listening",
+    "name": "Listening Comprehension",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "LANG_PP2",
+    "topic_name": "Speaking",
+    "name": "Vocabulary and Articulation",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LANG_PP2",
+    "topic_name": "Speaking",
+    "name": "Social Communication",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "LANG_PP2",
+    "topic_name": "Reading Readiness",
+    "name": "Phonemic Awareness",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LANG_PP2",
+    "topic_name": "Reading Readiness",
+    "name": "Print Awareness",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "LANG_PP2",
+    "topic_name": "Writing Readiness",
+    "name": "Pattern Writing and Tracing",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "LANG_PP2",
+    "topic_name": "Writing Readiness",
+    "name": "Independent Letter Formation",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENV_PP2",
+    "topic_name": "Natural Environment",
+    "name": "Weather Changes",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_PP2",
+    "topic_name": "Natural Environment",
+    "name": "Soil and Water Exploration",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENV_PP2",
+    "topic_name": "Social Environment",
+    "name": "My Family and Community",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_PP2",
+    "topic_name": "Social Environment",
+    "name": "Safe Neighborhood Navigation",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "ENV_PP2",
+    "topic_name": "Health and Safety",
+    "name": "Food and Nutrition",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "ENV_PP2",
+    "topic_name": "Health and Safety",
+    "name": "Body Preservation",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "CREAT_PP2",
+    "topic_name": "Art and Craft",
+    "name": "Creative Expressions",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_PP2",
+    "topic_name": "Art and Craft",
+    "name": "Pattern Printing",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "CREAT_PP2",
+    "topic_name": "Music and Movement",
+    "name": "Performance and Rhythm",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "CREAT_PP2",
+    "topic_name": "Psychomotor Play",
+    "name": "Gross Motor Coordination",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_PP2",
+    "topic_name": "Christian Religious Education",
+    "name": "God the Creator",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_PP2",
+    "topic_name": "Christian Religious Education",
+    "name": "The Life of Jesus Christ",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "RE_PP2",
+    "topic_name": "Islamic Religious Education",
+    "name": "Pillars of Iman and Islam",
+    "sort_order": 1
+  },
+  {
+    "subject_code": "RE_PP2",
+    "topic_name": "Islamic Religious Education",
+    "name": "Islamic Manners and Surahs",
+    "sort_order": 2
+  },
+  {
+    "subject_code": "PAST_PP2",
+    "topic_name": "Character Architecture",
+    "name": "Moral Foundations",
+    "sort_order": 1
+  }
+]

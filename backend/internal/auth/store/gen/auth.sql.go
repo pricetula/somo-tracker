@@ -100,23 +100,44 @@ func (q *Queries) CreateOrganization(ctx context.Context, name string) (Organiza
 }
 
 const createSchool = `-- name: CreateSchool :one
-INSERT INTO schools (organization_id, name, status)
-VALUES ($1, $2, 'ACTIVE')
-RETURNING id, organization_id, name, status, created_at, updated_at, deleted_at
+INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
+VALUES ($1, $2, $3, $4, 'ACTIVE')
+RETURNING id, organization_id, name, country_id, education_system_id, status, created_at, updated_at, deleted_at
 `
 
 type CreateSchoolParams struct {
-	OrganizationID uuid.UUID
-	Name           string
+	OrganizationID    uuid.UUID
+	Name              string
+	CountryID         uuid.NullUUID
+	EducationSystemID uuid.NullUUID
 }
 
-func (q *Queries) CreateSchool(ctx context.Context, arg CreateSchoolParams) (School, error) {
-	row := q.db.QueryRowContext(ctx, createSchool, arg.OrganizationID, arg.Name)
-	var i School
+type CreateSchoolRow struct {
+	ID                uuid.UUID
+	OrganizationID    uuid.UUID
+	Name              string
+	CountryID         uuid.NullUUID
+	EducationSystemID uuid.NullUUID
+	Status            SchoolStatus
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	DeletedAt         sql.NullTime
+}
+
+func (q *Queries) CreateSchool(ctx context.Context, arg CreateSchoolParams) (CreateSchoolRow, error) {
+	row := q.db.QueryRowContext(ctx, createSchool,
+		arg.OrganizationID,
+		arg.Name,
+		arg.CountryID,
+		arg.EducationSystemID,
+	)
+	var i CreateSchoolRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrganizationID,
 		&i.Name,
+		&i.CountryID,
+		&i.EducationSystemID,
 		&i.Status,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -225,6 +246,34 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const createUserSchool = `-- name: CreateUserSchool :one
+INSERT INTO user_schools (organization_id, user_id, school_id, role, status)
+VALUES ($1, $2, $3, 'owner', 'ACTIVE')
+RETURNING id, organization_id, user_id, school_id, role, status, created_at, revoked_at
+`
+
+type CreateUserSchoolParams struct {
+	OrganizationID uuid.UUID
+	UserID         uuid.UUID
+	SchoolID       uuid.UUID
+}
+
+func (q *Queries) CreateUserSchool(ctx context.Context, arg CreateUserSchoolParams) (UserSchool, error) {
+	row := q.db.QueryRowContext(ctx, createUserSchool, arg.OrganizationID, arg.UserID, arg.SchoolID)
+	var i UserSchool
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.UserID,
+		&i.SchoolID,
+		&i.Role,
+		&i.Status,
+		&i.CreatedAt,
+		&i.RevokedAt,
 	)
 	return i, err
 }
@@ -377,15 +426,25 @@ JOIN user_schools us ON us.school_id = s.id AND us.organization_id = s.organizat
 WHERE us.user_id = $1 AND us.status = 'ACTIVE' AND s.deleted_at IS NULL
 `
 
-func (q *Queries) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]School, error) {
+type GetSchoolsByUserRow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Name           string
+	Status         SchoolStatus
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      sql.NullTime
+}
+
+func (q *Queries) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]GetSchoolsByUserRow, error) {
 	rows, err := q.db.QueryContext(ctx, getSchoolsByUser, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []School
+	var items []GetSchoolsByUserRow
 	for rows.Next() {
-		var i School
+		var i GetSchoolsByUserRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrganizationID,
@@ -482,6 +541,17 @@ func (q *Queries) GetUserByNormalizedEmail(ctx context.Context, normalizedEmail 
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const invalidateChallengesByEmail = `-- name: InvalidateChallengesByEmail :exec
+UPDATE login_challenges
+SET invalidated_at = NOW()
+WHERE email_normalized = $1 AND used_at IS NULL AND invalidated_at IS NULL
+`
+
+func (q *Queries) InvalidateChallengesByEmail(ctx context.Context, emailNormalized string) error {
+	_, err := q.db.ExecContext(ctx, invalidateChallengesByEmail, emailNormalized)
+	return err
 }
 
 const markChallengeUsed = `-- name: MarkChallengeUsed :exec

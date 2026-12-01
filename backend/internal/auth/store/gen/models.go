@@ -13,6 +13,48 @@ import (
 	"github.com/google/uuid"
 )
 
+type GradingScaleType string
+
+const (
+	GradingScaleTypePercentage GradingScaleType = "percentage"
+	GradingScaleTypeRubric     GradingScaleType = "rubric"
+)
+
+func (e *GradingScaleType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = GradingScaleType(s)
+	case string:
+		*e = GradingScaleType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for GradingScaleType: %T", src)
+	}
+	return nil
+}
+
+type NullGradingScaleType struct {
+	GradingScaleType GradingScaleType
+	Valid            bool // Valid is true if GradingScaleType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullGradingScaleType) Scan(value interface{}) error {
+	if value == nil {
+		ns.GradingScaleType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.GradingScaleType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullGradingScaleType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.GradingScaleType), nil
+}
+
 type OrganizationStatus string
 
 const (
@@ -142,6 +184,123 @@ func (ns NullUserStatus) Value() (driver.Value, error) {
 	return string(ns.UserStatus), nil
 }
 
+type AcademicTerm struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
+	CreatedAt      time.Time
+}
+
+type AcademicYear struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Assessment struct {
+	ID                 uuid.UUID
+	SchoolID           uuid.UUID
+	ClassID            uuid.UUID
+	SubjectID          uuid.UUID
+	AssessmentTypeID   uuid.UUID
+	AcademicTermID     uuid.UUID
+	Title              string
+	MaxScore           string
+	DateAssessed       time.Time
+	CreatedByTeacherID uuid.UUID
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type AssessmentResult struct {
+	ID                 uuid.UUID
+	SchoolID           uuid.UUID
+	AssessmentID       uuid.UUID
+	StudentID          uuid.UUID
+	Score              string
+	Grade              sql.NullString
+	EnteredByTeacherID uuid.UUID
+	EnteredAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type AssessmentType struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type AttendanceRecord struct {
+	ID                  uuid.UUID
+	SchoolID            uuid.UUID
+	StudentID           uuid.UUID
+	ClassID             uuid.UUID
+	AcademicYearID      uuid.UUID
+	AttendanceDate      time.Time
+	Status              string
+	RecordedByTeacherID uuid.UUID
+	RecordedAt          time.Time
+	UpdatedAt           time.Time
+}
+
+type Class struct {
+	ID          uuid.UUID
+	SchoolID    uuid.UUID
+	GradeYearID uuid.UUID
+	StreamID    uuid.UUID
+	ClassName   string
+	IsActive    bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type ConsentRecord struct {
+	ID          uuid.UUID
+	StudentID   uuid.UUID
+	GuardianID  uuid.UUID
+	ConsentType string
+	Granted     bool
+	GrantedAt   time.Time
+	WithdrawnAt sql.NullTime
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type Country struct {
+	ID        uuid.UUID
+	Name      string
+	Code      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type EducationLevel struct {
+	ID                uuid.UUID
+	EducationSystemID uuid.UUID
+	Name              string
+	SortOrder         int32
+	YearCount         int32
+	CreatedAt         time.Time
+}
+
+type EducationSystem struct {
+	ID        uuid.UUID
+	CountryID uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type EmailOutbox struct {
 	ID                uuid.UUID
 	ChallengeID       uuid.UUID
@@ -153,6 +312,62 @@ type EmailOutbox struct {
 	EncryptedPayload  []byte
 	CreatedAt         time.Time
 	SentAt            sql.NullTime
+}
+
+type Enrollment struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	StudentID      uuid.UUID
+	ClassID        uuid.UUID
+	AcademicYearID uuid.UUID
+	Status         string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type GradeYear struct {
+	ID               uuid.UUID
+	SchoolID         uuid.UUID
+	EducationLevelID uuid.UUID
+	GradeName        string
+	GradeNumber      int32
+	IsActive         bool
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type GradingBand struct {
+	ID             uuid.UUID
+	GradingScaleID uuid.UUID
+	Grade          string
+	ScaleType      GradingScaleType
+	RubricLevel    sql.NullString
+	MinScore       string
+	MaxScore       string
+	SortOrder      int32
+	CreatedAt      time.Time
+}
+
+type GradingScale struct {
+	ID                uuid.UUID
+	EducationSystemID uuid.UUID
+	SchoolID          uuid.NullUUID
+	Name              string
+	IsDefault         bool
+	CreatedAt         time.Time
+}
+
+type Guardian struct {
+	ID                 uuid.UUID
+	SchoolID           uuid.UUID
+	FullName           string
+	Phone              string
+	Email              sql.NullString
+	Relationship       string
+	Address            sql.NullString
+	IsEmergencyContact bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 type LoginChallenge struct {
@@ -179,13 +394,29 @@ type Organization struct {
 }
 
 type School struct {
-	ID             uuid.UUID
-	OrganizationID uuid.UUID
-	Name           string
-	Status         SchoolStatus
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	DeletedAt      sql.NullTime
+	ID                    uuid.UUID
+	OrganizationID        uuid.UUID
+	Name                  string
+	Status                SchoolStatus
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	DeletedAt             sql.NullTime
+	CountryID             uuid.NullUUID
+	EducationSystemID     uuid.NullUUID
+	SchoolType            sql.NullString
+	LanguageOfInstruction sql.NullString
+	RegistrationNumber    sql.NullString
+}
+
+type SchoolSubject struct {
+	ID               uuid.UUID
+	SchoolID         uuid.UUID
+	EducationLevelID uuid.UUID
+	Code             string
+	Name             string
+	IsCompulsory     bool
+	IsActive         bool
+	CreatedAt        time.Time
 }
 
 type Session struct {
@@ -200,6 +431,81 @@ type Session struct {
 	RevokedAt        sql.NullTime
 	RevocationReason sql.NullString
 	SessionType      string
+}
+
+type Stream struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	Name      string
+	SortOrder int32
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Student struct {
+	ID              uuid.UUID
+	SchoolID        uuid.UUID
+	AdmissionNumber string
+	FullName        string
+	DateOfBirth     sql.NullTime
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type StudentGuardian struct {
+	ID         uuid.UUID
+	StudentID  uuid.UUID
+	GuardianID uuid.UUID
+	IsPrimary  bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type SubTopic struct {
+	ID        uuid.UUID
+	TopicID   uuid.UUID
+	Name      string
+	SortOrder int32
+	CreatedAt time.Time
+}
+
+type Subject struct {
+	ID                  uuid.UUID
+	EducationSystemID   uuid.UUID
+	EducationLevelID    uuid.UUID
+	Code                string
+	Name                string
+	IsCompulsoryDefault bool
+	CreatedAt           time.Time
+}
+
+type Teacher struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	EmployeeNumber string
+	FullName       string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type TeacherQualification struct {
+	ID                 uuid.UUID
+	TeacherID          uuid.UUID
+	SubjectID          uuid.UUID
+	EducationLevelID   uuid.UUID
+	Qualification      string
+	RegistrationNumber sql.NullString
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type Topic struct {
+	ID        uuid.UUID
+	SubjectID uuid.UUID
+	Name      string
+	SortOrder int32
+	CreatedAt time.Time
 }
 
 type User struct {

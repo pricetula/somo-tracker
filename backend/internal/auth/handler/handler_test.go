@@ -112,6 +112,10 @@ func (m *mockStore) InvalidateChallengesByEmail(ctx context.Context, emailNormal
 	return nil
 }
 
+func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	return nil
+}
+
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 

@@ -741,6 +741,36 @@ paths:
       tags:
       - schools
   /api/v1/schools/academic-years/{yearId}/terms:
+    get:
+      description: Get all academic terms for an academic year
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.AcademicTermResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List academic terms
+      tags:
+      - schools
     post:
       consumes:
       - application/json

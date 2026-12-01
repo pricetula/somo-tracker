@@ -18,6 +18,8 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 
+	"somotracker/internal/auth/store"
+	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/db"
 )
 
@@ -202,4 +204,196 @@ func verifyTableCount(t *testing.T, ctx context.Context, stdlibDB *sql.DB, table
 	require.NoError(t, stdlibDB.QueryRowContext(ctx,
 		"SELECT COUNT(*) FROM "+table).Scan(&count))
 	require.Equal(t, expected, count, "expected table %s to have %d rows, got %d", table, expected, count)
+}
+
+// TestSeedSchoolConfig_PerSchoolTables verifies SeedSchoolConfig populates all
+// per-school configuration tables when a school is created with an
+// education_system_id.
+func TestSeedSchoolConfig_PerSchoolTables(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping per-school seed integration test in short mode")
+	}
+
+	ctx := context.Background()
+
+	pgContainer, err := postgres.Run(ctx,
+		"postgres:18",
+		postgres.WithDatabase("somotracker"),
+		postgres.WithUsername("somotracker"),
+		postgres.WithPassword("somotracker"),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").
+				WithOccurrence(2).
+				WithStartupTimeout(60*time.Second),
+		),
+	)
+	require.NoError(t, err, "failed to start PostgreSQL container")
+	t.Cleanup(func() {
+		require.NoError(t, pgContainer.Terminate(ctx))
+	})
+
+	pgDSN, err := pgContainer.ConnectionString(ctx, "sslmode=disable")
+	require.NoError(t, err, "failed to get PostgreSQL connection string")
+
+	pool, err := db.New(ctx, pgDSN)
+	require.NoError(t, err, "failed to connect to test database")
+	defer pool.Close()
+
+	// Apply all migrations first.
+	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
+
+	// Seed global tables first (needed for FK constraints).
+	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+
+	// Get the CBC education system ID.
+	var eduSystemID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT id FROM education_systems LIMIT 1`).Scan(&eduSystemID))
+
+	// Create an organization.
+	var orgID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		INSERT INTO organizations (name, status) VALUES ($1, 'ACTIVE') RETURNING id`,
+		"Test Org").Scan(&orgID))
+
+	// Create a school with education_system_id.
+	var schoolID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
+		VALUES ($1, $2, $3, $4, 'ACTIVE') RETURNING id`,
+		orgID, "Test School", eduSystemID, eduSystemID).Scan(&schoolID))
+
+	// Set up store and call SeedSchoolConfig.
+	queries := storegen.New(pool.StdlibDB)
+	storeInst := store.New(queries, pool)
+	require.NoError(t, storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
+
+	// Verify per-school tables are populated.
+	// Grade years: Early Years(2) + Lower Primary(3) + Upper Primary(3) + Junior Secondary(3) + Senior Secondary(3) = 14
+	verifyTableCount(t, ctx, pool.StdlibDB, "grade_years", 14)
+	// School subjects: 143 subjects across all levels
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_subjects", 143)
+	// Streams: 2 (A, B)
+	verifyTableCount(t, ctx, pool.StdlibDB, "streams", 2)
+	// Classes: 14 grade years × 2 streams = 28
+	verifyTableCount(t, ctx, pool.StdlibDB, "classes", 28)
+	// Academic years: 1
+	verifyTableCount(t, ctx, pool.StdlibDB, "academic_years", 1)
+	// Academic terms: 3
+	verifyTableCount(t, ctx, pool.StdlibDB, "academic_terms", 3)
+	// School grading scales: 1
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_scales", 1)
+	// School grading bands: 5 (A-E)
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_bands", 5)
+
+	// Verify FK integrity for per-school tables.
+	// Every grade_year must reference a valid education_level.
+	var orphanGradeYears int
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM grade_years gy
+		LEFT JOIN education_levels el ON el.id = gy.education_level_id
+		WHERE el.id IS NULL`).Scan(&orphanGradeYears))
+	require.Equal(t, 0, orphanGradeYears, "found grade_years with dangling FK references")
+
+	// Every school_subject must reference a valid education_level.
+	var orphanSchoolSubjects int
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM school_subjects ss
+		LEFT JOIN education_levels el ON el.id = ss.education_level_id
+		WHERE el.id IS NULL`).Scan(&orphanSchoolSubjects))
+	require.Equal(t, 0, orphanSchoolSubjects, "found school_subjects with dangling FK references")
+
+	// Every class must reference valid grade_year and stream.
+	var orphanClasses int
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM classes c
+		LEFT JOIN grade_years gy ON gy.id = c.grade_year_id
+		LEFT JOIN streams s ON s.id = c.stream_id
+		WHERE gy.id IS NULL OR s.id IS NULL`).Scan(&orphanClasses))
+	require.Equal(t, 0, orphanClasses, "found classes with dangling FK references")
+
+	// Every school_grading_band must reference a valid school_grading_scale.
+	var orphanSchoolBands int
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM school_grading_bands sgb
+		LEFT JOIN school_grading_scales sgs ON sgs.id = sgb.school_grading_scale_id
+		WHERE sgs.id IS NULL`).Scan(&orphanSchoolBands))
+	require.Equal(t, 0, orphanSchoolBands, "found school_grading_bands with dangling FK references")
+}
+
+// TestSeedSchoolConfig_Idempotent verifies SeedSchoolConfig is safe to re-run.
+func TestSeedSchoolConfig_Idempotent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping idempotency test in short mode")
+	}
+
+	ctx := context.Background()
+
+	pgContainer, err := postgres.Run(ctx,
+		"postgres:18",
+		postgres.WithDatabase("somotracker"),
+		postgres.WithUsername("somotracker"),
+		postgres.WithPassword("somotracker"),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").
+				WithOccurrence(2).
+				WithStartupTimeout(60*time.Second),
+		),
+	)
+	require.NoError(t, err, "failed to start PostgreSQL container")
+	t.Cleanup(func() {
+		require.NoError(t, pgContainer.Terminate(ctx))
+	})
+
+	pgDSN, err := pgContainer.ConnectionString(ctx, "sslmode=disable")
+	require.NoError(t, err, "failed to get PostgreSQL connection string")
+
+	pool, err := db.New(ctx, pgDSN)
+	require.NoError(t, err, "failed to connect to test database")
+	defer pool.Close()
+
+	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
+	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+
+	var eduSystemID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT id FROM education_systems LIMIT 1`).Scan(&eduSystemID))
+
+	var orgID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		INSERT INTO organizations (name, status) VALUES ($1, 'ACTIVE') RETURNING id`,
+		"Test Org").Scan(&orgID))
+
+	var schoolID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
+		VALUES ($1, $2, $3, $4, 'ACTIVE') RETURNING id`,
+		orgID, "Test School", eduSystemID, eduSystemID).Scan(&schoolID))
+
+	queries := storegen.New(pool.StdlibDB)
+	storeInst := store.New(queries, pool)
+
+	// First run.
+	require.NoError(t, storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
+
+	verifyTableCount(t, ctx, pool.StdlibDB, "grade_years", 14)
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_subjects", 143)
+	verifyTableCount(t, ctx, pool.StdlibDB, "streams", 2)
+	verifyTableCount(t, ctx, pool.StdlibDB, "classes", 28)
+	verifyTableCount(t, ctx, pool.StdlibDB, "academic_years", 1)
+	verifyTableCount(t, ctx, pool.StdlibDB, "academic_terms", 3)
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_scales", 1)
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_bands", 5)
+
+	// Second run - should be idempotent (no duplicates).
+	require.NoError(t, storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
+
+	verifyTableCount(t, ctx, pool.StdlibDB, "grade_years", 14)
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_subjects", 143)
+	verifyTableCount(t, ctx, pool.StdlibDB, "streams", 2)
+	verifyTableCount(t, ctx, pool.StdlibDB, "classes", 28)
+	verifyTableCount(t, ctx, pool.StdlibDB, "academic_years", 1)
+	verifyTableCount(t, ctx, pool.StdlibDB, "academic_terms", 3)
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_scales", 1)
+	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_bands", 5)
 }

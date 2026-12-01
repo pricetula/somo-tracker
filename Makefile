@@ -259,9 +259,9 @@ db-migrate-create:
 	cd backend && goose -dir migrations create $(name) sql
 
 db-seed:
-	@if [ -z "$$POSTGRES_DSN" ]; then \
-		echo "POSTGRES_DSN not set. Using default..."; \
-		export POSTGRES_DSN="postgres://somotracker:somotracker@localhost:5432/somotracker?sslmode=disable"; \
+	@if [ -z "$$DATABASE_URL" ]; then \
+		echo "DATABASE_URL not set. Using default..."; \
+		export DATABASE_URL="postgres://somotracker:somotracker@localhost:5432/somotracker?sslmode=disable"; \
 	fi
 	@echo "Seeding database..."
 	@cd backend && go run ./cmd/seed

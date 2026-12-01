@@ -1,0 +1,860 @@
+[
+  {
+    "education_level_name": "Early Years",
+    "code": "CREAT_PP1",
+    "name": "Creative Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "CREAT_PP2",
+    "name": "Creative Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "ENV_PP1",
+    "name": "Environmental Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "ENV_PP2",
+    "name": "Environmental Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "LANG_PP1",
+    "name": "Language Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "LANG_PP2",
+    "name": "Language Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "MATH_PP1",
+    "name": "Mathematical Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "MATH_PP2",
+    "name": "Mathematical Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "PAST_PP1",
+    "name": "Pastoral Instruction",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "PAST_PP2",
+    "name": "Pastoral Instruction",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Early Years",
+    "code": "RE_PP2",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "AGRI_NUTR_G7",
+    "name": "Agriculture and Nutrition",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "AGRI_NUTR_G8",
+    "name": "Agriculture and Nutrition",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "AGRI_NUTR_G9",
+    "name": "Agriculture and Nutrition",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "CREAT_ART_SPORTS_G7",
+    "name": "Creative Arts and Sports",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "CREAT_ART_SPORTS_G8",
+    "name": "Creative Arts and Sports",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "CREAT_ART_SPORTS_G9",
+    "name": "Creative Arts and Sports",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "ENG_G7",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "ENG_G8",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "ENG_G9",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "INT_SCI_G7",
+    "name": "Integrated Science",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "INT_SCI_G8",
+    "name": "Integrated Science",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "INT_SCI_G9",
+    "name": "Integrated Science",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "KISW_G7",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "KISW_G8",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "KISW_G9",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "MATH_G7",
+    "name": "Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "MATH_G8",
+    "name": "Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "MATH_G9",
+    "name": "Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "PRE_TECH_G7",
+    "name": "Pre-Technical Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "PRE_TECH_G8",
+    "name": "Pre-Technical Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "PRE_TECH_G9",
+    "name": "Pre-Technical Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "RE_G7",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "RE_G8",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "RE_G9",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "SOC_STUD_G7",
+    "name": "Social Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "SOC_STUD_G8",
+    "name": "Social Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Junior Secondary",
+    "code": "SOC_STUD_G9",
+    "name": "Social Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "CREAT_G1",
+    "name": "Creative Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "CREAT_G2",
+    "name": "Creative Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "CREAT_G3",
+    "name": "Creative Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "ENG_G1",
+    "name": "English Language Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "ENG_G2",
+    "name": "English Language Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "ENG_G3",
+    "name": "English Language Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "ENV_G1",
+    "name": "Environmental Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "ENV_G2",
+    "name": "Environmental Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "ENV_G3",
+    "name": "Environmental Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "KISW_G1",
+    "name": "Kiswahili Language Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "KISW_G2",
+    "name": "Kiswahili Language Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "KISW_G3",
+    "name": "Kiswahili Language Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "MATH_G1",
+    "name": "Mathematical Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "MATH_G2",
+    "name": "Mathematical Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "MATH_G3",
+    "name": "Mathematical Activities",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "PAST_G1",
+    "name": "Pastoral Instruction Programme",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "PAST_G2",
+    "name": "Pastoral Instruction Programme",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "PAST_G3",
+    "name": "Pastoral Instruction Programme",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "RE_G1",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "RE_G2",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Lower Primary",
+    "code": "RE_G3",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "BIOL_G10",
+    "name": "Biology",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "BIOL_G11",
+    "name": "Biology",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "BIOL_G12",
+    "name": "Biology",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "CHEM_G10",
+    "name": "Chemistry",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "CHEM_G11",
+    "name": "Chemistry",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "CHEM_G12",
+    "name": "Chemistry",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "COMP_SCI_G10",
+    "name": "Computer Science",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "COMP_SCI_G11",
+    "name": "Computer Science",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "COMP_SCI_G12",
+    "name": "Computer Science",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G10",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G10_ARTS",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G10_SS",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G11",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G11_ARTS",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G11_SS",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G12",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G12_ARTS",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "ENG_G12_SS",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "FINE_ART_G10",
+    "name": "Fine Arts and Design",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "FINE_ART_G11",
+    "name": "Fine Arts and Design",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "FINE_ART_G12",
+    "name": "Fine Arts and Design",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "GEOG_G10",
+    "name": "Geography",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "GEOG_G11",
+    "name": "Geography",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "GEOG_G12",
+    "name": "Geography",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "HIST_G10",
+    "name": "History and Citizenship",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "HIST_G11",
+    "name": "History and Citizenship",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "HIST_G12",
+    "name": "History and Citizenship",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G10",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G10_ARTS",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G10_SS",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G11",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G11_ARTS",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G11_SS",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G12",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G12_ARTS",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "KISW_G12_SS",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "LEGAL_BUS_G10",
+    "name": "Legal and Business Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "LEGAL_BUS_G11",
+    "name": "Legal and Business Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "LEGAL_BUS_G12",
+    "name": "Legal and Business Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G10",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G10_ARTS",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G10_SS",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G11",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G11_ARTS",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G11_SS",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G12",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G12_ARTS",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "MATH_CORE_G12_SS",
+    "name": "Core Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "PERF_ARTS_G10",
+    "name": "Performing Arts (Music, Theatre & Dance)",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "PERF_ARTS_G11",
+    "name": "Performing Arts (Music, Theatre & Dance)",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "PERF_ARTS_G12",
+    "name": "Performing Arts (Music, Theatre & Dance)",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "PHYS_G10",
+    "name": "Physics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "PHYS_G11",
+    "name": "Physics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "PHYS_G12",
+    "name": "Physics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "SPORT_SCI_G10",
+    "name": "Sports Science and Physical Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "SPORT_SCI_G11",
+    "name": "Sports Science and Physical Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Senior Secondary",
+    "code": "SPORT_SCI_G12",
+    "name": "Sports Science and Physical Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "AGRI_NUTR_G4",
+    "name": "Agriculture and Nutrition",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "AGRI_NUTR_G5",
+    "name": "Agriculture and Nutrition",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "AGRI_NUTR_G6",
+    "name": "Agriculture and Nutrition",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "CREAT_ART_G4",
+    "name": "Creative Arts",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "CREAT_ART_G5",
+    "name": "Creative Arts",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "CREAT_ART_G6",
+    "name": "Creative Arts",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "ENG_G4",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "ENG_G5",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "ENG_G6",
+    "name": "English",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "KISW_G4",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "KISW_G5",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "KISW_G6",
+    "name": "Kiswahili",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "MATH_G4",
+    "name": "Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "MATH_G5",
+    "name": "Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "MATH_G6",
+    "name": "Mathematics",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "PAST_G4",
+    "name": "Pastoral Instruction Programme",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "PAST_G5",
+    "name": "Pastoral Instruction Programme",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "PAST_G6",
+    "name": "Pastoral Instruction Programme",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "RE_G4",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "RE_G5",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "RE_G6",
+    "name": "Religious Education",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "SCI_TECH_G4",
+    "name": "Science and Technology",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "SCI_TECH_G5",
+    "name": "Science and Technology",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "SCI_TECH_G6",
+    "name": "Science and Technology",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "SOC_STUD_G4",
+    "name": "Social Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "SOC_STUD_G5",
+    "name": "Social Studies",
+    "is_compulsory_default": true
+  },
+  {
+    "education_level_name": "Upper Primary",
+    "code": "SOC_STUD_G6",
+    "name": "Social Studies",
+    "is_compulsory_default": true
+  }
+]

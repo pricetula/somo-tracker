@@ -26,6 +26,7 @@ import (
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
+	"somotracker/internal/platform/seed"
 )
 
 // App is the HTTP API composition root.
@@ -59,6 +60,12 @@ func New(cfg *config.Config) (*App, error) {
 	if err := runMigrations(ctx, dbPool.StdlibDB, log); err != nil {
 		dbPool.Close()
 		return nil, fmt.Errorf("run migrations: %w", err)
+	}
+
+	// Seed global/reference tables on startup (idempotent)
+	if err := seed.Run(ctx, dbPool.StdlibDB, log.Logger); err != nil {
+		dbPool.Close()
+		return nil, fmt.Errorf("seed global tables: %w", err)
 	}
 
 	// Redis client

@@ -17,7 +17,8 @@ CREATE TABLE education_systems (
     country_id UUID NOT NULL REFERENCES countries(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (country_id, name)
 );
 
 CREATE INDEX idx_education_systems_country ON education_systems (country_id);

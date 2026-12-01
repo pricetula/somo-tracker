@@ -352,6 +352,29 @@ func (q *Queries) CreateUserSchool(ctx context.Context, arg CreateUserSchoolPara
 	return i, err
 }
 
+const getAcademicYearByID = `-- name: GetAcademicYearByID :one
+SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
+       ay.is_active, ay.created_at, ay.updated_at
+FROM academic_years ay
+WHERE ay.id = $1 AND ay.deleted_at IS NULL
+`
+
+func (q *Queries) GetAcademicYearByID(ctx context.Context, id uuid.UUID) (AcademicYear, error) {
+	row := q.db.QueryRowContext(ctx, getAcademicYearByID, id)
+	var i AcademicYear
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.YearLabel,
+		&i.StartDate,
+		&i.EndDate,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getActiveSession = `-- name: GetActiveSession :one
 SELECT id, token_hash, user_id, organization_id, active_school_id, created_at, last_seen_at, expires_at, revoked_at, revocation_reason
 FROM sessions
@@ -724,6 +747,33 @@ func (q *Queries) GetUserByNormalizedEmail(ctx context.Context, normalizedEmail 
 	return i, err
 }
 
+const getUserSchoolByID = `-- name: GetUserSchoolByID :one
+SELECT us.id, us.organization_id, us.user_id, us.school_id, us.role, us.status, us.created_at, us.revoked_at
+FROM user_schools us
+WHERE us.user_id = $1 AND us.school_id = $2 AND us.status = 'ACTIVE' AND us.revoked_at IS NULL
+`
+
+type GetUserSchoolByIDParams struct {
+	UserID   uuid.UUID
+	SchoolID uuid.UUID
+}
+
+func (q *Queries) GetUserSchoolByID(ctx context.Context, arg GetUserSchoolByIDParams) (UserSchool, error) {
+	row := q.db.QueryRowContext(ctx, getUserSchoolByID, arg.UserID, arg.SchoolID)
+	var i UserSchool
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.UserID,
+		&i.SchoolID,
+		&i.Role,
+		&i.Status,
+		&i.CreatedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const invalidateChallengesByEmail = `-- name: InvalidateChallengesByEmail :exec
 UPDATE login_challenges
 SET invalidated_at = NOW()
@@ -872,12 +922,13 @@ func (q *Queries) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
 
 const updateAcademicTerm = `-- name: UpdateAcademicTerm :exec
 UPDATE academic_terms
-SET term_name = $2, start_date = $3, end_date = $4, sort_order = $5
-WHERE id = $1
+SET term_name = $3, start_date = $4, end_date = $5, sort_order = $6
+WHERE id = $1 AND school_id = $2
 `
 
 type UpdateAcademicTermParams struct {
 	ID        uuid.UUID
+	SchoolID  uuid.UUID
 	TermName  string
 	StartDate time.Time
 	EndDate   time.Time
@@ -887,6 +938,7 @@ type UpdateAcademicTermParams struct {
 func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTermParams) error {
 	_, err := q.db.ExecContext(ctx, updateAcademicTerm,
 		arg.ID,
+		arg.SchoolID,
 		arg.TermName,
 		arg.StartDate,
 		arg.EndDate,
@@ -897,12 +949,13 @@ func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTerm
 
 const updateAcademicYear = `-- name: UpdateAcademicYear :exec
 UPDATE academic_years
-SET year_label = $2, start_date = $3, end_date = $4, is_active = $5, updated_at = NOW()
-WHERE id = $1 AND deleted_at IS NULL
+SET year_label = $3, start_date = $4, end_date = $5, is_active = $6, updated_at = NOW()
+WHERE id = $1 AND school_id = $2 AND deleted_at IS NULL
 `
 
 type UpdateAcademicYearParams struct {
 	ID        uuid.UUID
+	SchoolID  uuid.UUID
 	YearLabel string
 	StartDate time.Time
 	EndDate   time.Time
@@ -912,6 +965,7 @@ type UpdateAcademicYearParams struct {
 func (q *Queries) UpdateAcademicYear(ctx context.Context, arg UpdateAcademicYearParams) error {
 	_, err := q.db.ExecContext(ctx, updateAcademicYear,
 		arg.ID,
+		arg.SchoolID,
 		arg.YearLabel,
 		arg.StartDate,
 		arg.EndDate,

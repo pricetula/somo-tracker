@@ -11,14 +11,12 @@ import type { AcademicYear } from "../types/schools";
 
 interface AcademicYearsEditorProps {
   years: AcademicYear[];
-  schoolId: string;
   onSave: (years: AcademicYear[]) => Promise<void>;
   isPending: boolean;
 }
 
 export function AcademicYearsEditor({
   years,
-  schoolId,
   onSave,
   isPending,
 }: AcademicYearsEditorProps) {
@@ -30,7 +28,7 @@ export function AcademicYearsEditor({
       ...localYears,
       {
         id: "",
-        schoolId,
+        schoolId: "",
         yearLabel: "",
         startDate: "",
         endDate: "",

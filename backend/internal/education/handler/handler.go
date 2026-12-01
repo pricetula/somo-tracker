@@ -10,6 +10,7 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/education/service"
+	"somotracker/internal/education/store"
 	"somotracker/internal/platform/logger"
 )
 
@@ -27,6 +28,54 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger) *Handler 
 		cfg: cfg,
 		log: log,
 	}
+}
+
+// getActiveSchoolID returns the active school ID from the session context.
+// Returns an error if no active school is set.
+func getActiveSchoolID(c fiber.Ctx) (uuid.UUID, error) {
+	schoolIDStr := c.Locals("activeSchoolID")
+	if schoolIDStr == nil {
+		return uuid.Nil, apperr.New(apperr.INVALID_REQUEST, "no active school in session")
+	}
+	schoolID, err := uuid.Parse(schoolIDStr.(string))
+	if err != nil {
+		return uuid.Nil, apperr.New(apperr.INVALID_REQUEST, "invalid active school ID")
+	}
+	return schoolID, nil
+}
+
+// getUserID returns the user ID from the session context.
+func getUserID(c fiber.Ctx) (uuid.UUID, error) {
+	userIDStr := c.Locals("userID")
+	if userIDStr == nil {
+		return uuid.Nil, apperr.New(apperr.UNAUTHENTICATED, "user not authenticated")
+	}
+	userID, err := uuid.Parse(userIDStr.(string))
+	if err != nil {
+		return uuid.Nil, apperr.New(apperr.INVALID_REQUEST, "invalid user ID")
+	}
+	return userID, nil
+}
+
+// requireSchoolAccess verifies the authenticated user has an active membership
+// on the active school. Used for BFLA protection on mutation endpoints.
+func requireSchoolAccess(c fiber.Ctx, store store.StoreInterface) error {
+	userID, err := getUserID(c)
+	if err != nil {
+		return err
+	}
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+	us, err := store.GetUserSchoolByID(c.Context(), userID, schoolID)
+	if err != nil {
+		return apperr.New(apperr.FORBIDDEN, "no access to this school")
+	}
+	if us.Status != "ACTIVE" {
+		return apperr.New(apperr.FORBIDDEN, "school access is not active")
+	}
+	return nil
 }
 
 // @Summary      List countries
@@ -103,22 +152,17 @@ func (h *Handler) ListSchools(c fiber.Ctx) error {
 }
 
 // @Summary      Get school configuration
-// @Description  Get a school with its full configuration
+// @Description  Get the active school with its full configuration
 // @Tags         schools
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Success      200 {object} service.SchoolConfigResponse
+// @Failure      400 {object} map[string]interface{}
 // @Failure      404 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id} [get]
+// @Router       /api/v1/schools/config [get]
 func (h *Handler) GetSchool(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "school ID required")
-	}
-
-	schoolID, err := uuid.Parse(id)
+	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+		return err
 	}
 
 	resp, err := h.svc.GetSchoolConfig(c.Context(), schoolID)
@@ -129,24 +173,22 @@ func (h *Handler) GetSchool(c fiber.Ctx) error {
 }
 
 // @Summary      Update school
-// @Description  Update basic school information
+// @Description  Update basic school information for the active school
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Param        request body object true "School update request"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id} [put]
+// @Router       /api/v1/schools/config [put]
 func (h *Handler) UpdateSchool(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "school ID required")
+	if err := requireSchoolAccess(c, h.svc.Store()); err != nil {
+		return err
 	}
 
-	schoolID, err := uuid.Parse(id)
+	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+		return err
 	}
 
 	type UpdateSchoolRequest struct {
@@ -166,24 +208,22 @@ func (h *Handler) UpdateSchool(c fiber.Ctx) error {
 }
 
 // @Summary      Update grading bands
-// @Description  Update grading bands for a school's active grading scale
+// @Description  Update grading bands for the active school's grading scale
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Param        request body []service.GradingBandInput true "Grading bands"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id}/grading-bands [put]
+// @Router       /api/v1/schools/grading-bands [put]
 func (h *Handler) UpdateSchoolGradingBands(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "school ID required")
+	if err := requireSchoolAccess(c, h.svc.Store()); err != nil {
+		return err
 	}
 
-	schoolID, err := uuid.Parse(id)
+	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+		return err
 	}
 
 	var bands []service.GradingBandInput
@@ -198,22 +238,16 @@ func (h *Handler) UpdateSchoolGradingBands(c fiber.Ctx) error {
 }
 
 // @Summary      Get school subjects
-// @Description  Get all active subjects for a school
+// @Description  Get all active subjects for the active school
 // @Tags         schools
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Success      200 {object} []service.SchoolSubjectResponse
 // @Failure      404 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id}/subjects [get]
+// @Router       /api/v1/schools/subjects [get]
 func (h *Handler) GetSchoolSubjects(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "school ID required")
-	}
-
-	schoolID, err := uuid.Parse(id)
+	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+		return err
 	}
 
 	subjects, err := h.svc.Store().GetSchoolSubjects(c.Context(), schoolID)
@@ -224,24 +258,22 @@ func (h *Handler) GetSchoolSubjects(c fiber.Ctx) error {
 }
 
 // @Summary      Upsert school subject
-// @Description  Create or update a school subject
+// @Description  Create or update a school subject for the active school
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Param        request body service.SchoolSubjectInput true "School subject"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id}/subjects [put]
+// @Router       /api/v1/schools/subjects [put]
 func (h *Handler) UpsertSchoolSubject(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "school ID required")
+	if err := requireSchoolAccess(c, h.svc.Store()); err != nil {
+		return err
 	}
 
-	schoolID, err := uuid.Parse(id)
+	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+		return err
 	}
 
 	var subj service.SchoolSubjectInput
@@ -256,22 +288,16 @@ func (h *Handler) UpsertSchoolSubject(c fiber.Ctx) error {
 }
 
 // @Summary      List academic years
-// @Description  Get all academic years for a school
+// @Description  Get all academic years for the active school
 // @Tags         schools
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Success      200 {object} []service.AcademicYearResponse
 // @Failure      404 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id}/academic-years [get]
+// @Router       /api/v1/schools/academic-years [get]
 func (h *Handler) ListAcademicYears(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "school ID required")
-	}
-
-	schoolID, err := uuid.Parse(id)
+	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+		return err
 	}
 
 	years, err := h.svc.Store().ListAcademicYears(c.Context(), schoolID)
@@ -282,24 +308,22 @@ func (h *Handler) ListAcademicYears(c fiber.Ctx) error {
 }
 
 // @Summary      Create academic year
-// @Description  Create a new academic year for a school
+// @Description  Create a new academic year for the active school
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Param        request body object true "Academic year request"
 // @Success      201 {object} service.AcademicYearResponse
 // @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id}/academic-years [post]
+// @Router       /api/v1/schools/academic-years [post]
 func (h *Handler) CreateAcademicYear(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "school ID required")
+	if err := requireSchoolAccess(c, h.svc.Store()); err != nil {
+		return err
 	}
 
-	schoolID, err := uuid.Parse(id)
+	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+		return err
 	}
 
 	type CreateAcademicYearRequest struct {
@@ -330,25 +354,34 @@ func (h *Handler) CreateAcademicYear(c fiber.Ctx) error {
 }
 
 // @Summary      Update academic year
-// @Description  Update an academic year
+// @Description  Update an academic year for the active school
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Param        yearId path string true "Academic Year ID"
 // @Param        request body object true "Academic year update request"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id}/academic-years/{yearId} [put]
+// @Router       /api/v1/schools/academic-years/{yearId} [put]
 func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
-	_ = uuid.MustParse(c.Params("id"))
+	if err := requireSchoolAccess(c, h.svc.Store()); err != nil {
+		return err
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
 
 	yearID := c.Params("yearId")
 	if yearID == "" {
 		return apperr.New(apperr.INVALID_REQUEST, "academic year ID required")
 	}
 
-	_ = uuid.MustParse(yearID)
+	parsedYearID, err := uuid.Parse(yearID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid academic year ID")
+	}
 
 	type UpdateAcademicYearRequest struct {
 		YearLabel string `json:"year_label"`
@@ -370,32 +403,30 @@ func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid end_date")
 	}
 
-	if err := h.svc.Store().UpdateAcademicYear(c.Context(), uuid.MustParse(yearID), req.YearLabel, startDate, endDate, req.IsActive); err != nil {
+	if err := h.svc.Store().UpdateAcademicYear(c.Context(), parsedYearID, schoolID, req.YearLabel, startDate, endDate, req.IsActive); err != nil {
 		return err
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
 }
 
 // @Summary      Create academic term
-// @Description  Create a new academic term for a school
+// @Description  Create a new academic term for the active school
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Param        yearId path string true "Academic Year ID"
 // @Param        request body object true "Academic term request"
 // @Success      201 {object} service.AcademicTermResponse
 // @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id}/academic-years/{yearId}/terms [post]
+// @Router       /api/v1/schools/academic-years/{yearId}/terms [post]
 func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
-	id := c.Params("id")
-	if id == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "school ID required")
+	if err := requireSchoolAccess(c, h.svc.Store()); err != nil {
+		return err
 	}
 
-	schoolID, err := uuid.Parse(id)
+	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+		return err
 	}
 
 	yearID := c.Params("yearId")
@@ -403,7 +434,19 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "academic year ID required")
 	}
 
-	_ = uuid.MustParse(yearID)
+	parsedYearID, err := uuid.Parse(yearID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid academic year ID")
+	}
+
+	// Verify the academic year belongs to the active school (BOLA check)
+	year, err := h.svc.Store().GetAcademicYearByID(c.Context(), parsedYearID)
+	if err != nil {
+		return apperr.New(apperr.NOT_FOUND, "academic year not found")
+	}
+	if year.SchoolID != schoolID {
+		return apperr.New(apperr.INVALID_REQUEST, "academic year does not belong to this school")
+	}
 
 	type CreateAcademicTermRequest struct {
 		TermName   string `json:"term_name"`
@@ -425,27 +468,74 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid end_date")
 	}
 
-	term, err := h.svc.Store().CreateAcademicTerm(c.Context(), schoolID, uuid.MustParse(yearID), req.TermName, startDate, endDate, req.SortOrder)
+	term, err := h.svc.Store().CreateAcademicTerm(c.Context(), schoolID, parsedYearID, req.TermName, startDate, endDate, req.SortOrder)
 	if err != nil {
 		return err
 	}
 	return c.Status(http.StatusCreated).JSON(term)
 }
 
+// @Summary      List academic terms
+// @Description  Get all academic terms for an academic year
+// @Tags         schools
+// @Produce      json
+// @Param        yearId path string true "Academic Year ID"
+// @Success      200 {object} []service.AcademicTermResponse
+// @Failure      400 {object} map[string]interface{}
+// @Failure      404 {object} map[string]interface{}
+// @Router       /api/v1/schools/academic-years/{yearId}/terms [get]
+func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	yearID := c.Params("yearId")
+	if yearID == "" {
+		return apperr.New(apperr.INVALID_REQUEST, "academic year ID required")
+	}
+
+	parsedYearID, err := uuid.Parse(yearID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid academic year ID")
+	}
+
+	// Verify the academic year belongs to the active school (BOLA check)
+	year, err := h.svc.Store().GetAcademicYearByID(c.Context(), parsedYearID)
+	if err != nil {
+		return apperr.New(apperr.NOT_FOUND, "academic year not found")
+	}
+	if year.SchoolID != schoolID {
+		return apperr.New(apperr.INVALID_REQUEST, "academic year does not belong to this school")
+	}
+
+	terms, err := h.svc.Store().ListAcademicTerms(c.Context(), schoolID)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(terms)
+}
+
 // @Summary      Update academic term
-// @Description  Update an academic term
+// @Description  Update an academic term for the active school
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        id path string true "School ID"
 // @Param        yearId path string true "Academic Year ID"
 // @Param        termId path string true "Term ID"
 // @Param        request body object true "Academic term update request"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/{id}/academic-years/{yearId}/terms/{termId} [put]
+// @Router       /api/v1/schools/academic-years/{yearId}/terms/{termId} [put]
 func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
-	_ = uuid.MustParse(c.Params("id"))
+	if err := requireSchoolAccess(c, h.svc.Store()); err != nil {
+		return err
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
 
 	yearID := c.Params("yearId")
 	if yearID == "" {
@@ -459,7 +549,10 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "term ID required")
 	}
 
-	_ = uuid.MustParse(termID)
+	parsedTermID, err := uuid.Parse(termID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid term ID")
+	}
 
 	type UpdateAcademicTermRequest struct {
 		TermName  string `json:"term_name"`
@@ -481,7 +574,7 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid end_date")
 	}
 
-	if err := h.svc.Store().UpdateAcademicTerm(c.Context(), uuid.MustParse(termID), req.TermName, startDate, endDate, req.SortOrder); err != nil {
+	if err := h.svc.Store().UpdateAcademicTerm(c.Context(), parsedTermID, schoolID, req.TermName, startDate, endDate, req.SortOrder); err != nil {
 		return err
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
@@ -494,16 +587,19 @@ func (h *Handler) RegisterRoutes(edu fiber.Router) {
 	edu.Get("/systems/:id", h.GetEducationSystem)
 
 	// School configuration routes
+	// All school-scoped operations use the activeSchoolID from the session context,
+	// not from URL parameters (see ADR-0028).
 	schools := edu.Group("/schools")
 	schools.Get("/", h.ListSchools)
-	schools.Get("/:id", h.GetSchool)
-	schools.Put("/:id", h.UpdateSchool)
-	schools.Put("/:id/grading-bands", h.UpdateSchoolGradingBands)
-	schools.Get("/:id/subjects", h.GetSchoolSubjects)
-	schools.Put("/:id/subjects", h.UpsertSchoolSubject)
-	schools.Get("/:id/academic-years", h.ListAcademicYears)
-	schools.Post("/:id/academic-years", h.CreateAcademicYear)
-	schools.Put("/:id/academic-years/:yearId", h.UpdateAcademicYear)
-	schools.Post("/:id/academic-years/:yearId/terms", h.CreateAcademicTerm)
-	schools.Put("/:id/academic-years/:yearId/terms/:termId", h.UpdateAcademicTerm)
+	schools.Get("/config", h.GetSchool)
+	schools.Put("/config", h.UpdateSchool)
+	schools.Put("/grading-bands", h.UpdateSchoolGradingBands)
+	schools.Get("/subjects", h.GetSchoolSubjects)
+	schools.Put("/subjects", h.UpsertSchoolSubject)
+	schools.Get("/academic-years", h.ListAcademicYears)
+	schools.Post("/academic-years", h.CreateAcademicYear)
+	schools.Put("/academic-years/:yearId", h.UpdateAcademicYear)
+	schools.Get("/academic-years/:yearId/terms", h.ListAcademicTerms)
+	schools.Post("/academic-years/:yearId/terms", h.CreateAcademicTerm)
+	schools.Put("/academic-years/:yearId/terms/:termId", h.UpdateAcademicTerm)
 }

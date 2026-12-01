@@ -373,92 +373,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/schools/{id}": {
+        "/api/v1/schools/academic-years": {
             "get": {
-                "description": "Get a school with its full configuration",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "schools"
-                ],
-                "summary": "Get school configuration",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/service.SchoolConfigResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Update basic school information",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "schools"
-                ],
-                "summary": "Update school",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "School update request",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "type": "object"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/schools/{id}/academic-years": {
-            "get": {
-                "description": "Get all academic years for a school",
+                "description": "Get all academic years for the active school",
                 "produces": [
                     "application/json"
                 ],
@@ -466,15 +383,6 @@ const docTemplate = `{
                     "schools"
                 ],
                 "summary": "List academic years",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -495,7 +403,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Create a new academic year for a school",
+                "description": "Create a new academic year for the active school",
                 "consumes": [
                     "application/json"
                 ],
@@ -507,13 +415,6 @@ const docTemplate = `{
                 ],
                 "summary": "Create academic year",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
                     {
                         "description": "Academic year request",
                         "name": "request",
@@ -541,9 +442,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/schools/{id}/academic-years/{yearId}": {
+        "/api/v1/schools/academic-years/{yearId}": {
             "put": {
-                "description": "Update an academic year",
+                "description": "Update an academic year for the active school",
                 "consumes": [
                     "application/json"
                 ],
@@ -555,13 +456,6 @@ const docTemplate = `{
                 ],
                 "summary": "Update academic year",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
                     {
                         "type": "string",
                         "description": "Academic Year ID",
@@ -597,9 +491,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/schools/{id}/academic-years/{yearId}/terms": {
+        "/api/v1/schools/academic-years/{yearId}/terms": {
             "post": {
-                "description": "Create a new academic term for a school",
+                "description": "Create a new academic term for the active school",
                 "consumes": [
                     "application/json"
                 ],
@@ -611,13 +505,6 @@ const docTemplate = `{
                 ],
                 "summary": "Create academic term",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
                     {
                         "type": "string",
                         "description": "Academic Year ID",
@@ -652,9 +539,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/schools/{id}/academic-years/{yearId}/terms/{termId}": {
+        "/api/v1/schools/academic-years/{yearId}/terms/{termId}": {
             "put": {
-                "description": "Update an academic term",
+                "description": "Update an academic term for the active school",
                 "consumes": [
                     "application/json"
                 ],
@@ -666,13 +553,6 @@ const docTemplate = `{
                 ],
                 "summary": "Update academic term",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
                     {
                         "type": "string",
                         "description": "Academic Year ID",
@@ -715,9 +595,83 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/schools/{id}/grading-bands": {
+        "/api/v1/schools/config": {
+            "get": {
+                "description": "Get the active school with its full configuration",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schools"
+                ],
+                "summary": "Get school configuration",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/service.SchoolConfigResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
             "put": {
-                "description": "Update grading bands for a school's active grading scale",
+                "description": "Update basic school information for the active school",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "schools"
+                ],
+                "summary": "Update school",
+                "parameters": [
+                    {
+                        "description": "School update request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/schools/grading-bands": {
+            "put": {
+                "description": "Update grading bands for the active school's grading scale",
                 "consumes": [
                     "application/json"
                 ],
@@ -729,13 +683,6 @@ const docTemplate = `{
                 ],
                 "summary": "Update grading bands",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
                     {
                         "description": "Grading bands",
                         "name": "request",
@@ -767,9 +714,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/schools/{id}/subjects": {
+        "/api/v1/schools/subjects": {
             "get": {
-                "description": "Get all active subjects for a school",
+                "description": "Get all active subjects for the active school",
                 "produces": [
                     "application/json"
                 ],
@@ -777,15 +724,6 @@ const docTemplate = `{
                     "schools"
                 ],
                 "summary": "Get school subjects",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -806,7 +744,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Create or update a school subject",
+                "description": "Create or update a school subject for the active school",
                 "consumes": [
                     "application/json"
                 ],
@@ -818,13 +756,6 @@ const docTemplate = `{
                 ],
                 "summary": "Upsert school subject",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "School ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
                     {
                         "description": "School subject",
                         "name": "request",

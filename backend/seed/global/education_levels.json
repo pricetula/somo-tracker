@@ -1,0 +1,32 @@
+[
+  {
+    "education_system_name": "Competency Based Curriculum (CBC)",
+    "name": "Early Years",
+    "sort_order": 1,
+    "year_count": 2
+  },
+  {
+    "education_system_name": "Competency Based Curriculum (CBC)",
+    "name": "Lower Primary",
+    "sort_order": 2,
+    "year_count": 3
+  },
+  {
+    "education_system_name": "Competency Based Curriculum (CBC)",
+    "name": "Upper Primary",
+    "sort_order": 3,
+    "year_count": 3
+  },
+  {
+    "education_system_name": "Competency Based Curriculum (CBC)",
+    "name": "Junior Secondary",
+    "sort_order": 4,
+    "year_count": 3
+  },
+  {
+    "education_system_name": "Competency Based Curriculum (CBC)",
+    "name": "Senior Secondary",
+    "sort_order": 5,
+    "year_count": 3
+  }
+]

@@ -10,7 +10,8 @@ CREATE TABLE grading_scales (
     school_id UUID REFERENCES schools(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     is_default BOOL NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (education_system_id, name, school_id)
 );
 
 CREATE INDEX idx_grading_scales_system ON grading_scales (education_system_id);
@@ -31,7 +32,8 @@ CREATE TABLE grading_bands (
         (scale_type = 'percentage' AND rubric_level IS NULL)
         OR (scale_type = 'rubric' AND rubric_level IS NOT NULL)
     ),
-    CONSTRAINT chk_score_range CHECK (min_score <= max_score)
+    CONSTRAINT chk_score_range CHECK (min_score <= max_score),
+    UNIQUE (grading_scale_id, grade)
 );
 
 CREATE INDEX idx_grading_bands_scale ON grading_bands (grading_scale_id);

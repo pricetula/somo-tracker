@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,6 +22,10 @@ type Service struct {
 // New creates an education service.
 func New(s store.StoreInterface, cfg *config.Config, log *logger.Logger) *Service {
 	return &Service{store: s, cfg: cfg, log: log}
+}
+
+func (s *Service) Store() store.StoreInterface {
+	return s.store
 }
 
 // CountryResponse represents a country in the API response.
@@ -236,4 +241,314 @@ func (s *Service) ListEducationSystems(ctx context.Context) (EducationSystemList
 		}
 	}
 	return resp, nil
+}
+
+// SchoolResponse represents a school in the API response.
+type SchoolResponse struct {
+	ID                 string    `json:"id"`
+	OrganizationID     string    `json:"organization_id"`
+	Name               string    `json:"name"`
+	CountryID          string    `json:"country_id,omitempty"`
+	CountryCode        string    `json:"country_code,omitempty"`
+	EducationSystemID  string    `json:"education_system_id,omitempty"`
+	SchoolType         string    `json:"school_type,omitempty"`
+	LanguageOfInstruction string   `json:"language_of_instruction,omitempty"`
+	Status             string    `json:"status"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
+}
+
+// SchoolListResponse is the response for listing schools.
+type SchoolListResponse struct {
+	Schools []SchoolResponse `json:"schools"`
+}
+
+// SchoolConfigResponse represents a school with its full configuration.
+type SchoolConfigResponse struct {
+	School           SchoolResponse              `json:"school"`
+	GradingScale     *GradingScaleResponse       `json:"grading_scale,omitempty"`
+	GradingBands     []GradingBandResponse       `json:"grading_bands,omitempty"`
+	Subjects         []SchoolSubjectResponse     `json:"subjects,omitempty"`
+	AcademicYears    []AcademicYearResponse      `json:"academic_years,omitempty"`
+}
+
+// GradingScaleResponse represents a school grading scale.
+type GradingScaleResponse struct {
+	ID                string    `json:"id"`
+	SchoolID          string    `json:"school_id"`
+	EducationSystemID string    `json:"education_system_id"`
+	Name              string    `json:"name"`
+	IsDefault         bool      `json:"is_default"`
+	IsActive          bool      `json:"is_active"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+// GradingBandResponse represents a grading band.
+type GradingBandResponse struct {
+	ID                   string    `json:"id"`
+	SchoolGradingScaleID string    `json:"school_grading_scale_id"`
+	Grade                string    `json:"grade"`
+	ScaleType            string    `json:"scale_type"`
+	RubricLevel          *string   `json:"rubric_level,omitempty"`
+	MinScore             string    `json:"min_score"`
+	MaxScore             string    `json:"max_score"`
+	SortOrder            int32     `json:"sort_order"`
+	CreatedAt            time.Time `json:"created_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
+}
+
+// SchoolSubjectResponse represents a school subject.
+type SchoolSubjectResponse struct {
+	ID               string    `json:"id"`
+	SchoolID         string    `json:"school_id"`
+	EducationLevelID string    `json:"education_level_id"`
+	Code             string    `json:"code"`
+	Name             string    `json:"name"`
+	IsCompulsory     bool      `json:"is_compulsory"`
+	IsActive         bool      `json:"is_active"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+// AcademicYearResponse represents an academic year.
+type AcademicYearResponse struct {
+	ID        string    `json:"id"`
+	SchoolID  string    `json:"school_id"`
+	YearLabel string    `json:"year_label"`
+	StartDate string    `json:"start_date"`
+	EndDate   string    `json:"end_date"`
+	IsActive  bool      `json:"is_active"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// AcademicTermResponse represents an academic term.
+type AcademicTermResponse struct {
+	ID             string    `json:"id"`
+	SchoolID       string    `json:"school_id"`
+	AcademicYearID string    `json:"academic_year_id"`
+	TermName       string    `json:"term_name"`
+	StartDate      string    `json:"start_date"`
+	EndDate        string    `json:"end_date"`
+	SortOrder      int32     `json:"sort_order"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// GetSchools returns all schools for the current user.
+func (s *Service) GetSchools(ctx context.Context, userID uuid.UUID) (SchoolListResponse, error) {
+	schools, err := s.store.GetSchoolsByUser(ctx, userID)
+	if err != nil {
+		s.log.Error(ctx, err, "get schools by user failed")
+		return SchoolListResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get schools failed")
+	}
+
+	resp := SchoolListResponse{
+		Schools: make([]SchoolResponse, len(schools)),
+	}
+	for i, school := range schools {
+		resp.Schools[i] = SchoolResponse{
+			ID:                 school.ID.String(),
+			OrganizationID:     school.OrganizationID.String(),
+			Name:               school.Name,
+			Status:             string(school.Status),
+			CreatedAt:          school.CreatedAt,
+			UpdatedAt:          school.UpdatedAt,
+		}
+	}
+	return resp, nil
+}
+
+// GetSchoolConfig returns a school with its full configuration.
+func (s *Service) GetSchoolConfig(ctx context.Context, schoolID uuid.UUID) (SchoolConfigResponse, error) {
+	school, err := s.store.GetSchoolByID(ctx, schoolID)
+	if err != nil {
+		return SchoolConfigResponse{}, apperr.New(apperr.NOT_FOUND, "school not found")
+	}
+
+	resp := SchoolConfigResponse{
+		School: SchoolResponse{
+			ID:                 school.ID.String(),
+			OrganizationID:     school.OrganizationID.String(),
+			Name:               school.Name,
+			CountryID:          nullUUIDString(school.CountryID),
+			EducationSystemID:  nullUUIDString(school.EducationSystemID),
+			SchoolType:         school.SchoolType.String,
+			LanguageOfInstruction: school.LanguageOfInstruction.String,
+			Status:             string(school.Status),
+			CreatedAt:          school.CreatedAt,
+			UpdatedAt:          school.UpdatedAt,
+		},
+	}
+
+	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)
+	if err != nil && err != sql.ErrNoRows {
+		return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
+	}
+	if err == nil {
+		resp.GradingScale = &GradingScaleResponse{
+			ID:                scale.ID.String(),
+			SchoolID:          scale.SchoolID.String(),
+			EducationSystemID: scale.EducationSystemID.String(),
+			Name:              scale.Name,
+			IsDefault:         scale.IsDefault,
+			IsActive:          scale.IsActive,
+			CreatedAt:         scale.CreatedAt,
+			UpdatedAt:         scale.UpdatedAt,
+		}
+
+		bands, err := s.store.ListSchoolGradingBands(ctx, schoolID)
+		if err != nil {
+			return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get grading bands failed")
+		}
+		resp.GradingBands = make([]GradingBandResponse, len(bands))
+		for i, b := range bands {
+			var rubricLevel *string
+			if b.RubricLevel.Valid {
+				v := b.RubricLevel.String
+				rubricLevel = &v
+			}
+			resp.GradingBands[i] = GradingBandResponse{
+				ID:                   b.ID.String(),
+				SchoolGradingScaleID: b.SchoolGradingScaleID.String(),
+				Grade:                b.Grade,
+				ScaleType:            b.ScaleType,
+				RubricLevel:          rubricLevel,
+				MinScore:             b.MinScore,
+				MaxScore:             b.MaxScore,
+				SortOrder:            b.SortOrder,
+				CreatedAt:            b.CreatedAt,
+				UpdatedAt:            b.UpdatedAt,
+			}
+		}
+	}
+
+	subjects, err := s.store.GetSchoolSubjects(ctx, schoolID)
+	if err != nil {
+		return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get subjects failed")
+	}
+	resp.Subjects = make([]SchoolSubjectResponse, len(subjects))
+	for i, subj := range subjects {
+		resp.Subjects[i] = SchoolSubjectResponse{
+			ID:               subj.ID.String(),
+			SchoolID:         subj.SchoolID.String(),
+			EducationLevelID: subj.EducationLevelID.String(),
+			Code:             subj.Code,
+			Name:             subj.Name,
+			IsCompulsory:     subj.IsCompulsory,
+			IsActive:         subj.IsActive,
+			CreatedAt:        subj.CreatedAt,
+		}
+	}
+
+	years, err := s.store.ListAcademicYears(ctx, schoolID)
+	if err != nil {
+		return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get academic years failed")
+	}
+	resp.AcademicYears = make([]AcademicYearResponse, len(years))
+	for i, year := range years {
+		resp.AcademicYears[i] = AcademicYearResponse{
+			ID:        year.ID.String(),
+			SchoolID:  year.SchoolID.String(),
+			YearLabel: year.YearLabel,
+			StartDate: year.StartDate.Format("2006-01-02"),
+			EndDate:   year.EndDate.Format("2006-01-02"),
+			IsActive:  year.IsActive,
+			CreatedAt: year.CreatedAt,
+			UpdatedAt: year.UpdatedAt,
+		}
+	}
+
+	return resp, nil
+}
+
+// UpdateSchool updates basic school information.
+func (s *Service) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, schoolType, languageOfInstruction string) error {
+	return s.store.UpdateSchool(ctx, schoolID, name, schoolType, languageOfInstruction)
+}
+
+// UpdateSchoolGradingBands updates grading bands for a school's active scale.
+func (s *Service) UpdateSchoolGradingBands(ctx context.Context, schoolID uuid.UUID, bands []GradingBandInput) error {
+	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)
+	if err != nil && err != sql.ErrNoRows {
+		return apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
+	}
+	if err == sql.ErrNoRows {
+		return apperr.New(apperr.NOT_FOUND, "grading scale not found")
+	}
+
+	for _, b := range bands {
+		var rubricLevel sql.NullString
+		if b.RubricLevel != nil {
+			rubricLevel = sql.NullString{String: *b.RubricLevel, Valid: true}
+		}
+		_, err := s.store.UpsertSchoolGradingBand(ctx, scale.ID, b.Grade, b.ScaleType, rubricLevel, b.MinScore, b.MaxScore, b.SortOrder)
+		if err != nil {
+			return apperr.New(apperr.INTERNAL_ERROR, "upsert grading band failed")
+		}
+	}
+	return nil
+}
+
+// UpdateSchoolSubjects updates school subjects.
+func (s *Service) UpdateSchoolSubjects(ctx context.Context, schoolID uuid.UUID, subjects []SchoolSubjectInput) error {
+	for _, subj := range subjects {
+		var levelID uuid.UUID
+		if subj.EducationLevelID != "" {
+			var err error
+			levelID, err = uuid.Parse(subj.EducationLevelID)
+			if err != nil {
+				return apperr.New(apperr.INVALID_REQUEST, "invalid education level ID")
+			}
+		}
+		_, err := s.store.UpsertSchoolSubject(ctx, schoolID, levelID, subj.Code, subj.Name, subj.IsCompulsory, subj.IsActive)
+		if err != nil {
+			return apperr.New(apperr.INTERNAL_ERROR, "upsert subject failed")
+		}
+	}
+	return nil
+}
+
+// GradingBandInput represents input for creating/updating a grading band.
+type GradingBandInput struct {
+	ID           string   `json:"id"`
+	Grade        string   `json:"grade"`
+	ScaleType    string   `json:"scale_type"`
+	RubricLevel  *string  `json:"rubric_level,omitempty"`
+	MinScore     string   `json:"min_score"`
+	MaxScore     string   `json:"max_score"`
+	SortOrder    int32    `json:"sort_order"`
+}
+
+// SchoolSubjectInput represents input for creating/updating a school subject.
+type SchoolSubjectInput struct {
+	ID               string `json:"id"`
+	EducationLevelID string `json:"education_level_id"`
+	Code             string `json:"code"`
+	Name             string `json:"name"`
+	IsCompulsory     bool   `json:"is_compulsory"`
+	IsActive         bool   `json:"is_active"`
+}
+
+// AcademicYearInput represents input for creating/updating an academic year.
+type AcademicYearInput struct {
+	YearLabel  string `json:"year_label"`
+	StartDate  string `json:"start_date"`
+	EndDate    string `json:"end_date"`
+	IsActive   bool   `json:"is_active"`
+}
+
+// AcademicTermInput represents input for creating/updating an academic term.
+type AcademicTermInput struct {
+	TermName   string `json:"term_name"`
+	StartDate  string `json:"start_date"`
+	EndDate    string `json:"end_date"`
+	SortOrder  int32    `json:"sort_order"`
+}
+
+// nullUUIDString returns the string value of a NullUUID, or empty string if null.
+func nullUUIDString(n uuid.NullUUID) string {
+	if n.Valid {
+		return n.UUID.String()
+	}
+	return ""
 }

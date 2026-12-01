@@ -41,6 +41,8 @@
   - `APP_ENV` → `production`
   - `PORT` → `3030`
 
+On startup, the backend runs goose migrations then seeds global/reference tables (`countries`, `education_systems`, `education_levels`, `grading_scales`, `grading_bands`, `subjects`, `topics`, `sub_topics`) idempotently. No separate seed step is required in production.
+
 ## CORS Configuration
 
 The Go backend CORS is configured to allow only the frontend origin:

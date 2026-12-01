@@ -110,6 +110,44 @@ definitions:
       ok:
         type: boolean
     type: object
+  service.AcademicTermResponse:
+    properties:
+      academic_year_id:
+        type: string
+      created_at:
+        type: string
+      end_date:
+        type: string
+      id:
+        type: string
+      school_id:
+        type: string
+      sort_order:
+        type: integer
+      start_date:
+        type: string
+      term_name:
+        type: string
+    type: object
+  service.AcademicYearResponse:
+    properties:
+      created_at:
+        type: string
+      end_date:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      school_id:
+        type: string
+      start_date:
+        type: string
+      updated_at:
+        type: string
+      year_label:
+        type: string
+    type: object
   service.CountryListResponse:
     properties:
       countries:
@@ -234,6 +272,150 @@ definitions:
       level_sort_order:
         type: integer
       name:
+        type: string
+    type: object
+  service.GradingBandInput:
+    properties:
+      grade:
+        type: string
+      id:
+        type: string
+      max_score:
+        type: string
+      min_score:
+        type: string
+      rubric_level:
+        type: string
+      scale_type:
+        type: string
+      sort_order:
+        type: integer
+    type: object
+  service.GradingBandResponse:
+    properties:
+      created_at:
+        type: string
+      grade:
+        type: string
+      id:
+        type: string
+      max_score:
+        type: string
+      min_score:
+        type: string
+      rubric_level:
+        type: string
+      scale_type:
+        type: string
+      school_grading_scale_id:
+        type: string
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  service.GradingScaleResponse:
+    properties:
+      created_at:
+        type: string
+      education_system_id:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_default:
+        type: boolean
+      name:
+        type: string
+      school_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.SchoolConfigResponse:
+    properties:
+      academic_years:
+        items:
+          $ref: '#/definitions/service.AcademicYearResponse'
+        type: array
+      grading_bands:
+        items:
+          $ref: '#/definitions/service.GradingBandResponse'
+        type: array
+      grading_scale:
+        $ref: '#/definitions/service.GradingScaleResponse'
+      school:
+        $ref: '#/definitions/service.SchoolResponse'
+      subjects:
+        items:
+          $ref: '#/definitions/service.SchoolSubjectResponse'
+        type: array
+    type: object
+  service.SchoolListResponse:
+    properties:
+      schools:
+        items:
+          $ref: '#/definitions/service.SchoolResponse'
+        type: array
+    type: object
+  service.SchoolResponse:
+    properties:
+      country_code:
+        type: string
+      country_id:
+        type: string
+      created_at:
+        type: string
+      education_system_id:
+        type: string
+      id:
+        type: string
+      language_of_instruction:
+        type: string
+      name:
+        type: string
+      organization_id:
+        type: string
+      school_type:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.SchoolSubjectInput:
+    properties:
+      code:
+        type: string
+      education_level_id:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_compulsory:
+        type: boolean
+      name:
+        type: string
+    type: object
+  service.SchoolSubjectResponse:
+    properties:
+      code:
+        type: string
+      created_at:
+        type: string
+      education_level_id:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_compulsory:
+        type: boolean
+      name:
+        type: string
+      school_id:
         type: string
     type: object
 info:
@@ -466,4 +648,323 @@ paths:
       summary: Get education system
       tags:
       - education
+  /api/v1/schools:
+    get:
+      description: Get all schools for the current user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolListResponse'
+      summary: List schools
+      tags:
+      - schools
+  /api/v1/schools/academic-years:
+    get:
+      description: Get all academic years for the active school
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.AcademicYearResponse'
+            type: array
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List academic years
+      tags:
+      - schools
+    post:
+      consumes:
+      - application/json
+      description: Create a new academic year for the active school
+      parameters:
+      - description: Academic year request
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.AcademicYearResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Create academic year
+      tags:
+      - schools
+  /api/v1/schools/academic-years/{yearId}:
+    put:
+      consumes:
+      - application/json
+      description: Update an academic year for the active school
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      - description: Academic year update request
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Update academic year
+      tags:
+      - schools
+  /api/v1/schools/academic-years/{yearId}/terms:
+    get:
+      description: Get all academic terms for an academic year
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.AcademicTermResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List academic terms
+      tags:
+      - schools
+    post:
+      consumes:
+      - application/json
+      description: Create a new academic term for the active school
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      - description: Academic term request
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.AcademicTermResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Create academic term
+      tags:
+      - schools
+  /api/v1/schools/academic-years/{yearId}/terms/{termId}:
+    put:
+      consumes:
+      - application/json
+      description: Update an academic term for the active school
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      - description: Term ID
+        in: path
+        name: termId
+        required: true
+        type: string
+      - description: Academic term update request
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Update academic term
+      tags:
+      - schools
+  /api/v1/schools/config:
+    get:
+      description: Get the active school with its full configuration
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolConfigResponse'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get school configuration
+      tags:
+      - schools
+    put:
+      consumes:
+      - application/json
+      description: Update basic school information for the active school
+      parameters:
+      - description: School update request
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Update school
+      tags:
+      - schools
+  /api/v1/schools/grading-bands:
+    put:
+      consumes:
+      - application/json
+      description: Update grading bands for the active school's grading scale
+      parameters:
+      - description: Grading bands
+        in: body
+        name: request
+        required: true
+        schema:
+          items:
+            $ref: '#/definitions/service.GradingBandInput'
+          type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Update grading bands
+      tags:
+      - schools
+  /api/v1/schools/subjects:
+    get:
+      description: Get all active subjects for the active school
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.SchoolSubjectResponse'
+            type: array
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get school subjects
+      tags:
+      - schools
+    put:
+      consumes:
+      - application/json
+      description: Create or update a school subject for the active school
+      parameters:
+      - description: School subject
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.SchoolSubjectInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Upsert school subject
+      tags:
+      - schools
 swagger: "2.0"

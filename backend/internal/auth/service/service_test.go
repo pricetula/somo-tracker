@@ -114,6 +114,11 @@ func (m *mockStore) InvalidateChallengesByEmail(ctx context.Context, emailNormal
 	return args.Error(0)
 }
 
+func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	args := m.Called(ctx, schoolID, educationSystemID)
+	return args.Error(0)
+}
+
 func newTestService(s store.StoreInterface, cs *mockBrevoSender, cfg *config.Config) *Service {
 	return &Service{store: s, codeSender: cs, redis: nil, cfg: cfg, log: logger.Default()}
 }
@@ -543,6 +548,7 @@ func TestOnboard_Success(t *testing.T) {
 	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
 	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: uuid.New()}, nil).Once()
 	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
+	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
 	store.On("UpdateSessionType", ctx, userID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig())
@@ -568,6 +574,7 @@ func TestOnboard_WithCountryAndEducationSystem(t *testing.T) {
 	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
 	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: uuid.New()}, nil).Once()
 	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
+	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
 	store.On("UpdateSessionType", ctx, userID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig())

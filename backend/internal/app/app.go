@@ -9,6 +9,9 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/common/expfmt"
 	"github.com/pressly/goose/v3"
 
 	"somotracker/internal/auth/handler"
@@ -24,6 +27,7 @@ import (
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/middleware"
+	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
@@ -134,6 +138,20 @@ func (a *App) Start(ctx context.Context) error {
 	// ============ MIDDLEWARE CHAIN ============
 	// Order matters: security first, then identification, then rate limiting
 
+	// 0. Request ID (correlation ID) for tracing and error responses
+	app.Use(func(c fiber.Ctx) error {
+		requestID := c.Get("X-Request-ID")
+		if requestID == "" {
+			requestID = uuid.New().String()
+		}
+		c.Locals("requestID", requestID)
+		c.Set("X-Request-ID", requestID)
+		return c.Next()
+	})
+
+	// 0.5. Prometheus metrics middleware (records request count, duration, errors)
+	app.Use(metrics.Middleware())
+
 	// 1. Exempt paths (health, readiness, webhooks) - no auth required
 	exemptPaths := map[string]bool{
 		"/healthz": true,
@@ -188,6 +206,21 @@ func (a *App) Start(ctx context.Context) error {
 			return c.Status(http.StatusServiceUnavailable).SendString("Redis not ready")
 		}
 		return c.SendString("Ready")
+	})
+
+	// Prometheus metrics endpoint
+	app.Get("/metrics", func(c fiber.Ctx) error {
+		c.Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		metricFamilies, err := prometheus.DefaultGatherer.Gather()
+		if err != nil {
+			return err
+		}
+		for _, mf := range metricFamilies {
+			if _, err := expfmt.MetricFamilyToText(c.Response().BodyWriter(), mf); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 
 	slog.Info("starting API", "port", a.cfg.ServerPort)

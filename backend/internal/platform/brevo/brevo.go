@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"somotracker/internal/platform/apperr"
+	"somotracker/internal/platform/metrics"
 )
 
 // CodeSender is the interface for sending OTP codes via email.
@@ -36,7 +37,15 @@ func New(apiKey, senderEmail, senderName string) *Sender {
 }
 
 // SendCode sends an OTP code via Brevo transactional email.
-func (s *Sender) SendCode(ctx context.Context, email string, code string) error {
+func (s *Sender) SendCode(ctx context.Context, email string, code string) (err error) {
+	start := time.Now()
+	result := "sent"
+	defer func() {
+		duration := time.Since(start).Seconds()
+		metrics.RecordBrevoSend(result)
+		metrics.RecordBrevoSendDuration(result, duration)
+	}()
+
 	payload := map[string]any{
 		"sender": map[string]string{
 			"name":  s.senderName,
@@ -61,11 +70,13 @@ func (s *Sender) SendCode(ctx context.Context, email string, code string) error 
 
 	body, err := json.Marshal(payload)
 	if err != nil {
+		result = "failed"
 		return apperr.Wrap(apperr.INTERNAL_ERROR, "marshal email payload", err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, "POST", "https://api.brevo.com/v3/smtp/email", bytes.NewReader(body))
 	if err != nil {
+		result = "failed"
 		return apperr.Wrap(apperr.INTERNAL_ERROR, "create request", err)
 	}
 	req.Header.Set("Accept", "application/json")
@@ -74,11 +85,13 @@ func (s *Sender) SendCode(ctx context.Context, email string, code string) error 
 
 	resp, err := s.client.Do(req)
 	if err != nil {
+		result = "failed"
 		return apperr.Wrap(apperr.INTERNAL_ERROR, "send email request", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		result = "failed"
 		respBody, _ := io.ReadAll(resp.Body)
 		return apperr.New(apperr.INTERNAL_ERROR, fmt.Sprintf("brevo API returned status %d: %s", resp.StatusCode, string(respBody)))
 	}

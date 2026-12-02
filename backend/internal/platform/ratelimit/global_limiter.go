@@ -8,6 +8,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
 )
 
@@ -57,12 +58,28 @@ func (gl *GlobalLimiter) Middleware() fiber.Handler {
 		}
 
 		ctx := c.Context()
+		tier := "global_ip"
+		if userID != "" {
+			tier = "global_user"
+		}
+
+		start := time.Now()
 		decision, err := gl.limiter.Allow(ctx, key, limit, window)
+		duration := time.Since(start).Seconds()
+		metrics.RecordRateLimitCheckDuration(tier, duration)
+
 		if err != nil {
 			// Log error but don't block on limiter failure
-			// TODO: Add proper logging
+			metrics.RecordRateLimitFailOpen(tier)
 			return c.Next()
 		}
+
+		// Record decision
+		result := "allowed"
+		if !decision.Allowed {
+			result = "denied"
+		}
+		metrics.RecordRateLimitDecision(tier, result)
 
 		// Set rate limit headers
 		c.Set("RateLimit-Limit", fmt.Sprintf("%d", decision.Limit))
@@ -73,6 +90,7 @@ func (gl *GlobalLimiter) Middleware() fiber.Handler {
 		c.Set("X-RateLimit-Reset", fmt.Sprintf("%d", time.Now().Add(decision.ResetAfter).Unix()))
 
 		if !decision.Allowed {
+			metrics.RecordRateLimit429(tier)
 			c.Set("Retry-After", fmt.Sprintf("%d", int(decision.RetryAfter.Seconds())))
 			return c.Status(429).JSON(fiber.Map{
 				"code":                 "rate_limited",

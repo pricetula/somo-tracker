@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 
 	"somotracker/internal/platform/apperr"
+	"somotracker/internal/platform/metrics"
 )
 
 // Server wraps a Fiber app.
@@ -58,12 +60,31 @@ func New(env string) *Server {
 				message = appErr.Message
 			}
 
-			slog.Error("request failed", "err", err, "path", c.Path(), "status", code)
+			requestID := ""
+			if rid := c.Locals("requestID"); rid != nil {
+				if s, ok := rid.(string); ok {
+					requestID = s
+				}
+			}
 
-			return c.Status(code).JSON(fiber.Map{
+			response := fiber.Map{
 				"code":    appCode,
 				"message": message,
-			})
+			}
+			if requestID != "" {
+				response["request_id"] = requestID
+			}
+			if appErr, ok := err.(*apperr.Error); ok && len(appErr.Errors) > 0 {
+				response["errors"] = appErr.Errors
+			}
+
+			statusStr := strconv.Itoa(code)
+			metrics.RecordHTTPError(c.Method(), c.Path(), statusStr, string(appCode))
+			metrics.RecordHTTPRequest(c.Method(), c.Path(), statusStr, string(appCode))
+
+			slog.Error("request failed", "err", err, "path", c.Path(), "status", code, "request_id", requestID)
+
+			return c.Status(code).JSON(response)
 		},
 	})
 

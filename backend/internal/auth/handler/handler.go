@@ -17,6 +17,7 @@ import (
 	"somotracker/internal/platform/botdefense"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
+	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/turnstile"
@@ -201,15 +202,21 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	// Rate limit per email (before any OTP generation or DB access).
 	if h.rateLimiter != nil {
 		emailKey := h.keyBuilder.EmailKey(normalizedEmail)
+		start := time.Now()
 		decision, err := h.rateLimiter.Allow(c.Context(), emailKey, h.cfg.RateLimitOTPRequestEmail, 15*time.Minute)
+		metrics.RecordRateLimitCheckDuration("otp_request_email", time.Since(start).Seconds())
 		if err != nil {
 			h.log.Error(c.Context(), err, "email rate limit check failed", "email", normalizedEmail)
+			metrics.RecordRateLimitFailOpen("otp_request_email")
 			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
 		}
 		if !decision.Allowed {
+			metrics.RecordRateLimitDecision("otp_request_email", "denied")
+			metrics.RecordRateLimit429("otp_request_email")
 			h.setRateLimitHeaders(c, decision)
 			return apperr.New(apperr.RATE_LIMITED, "too many requests for this email")
 		}
+		metrics.RecordRateLimitDecision("otp_request_email", "allowed")
 		h.setRateLimitHeaders(c, decision)
 	}
 
@@ -225,30 +232,42 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			clientIP = ratelimit.NormalizeIP(remoteIP)
 		}
 		ipKey := h.keyBuilder.IPKey(clientIP)
+		start := time.Now()
 		decision, err := h.rateLimiter.Allow(c.Context(), ipKey, h.cfg.RateLimitOTPRequestIP, 15*time.Minute)
+		metrics.RecordRateLimitCheckDuration("otp_request_ip", time.Since(start).Seconds())
 		if err != nil {
 			h.log.Error(c.Context(), err, "IP rate limit check failed", "ip", clientIP)
+			metrics.RecordRateLimitFailOpen("otp_request_ip")
 			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
 		}
 		if !decision.Allowed {
+			metrics.RecordRateLimitDecision("otp_request_ip", "denied")
+			metrics.RecordRateLimit429("otp_request_ip")
 			h.setRateLimitHeaders(c, decision)
 			return apperr.New(apperr.RATE_LIMITED, "too many requests from this IP")
 		}
+		metrics.RecordRateLimitDecision("otp_request_ip", "allowed")
 		h.setRateLimitHeaders(c, decision)
 	}
 
 	// Global OTP send budget check (250/day with 40% reserved for returning users)
 	if h.rateLimiter != nil {
 		globalKey := h.keyBuilder.GlobalKey()
+		start := time.Now()
 		decision, err := h.rateLimiter.Allow(c.Context(), globalKey, h.cfg.RateLimitOTPSendBudgetPerDay, 24*time.Hour)
+		metrics.RecordRateLimitCheckDuration("otp_request_global", time.Since(start).Seconds())
 		if err != nil {
 			h.log.Error(c.Context(), err, "global OTP budget check failed")
+			metrics.RecordRateLimitFailOpen("otp_request_global")
 			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
 		}
 		if !decision.Allowed {
+			metrics.RecordRateLimitDecision("otp_request_global", "denied")
+			metrics.RecordRateLimit429("otp_request_global")
 			h.setRateLimitHeaders(c, decision)
 			return apperr.New(apperr.RATE_LIMITED, "daily OTP limit exceeded")
 		}
+		metrics.RecordRateLimitDecision("otp_request_global", "allowed")
 		h.setRateLimitHeaders(c, decision)
 	}
 
@@ -258,14 +277,19 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		if atIdx > 0 {
 			domain := normalizedEmail[atIdx+1:]
 			domainKey := h.keyBuilder.DomainKey(domain)
+			start := time.Now()
 			decision, err := h.rateLimiter.Allow(c.Context(), domainKey, h.cfg.RateLimitOTPDomainVelocityPerHour, time.Hour)
+			metrics.RecordRateLimitCheckDuration("otp_request_domain", time.Since(start).Seconds())
 			if err != nil {
 				h.log.Error(c.Context(), err, "domain velocity check failed", "domain", domain)
+				metrics.RecordRateLimitFailOpen("otp_request_domain")
 			} else if !decision.Allowed {
+				metrics.RecordRateLimitDecision("otp_request_domain", "denied")
 				h.setRateLimitHeaders(c, decision)
 				// Don't block, just flag for step-up challenge in bot defense
 				c.Locals("domainVelocityExceeded", true)
 			} else {
+				metrics.RecordRateLimitDecision("otp_request_domain", "allowed")
 				h.setRateLimitHeaders(c, decision)
 			}
 		}

@@ -27,6 +27,14 @@ type Error struct {
 	Code    Code
 	Message string
 	Err     error // wrapped cause
+	// Errors carries field-level validation errors (field -> messages).
+	Errors map[string][]string
+}
+
+// WithErrors attaches field-level validation errors to the error.
+func (e *Error) WithErrors(errors map[string][]string) *Error {
+	e.Errors = errors
+	return e
 }
 
 func (e *Error) Error() string {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/redis"
 )
 
@@ -75,8 +76,11 @@ func (rl *RedisLimiter) LoadScript(ctx context.Context) error {
 // Allow checks the rate limit using the sliding window log algorithm.
 // Returns a Decision with allowed status, current count, limit, remaining, and timing info.
 func (rl *RedisLimiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (Decision, error) {
+	start := time.Now()
+
 	if rl.sha == "" {
 		if err := rl.LoadScript(ctx); err != nil {
+			metrics.RecordRateLimitRedisError("unknown", "load_script")
 			return Decision{}, err
 		}
 	}
@@ -91,14 +95,19 @@ func (rl *RedisLimiter) Allow(ctx context.Context, key string, limit int, window
 	if err != nil {
 		// NOSCRIPT error - script was flushed, reload and retry once
 		if err := rl.LoadScript(ctx); err != nil {
+			metrics.RecordRateLimitRedisError("unknown", "load_script")
 			return Decision{}, fmt.Errorf("reload script: %w", err)
 		}
 		result, err = rl.store.ScriptEvalSHA(ctx, rl.sha, []string{key},
 			limit, windowMs, nowMs, member)
 		if err != nil {
+			metrics.RecordRateLimitRedisError("unknown", "eval_script")
 			return Decision{}, fmt.Errorf("eval script after reload: %w", err)
 		}
 	}
+
+	duration := time.Since(start).Seconds()
+	metrics.RecordRateLimitCheckDuration("unknown", duration)
 
 	return parseDecision(result)
 }

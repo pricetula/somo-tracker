@@ -1,10 +1,9 @@
-"use client";
-
-import { useSearchParams } from "next/navigation";
 import { DataTable } from "@/components/shared/data-table";
 import { listAcademicTerms } from "@/features/schools";
 import type { AcademicTerm } from "@/features/schools";
 import type { ColumnDef } from "@tanstack/react-table";
+
+export const dynamic = "force-dynamic";
 
 const academicTermColumns: ColumnDef<any, AcademicTerm, unknown>[] = [
   {
@@ -43,17 +42,14 @@ function getAcademicTermId(row: AcademicTerm) {
   return row.id;
 }
 
-export default function AcademicYearsPage() {
-  const searchParams = useSearchParams();
-  const yearId = searchParams.get("yearId") ?? "";
+export default async function AcademicYearsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ yearId?: string }>;
+}) {
+  const { yearId = "" } = await searchParams;
 
-  const fetchPage = async (params: {
-    cursor: string | null;
-    limit: number;
-    search?: string;
-    sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
-  }) => listAcademicTerms(yearId);
+  const fetchPage = async () => listAcademicTerms(yearId);
 
   if (!yearId) {
     return (

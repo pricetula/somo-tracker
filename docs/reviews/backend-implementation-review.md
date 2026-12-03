@@ -30,6 +30,7 @@ The following P0 findings have been implemented and verified. Detail sections ar
 | 006     | Seeding                | Idempotent global/school config seeding                  | Closed — PR #247  |
 | 007     | School configuration   | Grading-scale nil-pointer panics                         | Closed — PR #248  |
 | 010     | Email delivery         | Encrypted OTP outbox + transactional outbox worker       | Closed — PR #250  |
+| 013     | Configuration          | Strict validation, no dev fallbacks, secret min length   | Closed — config validation PR |
 
 Additionally:
 - **BACKEND-009** (session revocation on logout): `RevokeSession` exists across store/service/handler/sqlc and is invoked by the logout handler; unit tests pass. Marked open in the prior review but verified fixed in the current tree.
@@ -57,7 +58,7 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-008 | High     | School configuration   | Academic-term list/update operations are incorrectly scoped                 | Closed — PR #249 (SQL + handler + tests)                                |
 | BACKEND-011 | High     | Rate limiting          | Unrelated limits share Redis keys; several configured controls are unused   | Addressed — fallback wired, shadow/enforce implemented, Retry-After fixed, onboard IP added (Redis timeout config minor) |
 | BACKEND-012 | High     | Authorization          | Current user, organization, school, and membership state is not revalidated | Addressed — session resolver now revalidates user/org/school ACTIVE status and active membership |
-| BACKEND-013 | High     | Configuration          | Missing or invalid production configuration can fail open                   | Open                                                                    |
+| BACKEND-013 | High     | Configuration          | Missing or invalid production configuration can fail open                   | Addressed — APP_ENV enum required, all values required with no dev fallbacks, secret min length, numeric bounds, CORS from config |
 | BACKEND-014 | High     | Testing                | Integration tests compile; runtime execution needs Docker (agent-prohibited) | Open — path/logger fixed, runtime pending                           |
 | BACKEND-015 | High     | Architecture           | Handlers access stores directly and stores contain substantial raw SQL      | Open                                                                    |
 | BACKEND-016 | High     | Input/resource control | Validation tags, body limits, timeouts, and pagination are not enforced     | Open                                                                    |
@@ -453,7 +454,7 @@ Define one canonical normalization function in a shared platform package and use
 | API5 — Broken Function Level Authorization        | BACKEND-012                           | RBAC is intentionally deferred by ADR-0019; production use requires a new decision                                          |
 | API6 — Unrestricted Sensitive Business Flows      | BACKEND-011                           | OTP flow abuse via shared rate-limit keys resolved; independent scopes now enforced                                         |
 | API7 — Server-Side Request Forgery                | Not currently exposed                 | No user-controlled outbound URL was found                                                                           |
-| API8 — Security Misconfiguration                  | BACKEND-013, BACKEND-017              | Configuration can fail open; error and readiness responses are inconsistent                                         |
+| API8 — Security Misconfiguration                  | BACKEND-013, BACKEND-017              | Configuration now strict with APP_ENV enum, secret min length, numeric bounds; error responses still inconsistent (BACKEND-017) |
 | API9 — Improper Inventory Management              | BACKEND-018                           | OpenAPI paths do not match runtime routes                                                                           |
 | API10 — Unsafe Consumption of Third-Party APIs    | —                                     | Brevo delivery now durable via outbox worker (BACKEND-010 closed)                                                   |
 
@@ -470,7 +471,7 @@ Define one canonical normalization function in a shared platform package and use
 
 - [x] **BACKEND-011** — Separate rate-limit scopes and wire all configured behavior (fallback wired, shadow/enforce implemented, Retry-After fixed, onboard IP added).
 - [x] **BACKEND-012** — Revalidate user, organization, school, and membership state (session resolver now revalidates).
-- [ ] **BACKEND-013** — Make configuration validation strict and fail closed.
+- [x] **BACKEND-013** — Make configuration validation strict and fail closed (APP_ENV enum, no dev fallbacks, secret min length, numeric bounds).
 - [ ] **BACKEND-015** — Restore Handler → Service → Store boundaries.
 - [ ] **BACKEND-016** — Enforce validation, body limits, timeouts, and pagination.
 - [ ] **BACKEND-017** — Choose and enforce one canonical error contract.

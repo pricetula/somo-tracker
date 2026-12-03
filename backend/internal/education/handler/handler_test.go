@@ -307,7 +307,7 @@ func TestHandler_ListEducationSystems_ServiceError(t *testing.T) {
 }
 
 func TestHandler_ListAcademicTerms_ScopedByYear(t *testing.T) {
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
 
 	schoolID := uuid.New()
 	yearID := uuid.New()
@@ -342,7 +342,7 @@ func TestHandler_ListAcademicTerms_ScopedByYear(t *testing.T) {
 }
 
 func TestHandler_ListAcademicTerms_InvalidYearID(t *testing.T) {
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
 
 	schoolID := uuid.New()
 
@@ -363,7 +363,7 @@ func TestHandler_ListAcademicTerms_InvalidYearID(t *testing.T) {
 }
 
 func TestHandler_UpdateAcademicTerm_WrongYear(t *testing.T) {
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
 
 	schoolID := uuid.New()
 	userID := uuid.New()
@@ -400,7 +400,7 @@ func TestHandler_UpdateAcademicTerm_WrongYear(t *testing.T) {
 }
 
 func TestHandler_UpdateAcademicTerm_InvalidYearID(t *testing.T) {
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
 
 	schoolID := uuid.New()
 	userID := uuid.New()

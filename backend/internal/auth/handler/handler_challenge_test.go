@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"somotracker/internal/platform/botdefense"
+	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/turnstile"
 )
@@ -38,7 +39,7 @@ func TestIssueChallenge_RedisUnavailable_ReturnsCanonicalError(t *testing.T) {
 		h.cfg.RateLimitCriticalBudgetPct,
 	)
 
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
 	app.Post("/api/v1/auth/challenge", h.IssueChallenge)
 
 	body := `{"action":"otp_request","email_hash":"email-hash","client_subnet":"192.0.2.1/32"}`

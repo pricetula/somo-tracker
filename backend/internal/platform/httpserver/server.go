@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -14,16 +13,19 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 
 	"somotracker/internal/platform/apperr"
+	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/metrics"
 )
 
 // Server wraps a Fiber app.
 type Server struct {
 	app *fiber.App
+	cfg *config.Config
 }
 
 // New creates a Fiber server with default middleware.
-func New(env string) *Server {
+// Uses the validated config for CORS origins instead of reading env directly.
+func New(cfg *config.Config) *Server {
 	app := fiber.New(fiber.Config{
 		ErrorHandler: func(c fiber.Ctx, err error) error {
 			code := http.StatusInternalServerError
@@ -90,13 +92,13 @@ func New(env string) *Server {
 
 	app.Use(recover.New())
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     ParseOrigins(os.Getenv("CORS_ORIGINS")),
+		AllowOrigins:     ParseOrigins(cfg.CORSOrigins),
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "Cookie"},
-		AllowCredentials: os.Getenv("CORS_ORIGINS") != "" && os.Getenv("CORS_ORIGINS") != "*",
+		AllowCredentials: cfg.CORSOrigins != "" && cfg.CORSOrigins != "*",
 	}))
 
-	return &Server{app: app}
+	return &Server{app: app, cfg: cfg}
 }
 
 // App returns the underlying Fiber app.

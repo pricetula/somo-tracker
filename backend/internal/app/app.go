@@ -85,7 +85,7 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	// HTTP server
-	server := httpserver.New(cfg.AppEnv)
+	server := httpserver.New(cfg)
 
 	// Brevo email sender
 	codeSender := brevo.New(cfg.BrevoAPIKey, cfg.BrevoSenderEmail, cfg.BrevoSenderName)

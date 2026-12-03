@@ -122,8 +122,8 @@ The integration-tag compile command is important because it catches integration 
 | ID          | Severity | Area                   | Finding                                                                     | Status                                                                  |
 | ----------- | -------- | ---------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | BACKEND-001 | Critical | Authentication         | OTP challenge invalidation, attempts, and replay handling are incorrect     | Addressed — PR #243                                                     |
-| BACKEND-002 | Critical | Abuse prevention       | Invalid requests can exhaust the global OTP-send budget                     | Open                                                                    |
-| BACKEND-003 | Critical | Bot defense            | `/auth/challenge` panics because bot defense receives a nil Redis client    | Open                                                                    |
+| BACKEND-002 | Critical | Abuse prevention       | Invalid requests can exhaust the global OTP-send budget                     | Addressed — PR #244                                                     |
+| BACKEND-003 | Critical | Bot defense            | `/auth/challenge` panics because bot defense receives a nil Redis client    | Addressed — PR #244                                                     |
 | BACKEND-004 | Critical | Deployment             | The production image does not contain startup seed assets                   | Open                                                                    |
 | BACKEND-005 | Critical | Onboarding             | New users receive an unusable session after onboarding                      | Open                                                                    |
 | BACKEND-006 | High     | Seeding                | `SeedSchoolConfig` and global grading-scale seeding are not idempotent      | Open                                                                    |

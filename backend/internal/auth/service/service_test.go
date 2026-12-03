@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
+	"somotracker/internal/platform/ratelimit"
 )
 
 // mockBrevoSender implements brevo.CodeSender for testing.
@@ -36,6 +38,80 @@ type mockResult struct {
 
 func (m mockResult) LastInsertId() (int64, error) { return 0, nil }
 func (m mockResult) RowsAffected() (int64, error) { return m.Rows, nil }
+
+type limiterCall struct {
+	key    string
+	limit  int
+	window time.Duration
+}
+
+type recordingLimiter struct {
+	mu        sync.Mutex
+	calls     []limiterCall
+	allowFunc func(key string) ratelimit.Decision
+}
+
+func (m *recordingLimiter) Allow(_ context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error) {
+	m.mu.Lock()
+	m.calls = append(m.calls, limiterCall{key: key, limit: limit, window: window})
+	m.mu.Unlock()
+	if m.allowFunc != nil {
+		return m.allowFunc(key), nil
+	}
+	return ratelimit.Decision{Allowed: true}, nil
+}
+
+func (m *recordingLimiter) Calls() []limiterCall {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]limiterCall(nil), m.calls...)
+}
+
+// concurrentClaimStore models the database's conditional challenge claim.
+type concurrentClaimStore struct {
+	*mockStore
+	mu           sync.Mutex
+	claimed      bool
+	sessionCount int
+	challenge    storegen.LoginChallenge
+	user         storegen.User
+	schools      []storegen.School
+}
+
+func (s *concurrentClaimStore) GetLoginChallengeByID(context.Context, uuid.UUID) (storegen.LoginChallenge, error) {
+	return s.challenge, nil
+}
+
+func (s *concurrentClaimStore) MarkChallengeUsed(context.Context, uuid.UUID) (sql.Result, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.claimed {
+		return mockResult{Rows: 0}, nil
+	}
+	s.claimed = true
+	return mockResult{Rows: 1}, nil
+}
+
+func (s *concurrentClaimStore) GetUserByNormalizedEmail(context.Context, string) (storegen.User, error) {
+	return s.user, nil
+}
+
+func (s *concurrentClaimStore) GetSchoolsByUser(context.Context, uuid.UUID) ([]storegen.School, error) {
+	return s.schools, nil
+}
+
+func (s *concurrentClaimStore) CreateSession(context.Context, []byte, uuid.UUID, uuid.UUID, uuid.NullUUID, string, time.Time) (storegen.Session, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessionCount++
+	return storegen.Session{}, nil
+}
+
+func (s *concurrentClaimStore) SessionCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sessionCount
+}
 
 // mockStore implements store.StoreInterface for testing.
 type mockStore struct {
@@ -475,6 +551,148 @@ func TestVerifyOTP_ConcurrentClaimSafety(t *testing.T) {
 	assert.Equal(t, "challenge already claimed", err.(*apperr.Error).Message)
 
 	store.AssertExpectations(t)
+}
+
+func TestVerifyOTP_EmailRateLimitEnforced(t *testing.T) {
+	ctx := context.Background()
+	challengeID := uuid.New()
+	cfg := testConfig()
+	cfg.RateLimitKeyHMACSecret = "test-hmac-secret-32-bytes-long!!"
+	cfg.RateLimitOTPVerifyEmailPerDay = 20
+
+	challenge := storegen.LoginChallenge{
+		ID:              challengeID,
+		EmailNormalized: "user@example.com",
+		ExpiresAt:       time.Now().Add(10 * time.Minute),
+		AttemptCount:    0,
+		MaxAttempts:     5,
+	}
+
+	store := &mockStore{}
+	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
+	limiter := &recordingLimiter{
+		allowFunc: func(_ string) ratelimit.Decision {
+			return ratelimit.Decision{Allowed: false, Limit: 20}
+		},
+	}
+	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc.rateLimiter = limiter
+	svc.keyBuilder = ratelimit.NewKeyBuilder(cfg)
+
+	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: "123456"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.RATE_LIMITED, err.(*apperr.Error).Code)
+	calls := limiter.Calls()
+	require.Len(t, calls, 1)
+	assert.Contains(t, calls[0].key, "rl:otp_verify:email:")
+	assert.Equal(t, 20, calls[0].limit)
+	assert.Equal(t, 24*time.Hour, calls[0].window)
+}
+
+func TestVerifyOTP_IPRateLimitEnforced(t *testing.T) {
+	ctx := context.Background()
+	challengeID := uuid.New()
+	cfg := testConfig()
+	cfg.RateLimitKeyHMACSecret = "test-hmac-secret-32-bytes-long!!"
+	cfg.RateLimitOTPVerifyEmailPerDay = 20
+	cfg.RateLimitOTPVerifyIPPerMin = 50
+
+	challenge := storegen.LoginChallenge{
+		ID:              challengeID,
+		EmailNormalized: "user@example.com",
+		ExpiresAt:       time.Now().Add(10 * time.Minute),
+		AttemptCount:    0,
+		MaxAttempts:     5,
+	}
+
+	store := &mockStore{}
+	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
+	limiter := &recordingLimiter{
+		allowFunc: func(key string) ratelimit.Decision {
+			if key == "rl:otp_verify:ip:203.0.113.10/32" {
+				return ratelimit.Decision{Allowed: false, Limit: 50}
+			}
+			return ratelimit.Decision{Allowed: true, Limit: 20}
+		},
+	}
+	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc.rateLimiter = limiter
+	svc.keyBuilder = ratelimit.NewKeyBuilder(cfg)
+
+	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{
+		ChallengeID: challengeID,
+		Code:        "123456",
+		ClientIP:    "203.0.113.10",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.RATE_LIMITED, err.(*apperr.Error).Code)
+	calls := limiter.Calls()
+	require.Len(t, calls, 2)
+	assert.Contains(t, calls[0].key, "rl:otp_verify:email:")
+	assert.Equal(t, "rl:otp_verify:ip:203.0.113.10/32", calls[1].key)
+	assert.Equal(t, 50, calls[1].limit)
+	assert.Equal(t, time.Minute, calls[1].window)
+}
+
+func TestVerifyOTP_ConcurrentValidVerificationCreatesOneSession(t *testing.T) {
+	ctx := context.Background()
+	challengeID := uuid.New()
+	userID := uuid.New()
+	orgID := uuid.New()
+	code := "123456"
+	cfg := testConfig()
+	codeMac := computeHMAC(cfg.EmailHMACKey, challengeID, code)
+
+	store := &concurrentClaimStore{
+		mockStore: &mockStore{},
+		challenge: storegen.LoginChallenge{
+			ID:              challengeID,
+			EmailNormalized: "user@example.com",
+			CodeMac:         codeMac,
+			ExpiresAt:       time.Now().Add(10 * time.Minute),
+			AttemptCount:    0,
+			MaxAttempts:     5,
+		},
+		user: storegen.User{
+			ID:              userID,
+			OrganizationID:  orgID,
+			NormalizedEmail: "user@example.com",
+			Status:          "ACTIVE",
+		},
+		schools: []storegen.School{{ID: uuid.New(), Name: "Test School"}},
+	}
+	svc := newTestService(store, &mockBrevoSender{}, cfg)
+
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			<-start
+			_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
+			results <- err
+		}()
+	}
+	close(start)
+
+	successes := 0
+	rejections := 0
+	for i := 0; i < 2; i++ {
+		err := <-results
+		switch {
+		case err == nil:
+			successes++
+		case apperr.IsCode(err, apperr.INVALID_TOKEN):
+			rejections++
+		default:
+			require.NoError(t, err)
+		}
+	}
+
+	assert.Equal(t, 1, successes)
+	assert.Equal(t, 1, rejections)
+	assert.Equal(t, 1, store.SessionCount())
 }
 
 func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {

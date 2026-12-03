@@ -199,11 +199,17 @@ func (m *mockKeyBuilder) EmailKey(email string) string {
 	}
 	return "rl:otp_request:email:test"
 }
+func (m *mockKeyBuilder) OTPVerifyEmailKey(email string) string {
+	return "rl:otp_verify:email:test"
+}
 func (m *mockKeyBuilder) IPKey(ip string) string {
 	if m.ipKeyFunc != nil {
 		return m.ipKeyFunc(ip)
 	}
 	return "rl:global:ip:test"
+}
+func (m *mockKeyBuilder) OTPVerifyIPKey(ip string) string {
+	return "rl:otp_verify:ip:test"
 }
 func (m *mockKeyBuilder) UserKey(userID string) string {
 	if m.userKeyFunc != nil {

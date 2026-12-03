@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | backend |
 | deciders | backend, product |
-| relates_to | SPEC-002, specs/001-auth-otp-request.md |
+| relates_to | SPEC-006, specs/001-auth-otp-request.md |
 
 ## Status
 
@@ -60,7 +60,7 @@ Adopt a **local-only assessment model**:
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Auth spec: `docs/specs/001-auth-otp-request.md`
 - Attendance: `docs/adr/0012-attendance-tracking.md`
 - Offline-first sync: `docs/adr/0015-offline-first-sync.md`

@@ -7,7 +7,7 @@
 | id | SPEC-017 |
 | title | Rate Limiting Test Plan |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/010-ratelimit-phase0-trust-boundary.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/013-ratelimit-phase3-bot-defense.md, specs/014-ratelimit-phase4-global-middleware-observability.md, specs/015-ratelimit-api-contract.md, specs/016-ratelimit-config-reference.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/010-ratelimit-phase0-trust-boundary.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/013-ratelimit-phase3-bot-defense.md, specs/014-ratelimit-phase4-global-middleware-observability.md, specs/015-ratelimit-api-contract.md, specs/016-ratelimit-config-reference.md |
 | owner | backend |
 
 ## Summary
@@ -316,7 +316,7 @@ go test ./... -v -run Contract
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md`
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md`
 - All Phase Specs: `specs/010` through `specs/016`
 - Load test scripts: `load/ratelimit.js`
 - Chaos experiments: `chaos/ratelimit.yaml`

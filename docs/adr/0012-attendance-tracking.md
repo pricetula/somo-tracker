@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | backend, product |
 | deciders | backend, product |
-| relates_to | SPEC-002, ADR-0007, ADR-0010 |
+| relates_to | SPEC-006, ADR-0007, ADR-0010 |
 
 ## Status
 
@@ -71,7 +71,7 @@ Adopt a **per-day, per-student attendance record model**:
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Parent ADR: `docs/adr/0007-table-driven-education-configuration.md`
-- Students: `docs/specs/002-education-system-configuration.md` (`students` table)
-- Streams: `docs/specs/002-education-system-configuration.md` (`streams` table)
+- Students: `docs/specs/006-education-system-configuration.md` (`students` table)
+- Streams: `docs/specs/006-education-system-configuration.md` (`streams` table)

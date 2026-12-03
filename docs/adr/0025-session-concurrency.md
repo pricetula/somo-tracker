@@ -34,7 +34,7 @@ Adopt a **multiple concurrent sessions allowed** model:
 
 4. **Global revocation (future)**: A "revoke all sessions" action (e.g. password compromise, account recovery) can be added later by setting `revoked_at` on all sessions for a user. Not implemented in MVP.
 
-5. **Session limits**: No limit on the number of concurrent sessions in MVP. If abuse is detected (e.g. one user creating hundreds of sessions), rate limiting (ADR-0005) and session cleanup (ADR-0003) mitigate the risk.
+5. **Session limits**: No limit on the number of concurrent sessions in MVP. If abuse is detected (e.g. one user creating hundreds of sessions), rate limiting (ADR-0029) and session cleanup (ADR-0003) mitigate the risk.
 
 6. **Session type per session**: Each session can be `temporary` (30 min, pre-onboarding) or `full` (30 days). A user upgrading from temporary to full gets the new full session; old temporary sessions expire on their own 30-minute TTL.
 

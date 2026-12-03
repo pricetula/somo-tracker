@@ -9,7 +9,7 @@ Endpoint: `POST /api/v1/auth/otp/request`, `POST /api/v1/auth/onboard`, `POST /a
 | id | SPEC-013 |
 | title | Rate Limiting Phase 3 — Adaptive Bot Defense Layer |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/glossary.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/glossary.md |
 | api_endpoint | POST /api/v1/auth/otp/request, POST /api/v1/auth/onboard, POST /api/v1/auth/challenge |
 | owner | backend |
 
@@ -287,7 +287,7 @@ Then score ≥ 50 (Medium at minimum)
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md` §6, §9
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §6, §9
 - Glossary: `specs/glossary.md` (entities: `challenge_provider`, `pow_challenge`, `risk_score`, `escalation_ladder`, `dwell_cookie`, `honeypot`)
 - Phase 1: `specs/011-ratelimit-phase1-core-limiter.md`
 - Phase 2: `specs/012-ratelimit-phase2-otp-hardening.md`

@@ -9,7 +9,7 @@ Endpoint: `ALL /api/v1/*`, `POST /api/v1/auth/onboard`, `GET /api/v1/auth/sessio
 | id | SPEC-014 |
 | title | Rate Limiting Phase 4 — Global Middleware, Onboard/Session Tiers & Observability |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/013-ratelimit-phase3-bot-defense.md, specs/glossary.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/013-ratelimit-phase3-bot-defense.md, specs/glossary.md |
 | api_endpoint | ALL /api/v1/*, POST /api/v1/auth/onboard, GET /api/v1/auth/session |
 | owner | backend |
 
@@ -283,7 +283,7 @@ And `ratelimit_failclosed_total{tier="onboard"}` incremented
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md` §4, §7, §10, §11
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §4, §7, §10, §11
 - Glossary: `specs/glossary.md` (entities: `global_rate_limit`, `onboard_tier`, `session_tier`, `prometheus_metrics`, `alert_rules`)
 - Phase 1: `specs/011-ratelimit-phase1-core-limiter.md`
 - Phase 0: `specs/010-ratelimit-phase0-trust-boundary.md`

@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | engineering |
 | deciders | backend, product |
-| relates_to | SPEC-002, ADR-0007, ADR-0009 |
+| relates_to | SPEC-006, ADR-0007, ADR-0009 |
 
 ## Status
 
@@ -68,7 +68,7 @@ Adopt a **school-level override model**:
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Parent ADR: `docs/adr/0007-table-driven-education-configuration.md`
 - No JSONB: `docs/adr/0009-normalized-relational-configuration.md`
 - Migrations & seeding: `docs/adr/0020-education-configuration-migrations-seeding.md`

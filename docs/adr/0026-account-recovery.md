@@ -72,7 +72,7 @@ Adopt a **guardian-assisted, admin-mediated account recovery model**:
 1. **Recovery endpoint**: `POST /api/v1/auth/recovery` (support-only, authenticated, requires admin role).
 2. **Email change**: Update `users.normalized_email` + `users.email`, invalidate all sessions.
 3. **Audit log**: Record recovery events in an immutable log (school ID, guardian ID, admin ID, timestamp, action type) — without new email value.
-4. **Rate limit**: Recovery endpoint strictly rate-limited (ADR-0005) to prevent abuse.
+4. **Rate limit**: Recovery endpoint strictly rate-limited (ADR-0029) to prevent abuse.
 
 ## Links
 

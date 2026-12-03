@@ -29,6 +29,14 @@ func (m *mockBrevoSender) SendCode(ctx context.Context, email, code string) erro
 	return args.Error(0)
 }
 
+// mockResult implements sql.Result for testing MarkChallengeUsed.
+type mockResult struct {
+	Rows int64
+}
+
+func (m mockResult) LastInsertId() (int64, error) { return 0, nil }
+func (m mockResult) RowsAffected() (int64, error) { return m.Rows, nil }
+
 // mockStore implements store.StoreInterface for testing.
 type mockStore struct {
 	mock.Mock
@@ -49,7 +57,12 @@ func (m *mockStore) GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (st
 	return args.Get(0).(storegen.LoginChallenge), args.Error(1)
 }
 
-func (m *mockStore) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
+func (m *mockStore) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(sql.Result), args.Error(1)
+}
+
+func (m *mockStore) IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error {
 	args := m.Called(ctx, id)
 	return args.Error(0)
 }
@@ -120,7 +133,7 @@ func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, ed
 }
 
 func newTestService(s store.StoreInterface, cs *mockBrevoSender, cfg *config.Config) *Service {
-	return &Service{store: s, codeSender: cs, redis: nil, cfg: cfg, log: logger.Default()}
+	return &Service{store: s, codeSender: cs, cfg: cfg, log: logger.Default()}
 }
 
 func testConfig() *config.Config {
@@ -246,7 +259,8 @@ func TestVerifyOTP_Success(t *testing.T) {
 
 	store := &mockStore{}
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
-	store.On("MarkChallengeUsed", ctx, challengeID).Return(nil).Once()
+	store.On("MarkChallengeUsed", ctx, challengeID).Return(mockResult{Rows: 1}, nil).Once()
+	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Maybe()
 	store.On("GetUserByNormalizedEmail", ctx, "user@example.com").Return(user, nil).Once()
 	store.On("GetSchoolsByUser", ctx, userID).Return(schools, nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, mock.Anything, mock.Anything, mock.Anything).
@@ -284,6 +298,7 @@ func TestVerifyOTP_InvalidCode(t *testing.T) {
 
 	store := &mockStore{}
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
+	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, cfg)
 
@@ -392,6 +407,76 @@ func TestVerifyOTP_AlreadyUsed(t *testing.T) {
 	store.AssertExpectations(t)
 }
 
+func TestVerifyOTP_InvalidatedChallenge(t *testing.T) {
+	ctx := context.Background()
+	challengeID := uuid.New()
+	code := "123456"
+
+	cfg := testConfig()
+	codeMac := computeHMAC(cfg.EmailHMACKey, challengeID, code)
+
+	now := time.Now()
+	challenge := storegen.LoginChallenge{
+		ID:              challengeID,
+		EmailNormalized: "user@example.com",
+		CodeMac:         codeMac,
+		ExpiresAt:       now.Add(10 * time.Minute),
+		AttemptCount:    0,
+		MaxAttempts:     5,
+		UsedAt:          sql.NullTime{},
+		InvalidatedAt:   sql.NullTime{Valid: true, Time: now}, // superseded by resend
+	}
+
+	store := &mockStore{}
+	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
+
+	svc := newTestService(store, &mockBrevoSender{}, cfg)
+
+	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INVALID_TOKEN, err.(*apperr.Error).Code)
+	assert.Equal(t, "challenge invalidated", err.(*apperr.Error).Message)
+
+	store.AssertExpectations(t)
+}
+
+func TestVerifyOTP_ConcurrentClaimSafety(t *testing.T) {
+	ctx := context.Background()
+	challengeID := uuid.New()
+	code := "123456"
+
+	cfg := testConfig()
+	codeMac := computeHMAC(cfg.EmailHMACKey, challengeID, code)
+
+	challenge := storegen.LoginChallenge{
+		ID:              challengeID,
+		EmailNormalized: "user@example.com",
+		CodeMac:         codeMac,
+		ExpiresAt:       time.Now().Add(10 * time.Minute),
+		AttemptCount:    0,
+		MaxAttempts:     5,
+		UsedAt:          sql.NullTime{},
+	}
+
+	store := &mockStore{}
+	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
+	// MarkChallengeUsed returns sql.Result with RowsAffected == 0,
+	// simulating a concurrent request that already claimed the challenge.
+	zeroResult := mockResult{Rows: 0}
+	store.On("MarkChallengeUsed", ctx, challengeID).Return(zeroResult, nil).Once()
+
+	svc := newTestService(store, &mockBrevoSender{}, cfg)
+
+	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INVALID_TOKEN, err.(*apperr.Error).Code)
+	assert.Equal(t, "challenge already claimed", err.(*apperr.Error).Message)
+
+	store.AssertExpectations(t)
+}
+
 func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {
 	ctx := context.Background()
 	challengeID := uuid.New()
@@ -429,7 +514,8 @@ func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {
 
 	store := &mockStore{}
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
-	store.On("MarkChallengeUsed", ctx, challengeID).Return(nil).Once()
+	store.On("MarkChallengeUsed", ctx, challengeID).Return(mockResult{Rows: 1}, nil).Once()
+	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Maybe()
 	store.On("GetUserByNormalizedEmail", ctx, "newuser@example.com").
 		Return(storegen.User{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, fmt.Sprintf("org-%s", challengeID.String()[:8])).
@@ -511,7 +597,8 @@ func TestVerifyOTP_CreatesNewUser(t *testing.T) {
 
 	store := &mockStore{}
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
-	store.On("MarkChallengeUsed", ctx, challengeID).Return(nil).Once()
+	store.On("MarkChallengeUsed", ctx, challengeID).Return(mockResult{Rows: 1}, nil).Once()
+	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Maybe()
 	store.On("GetUserByNormalizedEmail", ctx, "newuser@example.com").
 		Return(storegen.User{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, mock.Anything).

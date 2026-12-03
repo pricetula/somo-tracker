@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | engineering |
 | deciders | backend, frontend |
-| relates_to | ADR-0001, ADR-0002, ADR-0005 |
+| relates_to | ADR-0001, ADR-0002, ADR-0029 |
 
 ## Status
 
@@ -86,7 +86,7 @@ Adopt PostgreSQL-backed opaque sessions with the following characteristics:
 
 - Auth ADR: `docs/adr/0001-authentication-architecture.md`
 - Multi-tenancy ADR: `docs/adr/0002-multi-tenancy-model.md`
-- Rate limiting ADR: `docs/adr/0005-rate-limiting-strategy.md`
+- Rate limiting ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md`
 - Store: `backend/internal/auth/store/store.go` (`CreateSession`, `GetActiveSession`, `GetSessionByTokenHash`, `UpdateSessionType`)
 - Migration: `backend/migrations/00000000000004_onboarding.sql` (`sessions.session_type`)
 - Flow: `docs/auth-flow.md` (Step 2, Step 4)

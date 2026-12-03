@@ -774,6 +774,21 @@ func (q *Queries) GetUserSchoolByID(ctx context.Context, arg GetUserSchoolByIDPa
 	return i, err
 }
 
+const incrementChallengeAttempt = `-- name: IncrementChallengeAttempt :exec
+UPDATE login_challenges
+SET attempt_count = attempt_count + 1
+WHERE id = $1
+  AND used_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > NOW()
+  AND attempt_count < max_attempts
+`
+
+func (q *Queries) IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, incrementChallengeAttempt, id)
+	return err
+}
+
 const invalidateChallengesByEmail = `-- name: InvalidateChallengesByEmail :exec
 UPDATE login_challenges
 SET invalidated_at = NOW()
@@ -909,15 +924,18 @@ func (q *Queries) ListSchoolGradingBands(ctx context.Context, schoolID uuid.UUID
 	return items, nil
 }
 
-const markChallengeUsed = `-- name: MarkChallengeUsed :exec
+const markChallengeUsed = `-- name: MarkChallengeUsed :execresult
 UPDATE login_challenges
 SET used_at = NOW()
-WHERE id = $1 AND used_at IS NULL
+WHERE id = $1
+  AND used_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > NOW()
+  AND attempt_count < max_attempts
 `
 
-func (q *Queries) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, markChallengeUsed, id)
-	return err
+func (q *Queries) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	return q.db.ExecContext(ctx, markChallengeUsed, id)
 }
 
 const updateAcademicTerm = `-- name: UpdateAcademicTerm :exec

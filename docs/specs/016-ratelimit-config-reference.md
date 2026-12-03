@@ -7,7 +7,7 @@
 | id | SPEC-016 |
 | title | Rate Limiting Configuration Reference |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/010-ratelimit-phase0-trust-boundary.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/013-ratelimit-phase3-bot-defense.md, specs/014-ratelimit-phase4-global-middleware-observability.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/010-ratelimit-phase0-trust-boundary.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/013-ratelimit-phase3-bot-defense.md, specs/014-ratelimit-phase4-global-middleware-observability.md |
 | owner | backend |
 
 ## Summary
@@ -163,7 +163,7 @@ The application **fails fast** on invalid configuration:
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md` §9
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §9
 - Phase 0: `specs/010-ratelimit-phase0-trust-boundary.md`
 - Phase 1: `specs/011-ratelimit-phase1-core-limiter.md`
 - Phase 2: `specs/012-ratelimit-phase2-otp-hardening.md`

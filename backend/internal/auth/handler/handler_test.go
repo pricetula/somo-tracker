@@ -14,15 +14,21 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	storegen "somotracker/internal/auth/store/gen"
-	"somotracker/internal/auth/store"
 	"somotracker/internal/auth/service"
+	"somotracker/internal/auth/store"
+	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/turnstile"
 )
+
+// mockResult implements sql.Result for testing MarkChallengeUsed.
+type mockResult struct{}
+
+func (m mockResult) LastInsertId() (int64, error) { return 0, nil }
+func (m mockResult) RowsAffected() (int64, error) { return 1, nil }
 
 // mockStore implements store.StoreInterface for handler tests.
 type mockStore struct {
@@ -50,7 +56,11 @@ func (m *mockStore) GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (st
 	return storegen.LoginChallenge{}, nil
 }
 
-func (m *mockStore) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
+func (m *mockStore) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	return mockResult{}, nil
+}
+
+func (m *mockStore) IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
@@ -88,15 +98,15 @@ func (m *mockStore) UpdateSessionType(ctx context.Context, userID uuid.UUID) err
 
 func (m *mockStore) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (storegen.Session, error) {
 	return storegen.Session{
-		ID:               uuid.New(),
-		TokenHash:        tokenHash,
-		UserID:           uuid.New(),
-		OrganizationID:   uuid.New(),
-		ActiveSchoolID:   uuid.NullUUID{},
-		SessionType:      "temporary",
-		CreatedAt:        time.Now(),
-		LastSeenAt:       sql.NullTime{Time: time.Now(), Valid: true},
-		ExpiresAt:        time.Now().Add(time.Hour),
+		ID:             uuid.New(),
+		TokenHash:      tokenHash,
+		UserID:         uuid.New(),
+		OrganizationID: uuid.New(),
+		ActiveSchoolID: uuid.NullUUID{},
+		SessionType:    "temporary",
+		CreatedAt:      time.Now(),
+		LastSeenAt:     sql.NullTime{Time: time.Now(), Valid: true},
+		ExpiresAt:      time.Now().Add(time.Hour),
 	}, nil
 }
 
@@ -121,8 +131,8 @@ var _ store.StoreInterface = (*mockStore)(nil)
 
 // mockTurnstile implements turnstile.Verifier for testing.
 type mockTurnstile struct {
-	result *turnstile.Result
-	err    error
+	result  *turnstile.Result
+	err     error
 	siteKey string
 }
 
@@ -174,13 +184,13 @@ var _ ratelimit.Limiter = (*mockLimiter)(nil)
 
 // mockKeyBuilder implements ratelimit.KeyBuilder for testing.
 type mockKeyBuilder struct {
-	emailKeyFunc    func(string) string
-	ipKeyFunc       func(string) string
-	userKeyFunc     func(string) string
+	emailKeyFunc     func(string) string
+	ipKeyFunc        func(string) string
+	userKeyFunc      func(string) string
 	challengeKeyFunc func(string) string
-	globalKeyFunc   func() string
-	domainKeyFunc   func(string) string
-	tierPrefixFunc  func(string) string
+	globalKeyFunc    func() string
+	domainKeyFunc    func(string) string
+	tierPrefixFunc   func(string) string
 }
 
 func (m *mockKeyBuilder) EmailKey(email string) string {
@@ -231,49 +241,49 @@ var _ ratelimit.KeyBuilder = (*mockKeyBuilder)(nil)
 
 func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.KeyBuilder) *Handler {
 	cfg := &config.Config{
-		AppEnv:                        "development",
-		SessionCookieName:             "session",
-		EmailHMACKey:                  "test-hmac-key-32-bytes-long!!",
-		TurnstileSecretKey:            "test-secret",
-		TurnstileExpectedHost:         "example.com",
-		RateLimitOTPRequestEmail:      3,
-		RateLimitOTPRequestIP:         30,
-		RateLimitOTPSendBudgetPerDay:  250,
-		RateLimitOTPReservedReturningPct: 40,
+		AppEnv:                            "development",
+		SessionCookieName:                 "session",
+		EmailHMACKey:                      "test-hmac-key-32-bytes-long!!",
+		TurnstileSecretKey:                "test-secret",
+		TurnstileExpectedHost:             "example.com",
+		RateLimitOTPRequestEmail:          3,
+		RateLimitOTPRequestIP:             30,
+		RateLimitOTPSendBudgetPerDay:      250,
+		RateLimitOTPReservedReturningPct:  40,
 		RateLimitOTPDomainVelocityPerHour: 20,
-		RateLimitReturningUserTTLDays: 30,
-		RateLimitDisposableDomains:    "",
-		OTPVerifyMaxAttemptsPerChallenge: 5,
-		RateLimitOTPVerifyEmailPerDay: 20,
-		RateLimitOTPVerifyIPPerMin:    50,
-		POWSecret:                     "test-pow-secret-32-bytes-long!!",
-		POWBaseDifficulty:             4,
-		POWChallengeTTLSeconds:        120,
-		BotRiskStepUpThreshold:        50,
-		BotRiskBlockThreshold:         85,
-		BotRiskCriticalThreshold:      95,
-		BFFDwellCookieName:            "__Host-dwell_ts",
-		BFFDwellSubHumanMS:            800,
-		BFFDwellStaleMS:               14400000,
-		BotHoneypotFieldPrefix:        "hp_",
-		RateLimitCriticalBudgetPct:    90,
-		RateLimitOnboardUserPerMin:    5,
-		RateLimitOnboardUserPerDay:    20,
-		RateLimitOnboardIPPerMin:      50,
-		RateLimitSessionUserPerMin:    30,
-		RateLimitSessionIPPerMin:      100,
-		RateLimitGlobalUserPerMin:     300,
-		RateLimitGlobalIPPerMin:       600,
-		RateLimitMetricsEnabled:       true,
-		RateLimitAlertsEnabled:        true,
-		RateLimitKeyHMACSecret:        "test-hmac-secret-32-bytes-long!!",
-		BFFServiceSecret:              "test-bff-secret-32-bytes-long!!",
-		TrustedProxyHops:              1,
-		TrustedBFFCIDRs:               "",
+		RateLimitReturningUserTTLDays:     30,
+		RateLimitDisposableDomains:        "",
+		OTPVerifyMaxAttemptsPerChallenge:  5,
+		RateLimitOTPVerifyEmailPerDay:     20,
+		RateLimitOTPVerifyIPPerMin:        50,
+		POWSecret:                         "test-pow-secret-32-bytes-long!!",
+		POWBaseDifficulty:                 4,
+		POWChallengeTTLSeconds:            120,
+		BotRiskStepUpThreshold:            50,
+		BotRiskBlockThreshold:             85,
+		BotRiskCriticalThreshold:          95,
+		BFFDwellCookieName:                "__Host-dwell_ts",
+		BFFDwellSubHumanMS:                800,
+		BFFDwellStaleMS:                   14400000,
+		BotHoneypotFieldPrefix:            "hp_",
+		RateLimitCriticalBudgetPct:        90,
+		RateLimitOnboardUserPerMin:        5,
+		RateLimitOnboardUserPerDay:        20,
+		RateLimitOnboardIPPerMin:          50,
+		RateLimitSessionUserPerMin:        30,
+		RateLimitSessionIPPerMin:          100,
+		RateLimitGlobalUserPerMin:         300,
+		RateLimitGlobalIPPerMin:           600,
+		RateLimitMetricsEnabled:           true,
+		RateLimitAlertsEnabled:            true,
+		RateLimitKeyHMACSecret:            "test-hmac-secret-32-bytes-long!!",
+		BFFServiceSecret:                  "test-bff-secret-32-bytes-long!!",
+		TrustedProxyHops:                  1,
+		TrustedBFFCIDRs:                   "",
 	}
 	log := logger.New("info")
 
-	svc := service.New(&mockStore{}, &mockCodeSender{}, nil, cfg, log)
+	svc := service.New(&mockStore{}, &mockCodeSender{}, nil, nil, cfg, log)
 
 	return &Handler{
 		svc:                  svc,
@@ -331,13 +341,13 @@ func TestRequestOTP_MissingTurnstileToken(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "INVALID_REQUEST", m["code"])
+	assert.Equal(t, "invalid_request", m["code"])
 }
 
 func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: false, ErrorCodes: []string{"invalid-input-response"}},
-		err:    turnstile.ErrVerificationFailed,
+		result:  &turnstile.Result{Success: false, ErrorCodes: []string{"invalid-input-response"}},
+		err:     turnstile.ErrVerificationFailed,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -352,13 +362,13 @@ func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
 
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "FORBIDDEN", m["code"])
+	assert.Equal(t, "forbidden", m["code"])
 }
 
 func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
 	ts := &mockTurnstile{
-		result: nil,
-		err:    turnstile.ErrUpstream,
+		result:  nil,
+		err:     turnstile.ErrUpstream,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -373,13 +383,13 @@ func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadGateway, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "BAD_GATEWAY", m["code"])
+	assert.Equal(t, "bad_gateway", m["code"])
 }
 
 func TestRequestOTP_Success(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -401,8 +411,8 @@ func TestRequestOTP_Success(t *testing.T) {
 
 func TestRequestOTP_InvalidEmail(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -437,8 +447,8 @@ func TestRequestOTP_NoTurnstileVerifier_StillRequiresToken(t *testing.T) {
 // TestRequestOTP_RateLimitEmail tests that email rate limiting works.
 func TestRequestOTP_RateLimitEmail(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{
@@ -461,14 +471,14 @@ func TestRequestOTP_RateLimitEmail(t *testing.T) {
 
 	assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "RATE_LIMITED", m["code"])
+	assert.Equal(t, "rate_limited", m["code"])
 }
 
 // TestRequestOTP_RateLimitIP tests that IP rate limiting works.
 func TestRequestOTP_RateLimitIP(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{
@@ -491,7 +501,7 @@ func TestRequestOTP_RateLimitIP(t *testing.T) {
 
 	assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "RATE_LIMITED", m["code"])
+	assert.Equal(t, "rate_limited", m["code"])
 }
 
 // TestRequestOTP_MissingTurnstile_DoesNotConsumeSendBudget verifies that a
@@ -564,8 +574,8 @@ func TestRequestOTP_ValidRequest_ConsumesSendBudgetOnce(t *testing.T) {
 // TestOnboard_MissingSession tests that onboarding requires a session cookie.
 func TestOnboard_MissingSession(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -584,8 +594,8 @@ func TestOnboard_MissingSession(t *testing.T) {
 // TestOnboard_InvalidUUID tests that invalid UUIDs are silently treated as null.
 func TestOnboard_InvalidUUID(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -607,8 +617,8 @@ func TestOnboard_InvalidUUID(t *testing.T) {
 // TestOnboard_Success tests successful onboarding with valid UUIDs.
 func TestOnboard_Success(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -637,4 +647,3 @@ func postJSONWithCookie(t *testing.T, app *fiber.App, path, body, cookieName, co
 	req.AddCookie(&http.Cookie{Name: cookieName, Value: cookieValue})
 	return app.Test(req)
 }
-

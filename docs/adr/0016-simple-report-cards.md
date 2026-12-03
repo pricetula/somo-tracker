@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | frontend, product |
 | deciders | frontend, product |
-| relates_to | SPEC-002, ADR-0010, ADR-0013, ADR-0008 |
+| relates_to | SPEC-006, ADR-0010, ADR-0013, ADR-0008 |
 
 ## Status
 
@@ -18,7 +18,7 @@ proposed
 
 ## Context
 
-Schools need to provide parents/guardians with a summary of learner performance at the end of each term. The current assessment model (ADR-0010, SPEC-002) stores raw scores and derived grades but has no mechanism to generate or deliver report cards.
+Schools need to provide parents/guardians with a summary of learner performance at the end of each term. The current assessment model (ADR-0010, SPEC-006) stores raw scores and derived grades but has no mechanism to generate or deliver report cards.
 
 Official transcripts (for leaving students, national exam registration) are out of scope for MVP. Simple term report cards showing per-subject grades are in scope.
 
@@ -70,7 +70,7 @@ Adopt a **simple term report card model**:
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Local assessments: `docs/adr/0010-local-assessments-only.md`
 - Grading scales: `docs/adr/0008-per-school-configuration-overrides.md`
 - Guardians: `docs/adr/0013-guardian-management.md`

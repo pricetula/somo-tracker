@@ -72,7 +72,7 @@ Adopt an email-only OTP authentication architecture with the following character
 ### Neutral / Risks
 
 - OTP delivery depends on email reliability; consider SMS fallback as a future option.
-- Rate limiting must be tuned to balance brute-force protection vs. legitimate resend behavior (see ADR-0005).
+- Rate limiting must be tuned to balance brute-force protection vs. legitimate resend behavior (see ADR-0029).
 - Turnstile adds a frontend dependency on Cloudflare; local dev disables it via `TURNSTILE_ENABLED=false`.
 
 ## Links

@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | product, backend |
 | deciders | product, backend |
-| relates_to | SPEC-002, ADR-0007, ADR-0010 |
+| relates_to | SPEC-006, ADR-0007, ADR-0010 |
 
 ## Status
 
@@ -61,7 +61,7 @@ Adopt the following **scope constraints**:
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Parent ADR: `docs/adr/0007-table-driven-education-configuration.md`
 - Local assessments: `docs/adr/0010-local-assessments-only.md`
 - Attendance tracking: `docs/adr/0012-attendance-tracking.md`

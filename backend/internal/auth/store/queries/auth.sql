@@ -44,6 +44,18 @@ UPDATE sessions
 SET session_type = 'full'
 WHERE user_id = $1 AND session_type = 'temporary';
 
+-- name: UpdateSession :exec
+UPDATE sessions
+SET active_school_id = $1,
+    session_type = $2,
+    expires_at = $3
+WHERE user_id = $4 AND session_type = 'temporary';
+
+-- name: RevokeSession :exec
+UPDATE sessions
+SET revoked_at = NOW(), revocation_reason = $1
+WHERE token_hash = $2 AND revoked_at IS NULL;
+
 -- name: GetSessionByTokenHash :one
 SELECT id, token_hash, user_id, organization_id, active_school_id, session_type, created_at, last_seen_at, expires_at, revoked_at, revocation_reason
 FROM sessions

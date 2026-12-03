@@ -135,6 +135,29 @@ func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, ed
 	return args.Error(0)
 }
 
+func (m *mockStore) UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error {
+	args := m.Called(ctx, activeSchoolID, sessionType, expiresAt, userID)
+	return args.Error(0)
+}
+
+func (m *mockStore) RevokeSession(ctx context.Context, tokenHash []byte, reason string) error {
+	args := m.Called(ctx, tokenHash, reason)
+	return args.Error(0)
+}
+
+func (m *mockStore) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	args := m.Called(ctx)
+	if arg := args.Get(0); arg != nil {
+		return arg.(*sql.Tx), args.Error(1)
+	}
+	return nil, args.Error(1)
+}
+
+func (m *mockStore) WithTx(tx *sql.Tx) store.StoreInterface {
+	args := m.Called(tx)
+	return args.Get(0).(store.StoreInterface)
+}
+
 // mockLimiter implements ratelimit.Limiter for service tests.
 type mockLimiter struct {
 	allowFunc func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error)
@@ -773,21 +796,26 @@ func TestOnboard_Success(t *testing.T) {
 	orgID := uuid.New()
 	countryID := uuid.New()
 	eduSystemID := uuid.New()
+	schoolID := uuid.New()
+	oldTokenHash := []byte("old-token-hash")
 
 	store := &mockStore{}
+	store.On("BeginTx", ctx).Return(nil, nil).Once()
+	store.On("WithTx", mock.Anything).Return(store).Once()
 	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(nil).Once()
 	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
-	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: uuid.New()}, nil).Once()
-	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
+	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: schoolID}, nil).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
+	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
+	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
 	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
-	store.On("UpdateSessionType", ctx, userID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
 	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
 	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}
 
-	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
+	_, err := svc.Onboard(ctx, userID, orgID, oldTokenHash, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
 
 	require.NoError(t, err)
 	store.AssertExpectations(t)
@@ -799,21 +827,26 @@ func TestOnboard_WithCountryAndEducationSystem(t *testing.T) {
 	orgID := uuid.New()
 	countryID := uuid.New()
 	eduSystemID := uuid.New()
+	schoolID := uuid.New()
+	oldTokenHash := []byte("old-token-hash")
 
 	store := &mockStore{}
+	store.On("BeginTx", ctx).Return(nil, nil).Once()
+	store.On("WithTx", mock.Anything).Return(store).Once()
 	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(nil).Once()
 	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
-	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: uuid.New()}, nil).Once()
-	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
+	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: schoolID}, nil).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
+	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
+	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
 	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
-	store.On("UpdateSessionType", ctx, userID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
 	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
 	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}
 
-	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
+	_, err := svc.Onboard(ctx, userID, orgID, oldTokenHash, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
 
 	require.NoError(t, err)
 	store.AssertExpectations(t)
@@ -823,13 +856,16 @@ func TestOnboard_StoreError(t *testing.T) {
 	ctx := context.Background()
 	userID := uuid.New()
 	orgID := uuid.New()
+	oldTokenHash := []byte("old-token-hash")
 
 	store := &mockStore{}
+	store.On("BeginTx", ctx).Return(nil, nil).Once()
+	store.On("WithTx", mock.Anything).Return(store).Once()
 	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(errors.New("db down")).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
-	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", uuid.NullUUID{}, uuid.NullUUID{})
+	_, err := svc.Onboard(ctx, userID, orgID, oldTokenHash, "My Org", "My School", "John Doe", uuid.NullUUID{}, uuid.NullUUID{})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
@@ -844,12 +880,17 @@ func TestOnboard_SeedSchoolConfigError(t *testing.T) {
 	countryID := uuid.New()
 	eduSystemID := uuid.New()
 	schoolID := uuid.New()
+	oldTokenHash := []byte("old-token-hash")
 
 	store := &mockStore{}
+	store.On("BeginTx", ctx).Return(nil, nil).Once()
+	store.On("WithTx", mock.Anything).Return(store).Once()
 	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(nil).Once()
 	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
 	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: schoolID}, nil).Once()
-	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
+	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
+	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
 	store.On("SeedSchoolConfig", ctx, schoolID, eduSystemID).Return(errors.New("duplicate school grading scale")).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
@@ -857,7 +898,7 @@ func TestOnboard_SeedSchoolConfigError(t *testing.T) {
 	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
 	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}
 
-	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
+	_, err := svc.Onboard(ctx, userID, orgID, oldTokenHash, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
 
 	require.Error(t, err)
 	appErr, ok := err.(*apperr.Error)

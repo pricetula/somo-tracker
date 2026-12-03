@@ -602,7 +602,9 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 		h.setRateLimitHeaders(c, decision)
 	}
 
-	// Complete onboarding
+	// Complete onboarding. The service rotates the session token: the old
+	// temporary session is revoked and a new full session is created with
+	// the active school set and an extended expiry.
 	var countryID, educationSystemID uuid.NullUUID
 	if req.CountryID != "" {
 		if parsed, err := uuid.Parse(req.CountryID); err == nil {
@@ -614,9 +616,14 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 			educationSystemID = uuid.NullUUID{UUID: parsed, Valid: true}
 		}
 	}
-	if err := h.svc.Onboard(c.Context(), session.UserID, session.OrganizationID, req.OrganizationName, req.SchoolName, req.UserName, countryID, educationSystemID); err != nil {
+	newToken, err := h.svc.Onboard(c.Context(), session.UserID, session.OrganizationID, tokenHash, req.OrganizationName, req.SchoolName, req.UserName, countryID, educationSystemID)
+	if err != nil {
 		return err
 	}
+
+	// Set the new full-session cookie with extended expiry
+	sessionTTL := h.cfg.SessionAbsoluteTimeout()
+	h.setSessionCookie(c, newToken, time.Now().Add(sessionTTL))
 
 	// Clear onboarding flag cookie
 	h.clearOnboardingCookie(c)

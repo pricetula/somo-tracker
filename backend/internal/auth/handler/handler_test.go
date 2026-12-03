@@ -126,6 +126,22 @@ func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, ed
 	return nil
 }
 
+func (m *mockStore) UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error {
+	return nil
+}
+
+func (m *mockStore) RevokeSession(ctx context.Context, tokenHash []byte, reason string) error {
+	return nil
+}
+
+func (m *mockStore) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	return nil, nil
+}
+
+func (m *mockStore) WithTx(tx *sql.Tx) store.StoreInterface {
+	return m
+}
+
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 

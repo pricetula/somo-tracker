@@ -20,6 +20,7 @@ import (
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/ratelimit"
+	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/turnstile"
 )
 
@@ -37,7 +38,7 @@ type Handler struct {
 }
 
 // New creates an auth handler.
-func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder) *Handler {
+func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, redisClient *redis.Client) *Handler {
 	sessionCookieName := cfg.SessionCookieName
 	// Derive onboarding cookie name from session cookie name
 	onboardingCookieName := deriveOnboardingCookieName(sessionCookieName)
@@ -52,9 +53,9 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		})
 	}
 
-	// Bot defense manager (redisClient will be nil initially, set via app if needed)
+	// Bot defense manager with Redis-backed PoW challenges
 	botDefense := botdefense.NewBotDefenseManagerWithSiteKey(
-		nil, // redisClient - set by app if needed
+		redisClient,
 		cfg.POWSecret,
 		cfg.POWBaseDifficulty,
 		cfg.POWChallengeTTLSeconds,
@@ -92,11 +93,6 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		sessionCookieName:    sessionCookieName,
 		onboardingCookieName: onboardingCookieName,
 	}
-}
-
-// SetRedis sets the Redis client for bot defense (called from app initialization).
-func (h *Handler) SetRedis(redisClient interface{}) {
-	_ = redisClient
 }
 
 // deriveOnboardingCookieName derives the onboarding cookie name from session cookie name.
@@ -351,27 +347,6 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		}
 	}
 
-	// Global OTP send budget check (250/day with 40% reserved for returning users)
-	if h.rateLimiter != nil {
-		globalKey := h.keyBuilder.GlobalKey()
-		start := time.Now()
-		decision, err := h.rateLimiter.Allow(c.Context(), globalKey, h.cfg.RateLimitOTPSendBudgetPerDay, 24*time.Hour)
-		metrics.RecordRateLimitCheckDuration("otp_request_global", time.Since(start).Seconds())
-		if err != nil {
-			h.log.Error(c.Context(), err, "global OTP budget check failed")
-			metrics.RecordRateLimitFailOpen("otp_request_global")
-			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
-		}
-		if !decision.Allowed {
-			metrics.RecordRateLimitDecision("otp_request_global", "denied")
-			metrics.RecordRateLimit429("otp_request_global")
-			h.setRateLimitHeaders(c, decision)
-			return apperr.New(apperr.RATE_LIMITED, "daily OTP limit exceeded")
-		}
-		metrics.RecordRateLimitDecision("otp_request_global", "allowed")
-		h.setRateLimitHeaders(c, decision)
-	}
-
 	// PoW verification if provided
 	powSolved := false
 	if req.PowSolution != nil && h.botDefense != nil {
@@ -428,6 +403,29 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 
 		c.Locals("riskScore", riskScore)
 		c.Locals("riskLevel", string(riskLevel))
+	}
+
+	// Consume the provider-send budget only after request validation,
+	// Turnstile verification, PoW evaluation, and risk assessment have
+	// completed. Earlier request-abuse counters protect those stages.
+	if h.rateLimiter != nil {
+		globalKey := h.keyBuilder.GlobalKey()
+		start := time.Now()
+		decision, err := h.rateLimiter.Allow(c.Context(), globalKey, h.cfg.RateLimitOTPSendBudgetPerDay, 24*time.Hour)
+		metrics.RecordRateLimitCheckDuration("otp_request_global", time.Since(start).Seconds())
+		if err != nil {
+			h.log.Error(c.Context(), err, "global OTP budget check failed")
+			metrics.RecordRateLimitFailOpen("otp_request_global")
+			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
+		}
+		if !decision.Allowed {
+			metrics.RecordRateLimitDecision("otp_request_global", "denied")
+			metrics.RecordRateLimit429("otp_request_global")
+			h.setRateLimitHeaders(c, decision)
+			return apperr.New(apperr.RATE_LIMITED, "daily OTP limit exceeded")
+		}
+		metrics.RecordRateLimitDecision("otp_request_global", "allowed")
+		h.setRateLimitHeaders(c, decision)
 	}
 
 	resp, err := h.svc.RequestOTP(c.Context(), service.RequestOTPRequest{

@@ -9,16 +9,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
-	"github.com/stretchr/testify/require"
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 // mockBrevoSender implements brevo.CodeSender for testing.
@@ -161,6 +162,18 @@ func (m *mockKeyBuilder) EmailKey(email string) string {
 func (m *mockKeyBuilder) IPKey(ip string) string {
 	if m.ipKeyFunc != nil {
 		return m.ipKeyFunc(ip)
+	}
+	return "rl:otp_verify:ip:test"
+}
+func (m *mockKeyBuilder) OTPVerifyEmailKey(normalizedEmail string) string {
+	if m.emailKeyFunc != nil {
+		return m.emailKeyFunc(normalizedEmail)
+	}
+	return "rl:otp_verify:email:test"
+}
+func (m *mockKeyBuilder) OTPVerifyIPKey(normalizedIP string) string {
+	if m.ipKeyFunc != nil {
+		return m.ipKeyFunc(normalizedIP)
 	}
 	return "rl:otp_verify:ip:test"
 }

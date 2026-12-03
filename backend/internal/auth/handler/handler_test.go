@@ -199,11 +199,17 @@ func (m *mockKeyBuilder) EmailKey(email string) string {
 	}
 	return "rl:otp_request:email:test"
 }
+func (m *mockKeyBuilder) OTPVerifyEmailKey(email string) string {
+	return "rl:otp_verify:email:test"
+}
 func (m *mockKeyBuilder) IPKey(ip string) string {
 	if m.ipKeyFunc != nil {
 		return m.ipKeyFunc(ip)
 	}
 	return "rl:global:ip:test"
+}
+func (m *mockKeyBuilder) OTPVerifyIPKey(ip string) string {
+	return "rl:otp_verify:ip:test"
 }
 func (m *mockKeyBuilder) UserKey(userID string) string {
 	if m.userKeyFunc != nil {
@@ -363,6 +369,7 @@ func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "forbidden", m["code"])
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "failed Turnstile verification must not consume the send budget")
 }
 
 func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
@@ -384,6 +391,7 @@ func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
 	assert.Equal(t, http.StatusBadGateway, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "bad_gateway", m["code"])
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "Turnstile upstream failure must not consume the send budget")
 }
 
 func TestRequestOTP_Success(t *testing.T) {

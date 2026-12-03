@@ -41,21 +41,36 @@ func (kb *KeyBuilderImpl) ChallengeKey(challengeID string) string {
 	return kb.TierPrefix("otp_verify") + ":challenge:" + challengeID
 }
 
-// EmailKey builds a key for normalized email using HMAC-SHA256.
-// Format: rl:{tier}:email:{hmac_hex}
+// EmailKey builds an OTP-request key for normalized email using HMAC-SHA256.
+// Format: rl:otp_request:email:{hmac_hex}
 // This ensures no raw email addresses appear in Redis keys or logs.
 func (kb *KeyBuilderImpl) EmailKey(normalizedEmail string) string {
-	// Use HMAC-SHA256 with the configured secret
-	mac := hmac.New(sha256.New, kb.hmacSecret)
-	mac.Write([]byte(normalizedEmail))
-	hmacHex := hex.EncodeToString(mac.Sum(nil))
-	return kb.TierPrefix("otp_request") + ":email:" + hmacHex
+	return kb.TierPrefix("otp_request") + ":email:" + kb.emailHMAC(normalizedEmail)
 }
 
-// IPKey builds a key for normalized IP (/32 IPv4, /64 IPv6).
-// Format: rl:{tier}:ip:{normalizedIP}
+// OTPVerifyEmailKey builds an independent OTP-verification email key.
+// Format: rl:otp_verify:email:{hmac_hex}
+func (kb *KeyBuilderImpl) OTPVerifyEmailKey(normalizedEmail string) string {
+	return kb.TierPrefix("otp_verify") + ":email:" + kb.emailHMAC(normalizedEmail)
+}
+
+// emailHMAC returns the privacy-safe identifier used in email rate-limit keys.
+func (kb *KeyBuilderImpl) emailHMAC(normalizedEmail string) string {
+	mac := hmac.New(sha256.New, kb.hmacSecret)
+	mac.Write([]byte(normalizedEmail))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// IPKey builds a global key for normalized IP (/32 IPv4, /64 IPv6).
+// Format: rl:global:ip:{normalizedIP}
 func (kb *KeyBuilderImpl) IPKey(normalizedIP string) string {
 	return kb.TierPrefix("global") + ":ip:" + normalizedIP
+}
+
+// OTPVerifyIPKey builds an independent OTP-verification IP key.
+// Format: rl:otp_verify:ip:{normalizedIP}
+func (kb *KeyBuilderImpl) OTPVerifyIPKey(normalizedIP string) string {
+	return kb.TierPrefix("otp_verify") + ":ip:" + normalizedIP
 }
 
 // GlobalKey builds the global circuit breaker key.

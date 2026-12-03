@@ -218,9 +218,9 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 		return VerifyOTPResponse{}, apperr.New(apperr.INVALID_TOKEN, "challenge expired")
 	}
 
-	// Rate limit per email (max 20 failed verifications per day)
+	// Rate limit per email (max 20 verification attempts per day)
 	if s.rateLimiter != nil {
-		emailKey := s.keyBuilder.EmailKey(challenge.EmailNormalized)
+		emailKey := s.keyBuilder.OTPVerifyEmailKey(challenge.EmailNormalized)
 		decision, err := s.rateLimiter.Allow(ctx, emailKey, s.cfg.RateLimitOTPVerifyEmailPerDay, 24*time.Hour)
 		if err != nil {
 			s.log.Error(ctx, err, "email rate limit check failed", "challenge_id", challenge.ID)
@@ -234,7 +234,7 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 	// Rate limit per IP (max 50 verification attempts per minute)
 	if s.rateLimiter != nil {
 		if req.ClientIP != "" {
-			ipKey := s.keyBuilder.IPKey(req.ClientIP)
+			ipKey := s.keyBuilder.OTPVerifyIPKey(ratelimit.NormalizeIP(req.ClientIP))
 			decision, err := s.rateLimiter.Allow(ctx, ipKey, s.cfg.RateLimitOTPVerifyIPPerMin, time.Minute)
 			if err != nil {
 				s.log.Error(ctx, err, "IP rate limit check failed", "challenge_id", challenge.ID)

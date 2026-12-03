@@ -5,8 +5,10 @@ package seed
 import (
 	"context"
 	"database/sql"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -60,7 +62,7 @@ func TestSeedRun_CreatesAllGlobalTables(t *testing.T) {
 	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
 
 	// First seed run should succeed and populate tables.
-	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+	require.NoError(t, Run(ctx, pool.StdlibDB, testLogger(t)))
 
 	// Verify all 8 global tables have data.
 	verifyTableCount(t, ctx, pool.StdlibDB, "countries", 1)
@@ -73,7 +75,7 @@ func TestSeedRun_CreatesAllGlobalTables(t *testing.T) {
 	verifyTableCount(t, ctx, pool.StdlibDB, "sub_topics", 371)
 
 	// Second seed run should be idempotent (no duplicates).
-	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+	require.NoError(t, Run(ctx, pool.StdlibDB, testLogger(t)))
 
 	verifyTableCount(t, ctx, pool.StdlibDB, "countries", 1)
 	verifyTableCount(t, ctx, pool.StdlibDB, "education_systems", 1)
@@ -118,7 +120,7 @@ func TestSeedRun_ForeignKeyIntegrity(t *testing.T) {
 	defer pool.Close()
 
 	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
-	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+	require.NoError(t, Run(ctx, pool.StdlibDB, testLogger(t)))
 
 	// Every subject must reference a valid education_system and education_level.
 	var orphanSubjects int
@@ -156,7 +158,7 @@ func TestSeedRun_ForeignKeyIntegrity(t *testing.T) {
 
 // applyAllMigrations runs all "Up" portions of migration files in order.
 func applyAllMigrations(ctx context.Context, stdlibDB *sql.DB) error {
-	migrationsDir := "./migrations"
+	migrationsDir := migrationsDir()
 	entries, err := os.ReadDir(migrationsDir)
 	if err != nil {
 		return err
@@ -196,6 +198,22 @@ func applyAllMigrations(ctx context.Context, stdlibDB *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+// migrationsDir resolves the backend/migrations directory from the test file's
+// location, falling back to "./migrations" only if resolution fails.
+func migrationsDir() string {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		return "./migrations"
+	}
+	dir := filepath.Dir(filename)
+	// backend/internal/platform/seed -> backend/migrations
+	candidate := filepath.Join(dir, "..", "..", "..", "migrations")
+	if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+		return candidate
+	}
+	return "./migrations"
 }
 
 func verifyTableCount(t *testing.T, ctx context.Context, stdlibDB *sql.DB, table string, expected int) {
@@ -243,7 +261,7 @@ func TestSeedSchoolConfig_PerSchoolTables(t *testing.T) {
 	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
 
 	// Seed global tables first (needed for FK constraints).
-	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+	require.NoError(t, Run(ctx, pool.StdlibDB, testLogger(t)))
 
 	// Get the CBC education system ID.
 	var eduSystemID uuid.UUID
@@ -353,7 +371,7 @@ func TestSeedSchoolConfig_Idempotent(t *testing.T) {
 	defer pool.Close()
 
 	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
-	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+	require.NoError(t, Run(ctx, pool.StdlibDB, testLogger(t)))
 
 	var eduSystemID uuid.UUID
 	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
@@ -436,7 +454,7 @@ func TestSeedSchoolConfig_UniqueConstraintError(t *testing.T) {
 	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
 
 	// Seed global tables first (needed for FK constraints and grading scales).
-	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+	require.NoError(t, Run(ctx, pool.StdlibDB, testLogger(t)))
 
 	// Get the CBC education system ID (has a global grading scale seeded).
 	var eduSystemID uuid.UUID
@@ -479,4 +497,10 @@ func TestSeedSchoolConfig_UniqueConstraintError(t *testing.T) {
 	require.Error(t, err, "expected SeedSchoolConfig to fail on duplicate school grading scale")
 	require.Contains(t, err.Error(), "insert school grading scale",
 		"expected error to wrap the school grading scale insert failure")
+}
+
+// testLogger returns a slog.Logger suitable for integration tests.
+func testLogger(t *testing.T) *slog.Logger {
+	t.Helper()
+	return slog.New(slog.NewTextHandler(os.Stderr, nil))
 }

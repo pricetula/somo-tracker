@@ -569,7 +569,66 @@ func (s *Store) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]store
 	return schools, nil
 }
 
+// GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
+func (s *Store) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+	return s.q.GetUserSchoolByID(ctx, storegen.GetUserSchoolByIDParams{
+		UserID:   userID,
+		SchoolID: schoolID,
+	})
+}
+
 // InvalidateChallengesByEmail marks all unused challenges for an email as used.
 func (s *Store) InvalidateChallengesByEmail(ctx context.Context, emailNormalized string) error {
 	return s.q.InvalidateChallengesByEmail(ctx, emailNormalized)
+}
+
+// GetUserByID retrieves a user by ID (for session revalidation).
+func (s *Store) GetUserByID(ctx context.Context, id uuid.UUID) (storegen.User, error) {
+	row := s.pool.StdlibDB.QueryRowContext(ctx,
+		`SELECT id, organization_id, email, email_normalized, name, status, created_at, updated_at, deleted_at
+		 FROM users WHERE id = $1`,
+		id,
+	)
+	var u storegen.User
+	var deletedAt sql.NullTime
+	err := row.Scan(&u.ID, &u.OrganizationID, &u.Email, &u.NormalizedEmail, &u.Name, &u.Status, &u.CreatedAt, &u.UpdatedAt, &deletedAt)
+	u.DeletedAt = deletedAt
+	if err != nil {
+		return storegen.User{}, err
+	}
+	return u, nil
+}
+
+// GetOrganizationByID retrieves an organization by ID (for session revalidation).
+func (s *Store) GetOrganizationByID(ctx context.Context, id uuid.UUID) (storegen.Organization, error) {
+	row := s.pool.StdlibDB.QueryRowContext(ctx,
+		`SELECT id, name, status, created_at, updated_at, deleted_at
+		 FROM organizations WHERE id = $1`,
+		id,
+	)
+	var org storegen.Organization
+	var deletedAt sql.NullTime
+	err := row.Scan(&org.ID, &org.Name, &org.Status, &org.CreatedAt, &org.UpdatedAt, &deletedAt)
+	org.DeletedAt = deletedAt
+	if err != nil {
+		return storegen.Organization{}, err
+	}
+	return org, nil
+}
+
+// GetSchoolByID retrieves a school by ID (for session revalidation).
+func (s *Store) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.School, error) {
+	row, err := s.q.GetSchoolByID(ctx, id)
+	if err != nil {
+		return storegen.School{}, err
+	}
+	return storegen.School{
+		ID:             row.ID,
+		OrganizationID: row.OrganizationID,
+		Name:           row.Name,
+		Status:         row.Status,
+		CreatedAt:      row.CreatedAt,
+		UpdatedAt:      row.UpdatedAt,
+		DeletedAt:      row.DeletedAt,
+	}, nil
 }

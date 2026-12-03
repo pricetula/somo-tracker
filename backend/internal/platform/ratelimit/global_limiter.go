@@ -65,6 +65,7 @@ func (gl *GlobalLimiter) Middleware() fiber.Handler {
 
 		start := time.Now()
 		decision, err := gl.limiter.Allow(ctx, key, limit, window)
+		decision = ApplyShadowMode(gl.cfg, tier, decision)
 		duration := time.Since(start).Seconds()
 		metrics.RecordRateLimitCheckDuration(tier, duration)
 

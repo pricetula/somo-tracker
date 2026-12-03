@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -93,12 +96,18 @@ func New(cfg *config.Config) (*App, error) {
 	// Auth store
 	authStore := store.New(queries, dbPool)
 
-	// Rate limiter (Redis-backed sliding window)
+	// Rate limiter (Redis-backed sliding window with in-memory fallback)
 	rateLimitStore := ratelimit.NewRedisStore(redisClient)
-	rateLimiter := ratelimit.NewRedisLimiter(rateLimitStore)
-	if err := rateLimiter.LoadScript(ctx); err != nil {
+	redisLimiter := ratelimit.NewRedisLimiter(rateLimitStore)
+	if err := redisLimiter.LoadScript(ctx); err != nil {
 		return nil, fmt.Errorf("load rate limit script: %w", err)
 	}
+
+	// In-memory fallback for when Redis is unavailable
+	fallbackLimiter := ratelimit.NewFallbackLimiter(100, 10.0)
+
+	// Resilient limiter: Redis primary, in-memory fallback
+	rateLimiter := ratelimit.NewResilientLimiter(redisLimiter, fallbackLimiter, cfg, log)
 
 	keyBuilder := ratelimit.NewKeyBuilder(cfg)
 
@@ -272,9 +281,27 @@ func LoadConfig() (*config.Config, error) {
 	return config.Load()
 }
 
-// migrationsDir is the fixed path to the SQL migration files. It lives in the
-// repo and never changes at runtime, so it is not configuration.
-const migrationsDir = "./migrations"
+// migrationsDir resolves the backend/migrations directory from the source file's
+// location. It lives in the repo and never changes at runtime, so it is not
+// configuration. In the production image, migrations are copied to /migrations;
+// in development they live at backend/migrations relative to the repo root.
+func migrationsDir() string {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		return "./migrations"
+	}
+	dir := filepath.Dir(filename)
+	// backend/internal/app -> backend/migrations
+	candidate := filepath.Join(dir, "..", "..", "migrations")
+	if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+		return candidate
+	}
+	// Production image: migrations are copied to /migrations.
+	if info, err := os.Stat("/migrations"); err == nil && info.IsDir() {
+		return "/migrations"
+	}
+	return "./migrations"
+}
 
 // runMigrations applies all pending database migrations and logs the version.
 func runMigrations(ctx context.Context, db *sql.DB, log *logger.Logger) error {
@@ -282,7 +309,7 @@ func runMigrations(ctx context.Context, db *sql.DB, log *logger.Logger) error {
 		return fmt.Errorf("set goose dialect: %w", err)
 	}
 
-	if err := goose.Up(db, migrationsDir); err != nil {
+	if err := goose.Up(db, migrationsDir()); err != nil {
 		return fmt.Errorf("apply migrations: %w", err)
 	}
 
@@ -291,6 +318,6 @@ func runMigrations(ctx context.Context, db *sql.DB, log *logger.Logger) error {
 		return fmt.Errorf("get migration version: %w", err)
 	}
 
-	log.Info(ctx, "migrations applied", "version", version, "dir", migrationsDir)
+	log.Info(ctx, "migrations applied", "version", version, "dir", migrationsDir())
 	return nil
 }

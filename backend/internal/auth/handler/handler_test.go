@@ -154,6 +154,22 @@ func (m *mockStore) WithTx(tx *sql.Tx) store.StoreInterface {
 	return m
 }
 
+func (m *mockStore) GetUserByID(ctx context.Context, id uuid.UUID) (storegen.User, error) {
+	return storegen.User{}, nil
+}
+
+func (m *mockStore) GetOrganizationByID(ctx context.Context, id uuid.UUID) (storegen.Organization, error) {
+	return storegen.Organization{}, nil
+}
+
+func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.School, error) {
+	return storegen.School{}, nil
+}
+
+func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+	return storegen.UserSchool{}, nil
+}
+
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 

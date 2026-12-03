@@ -245,6 +245,7 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 	if s.rateLimiter != nil {
 		emailKey := s.keyBuilder.OTPVerifyEmailKey(challenge.EmailNormalized)
 		decision, err := s.rateLimiter.Allow(ctx, emailKey, s.cfg.RateLimitOTPVerifyEmailPerDay, 24*time.Hour)
+		decision = ratelimit.ApplyShadowMode(s.cfg, "otp_verify", decision)
 		if err != nil {
 			s.log.Error(ctx, err, "email rate limit check failed", "challenge_id", challenge.ID)
 			return VerifyOTPResponse{}, apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
@@ -259,6 +260,7 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 		if req.ClientIP != "" {
 			ipKey := s.keyBuilder.OTPVerifyIPKey(ratelimit.NormalizeIP(req.ClientIP))
 			decision, err := s.rateLimiter.Allow(ctx, ipKey, s.cfg.RateLimitOTPVerifyIPPerMin, time.Minute)
+			decision = ratelimit.ApplyShadowMode(s.cfg, "otp_verify", decision)
 			if err != nil {
 				s.log.Error(ctx, err, "IP rate limit check failed", "challenge_id", challenge.ID)
 				return VerifyOTPResponse{}, apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")

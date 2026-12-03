@@ -203,6 +203,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		emailKey := h.keyBuilder.EmailKey(normalizedEmail)
 		start := time.Now()
 		decision, err := h.rateLimiter.Allow(c.Context(), emailKey, h.cfg.RateLimitOTPRequestEmail, 15*time.Minute)
+		decision = ratelimit.ApplyShadowMode(h.cfg, "otp_request_email", decision)
 		metrics.RecordRateLimitCheckDuration("otp_request_email", time.Since(start).Seconds())
 		if err != nil {
 			h.log.Error(c.Context(), err, "email rate limit check failed", "email", normalizedEmail)
@@ -235,6 +236,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		ipKey := ratelimit.BuildKey("otp_request", "ip", clientIP)
 		start := time.Now()
 		decision, err := h.rateLimiter.Allow(c.Context(), ipKey, h.cfg.RateLimitOTPRequestIP, 15*time.Minute)
+		decision = ratelimit.ApplyShadowMode(h.cfg, "otp_request_ip", decision)
 		metrics.RecordRateLimitCheckDuration("otp_request_ip", time.Since(start).Seconds())
 		if err != nil {
 			h.log.Error(c.Context(), err, "IP rate limit check failed", "ip", clientIP)
@@ -411,6 +413,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		globalKey := h.keyBuilder.GlobalKey()
 		start := time.Now()
 		decision, err := h.rateLimiter.Allow(c.Context(), globalKey, h.cfg.RateLimitOTPSendBudgetPerDay, 24*time.Hour)
+		decision = ratelimit.ApplyShadowMode(h.cfg, "otp_request_global", decision)
 		metrics.RecordRateLimitCheckDuration("otp_request_global", time.Since(start).Seconds())
 		if err != nil {
 			h.log.Error(c.Context(), err, "global OTP budget check failed")
@@ -507,6 +510,7 @@ func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 	if h.rateLimiter != nil {
 		challengeKey := h.keyBuilder.ChallengeKey(req.ChallengeID)
 		decision, err := h.rateLimiter.Allow(c.Context(), challengeKey, h.cfg.OTPVerifyMaxAttemptsPerChallenge, 10*time.Minute)
+		decision = ratelimit.ApplyShadowMode(h.cfg, "otp_verify", decision)
 		if err != nil {
 			h.log.Error(c.Context(), err, "challenge rate limit check failed", "challenge_id", req.ChallengeID)
 			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
@@ -590,6 +594,7 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 	if h.rateLimiter != nil {
 		userKey := ratelimit.BuildKey("onboard", "user", session.UserID.String())
 		decision, err := h.rateLimiter.Allow(c.Context(), userKey, h.cfg.RateLimitOnboardUserPerMin, time.Minute)
+		decision = ratelimit.ApplyShadowMode(h.cfg, "onboard", decision)
 		if err != nil {
 			h.log.Error(c.Context(), err, "onboard rate limit check failed", "user_id", session.UserID)
 			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
@@ -599,6 +604,26 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 			return apperr.New(apperr.RATE_LIMITED, "too many onboarding attempts")
 		}
 		h.setRateLimitHeaders(c, decision)
+	}
+
+	// Rate limit per IP for onboard (prevents IP-based brute force of onboarding).
+	if h.rateLimiter != nil && h.cfg.RateLimitOnboardIPPerMin > 0 {
+		clientIP := middleware.ClientIPFromContext(c)
+		if clientIP == "" {
+			clientIP = ratelimit.NormalizeIP(c.IP())
+		}
+		onboardIPKey := ratelimit.BuildKey("onboard", "ip", clientIP)
+		onboardIPDecision, err := h.rateLimiter.Allow(c.Context(), onboardIPKey, h.cfg.RateLimitOnboardIPPerMin, time.Minute)
+		onboardIPDecision = ratelimit.ApplyShadowMode(h.cfg, "onboard", onboardIPDecision)
+		if err != nil {
+			h.log.Error(c.Context(), err, "onboard IP rate limit check failed", "ip", clientIP)
+			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
+		}
+		if !onboardIPDecision.Allowed {
+			h.setRateLimitHeaders(c, onboardIPDecision)
+			return apperr.New(apperr.RATE_LIMITED, "too many onboarding attempts from this IP")
+		}
+		h.setRateLimitHeaders(c, onboardIPDecision)
 	}
 
 	// Complete onboarding. The service rotates the session token: the old
@@ -642,47 +667,45 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 // @Failure      429 {object} map[string]interface{}
 // @Router       /api/v1/auth/session [get]
 func (h *Handler) Session(c fiber.Ctx) error {
-	// Rate limit per user
-	if h.rateLimiter != nil {
-		clientIP := middleware.ClientIPFromContext(c)
-		if clientIP == "" {
-			clientIP = ratelimit.NormalizeIP(c.IP())
-		}
+	sessionToken := c.Cookies(h.sessionCookieName)
 
-		var decision ratelimit.Decision
-		var err error
-
-		// Try userID first (from session), fallback to IP.
-		// Use dedicated session:user / session:ip keys so session polling
-		// doesn't consume the global:user / global:ip budget shared with
-		// the global middleware and onboard handler.
-		sessionToken := c.Cookies(h.sessionCookieName)
-		if sessionToken != "" {
-			tokenHash := service.HashToken(sessionToken)
-			if sess, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash); err == nil {
-				userKey := ratelimit.BuildKey("session", "user", sess.UserID.String())
-				_, _ = h.rateLimiter.Allow(c.Context(), userKey, h.cfg.RateLimitSessionUserPerMin, time.Minute)
+	// Rate limit per user or IP (session polling doesn't consume global budget).
+	if h.rateLimiter != nil && sessionToken != "" {
+		tokenHash := service.HashToken(sessionToken)
+		if sess, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash); err == nil {
+			userKey := ratelimit.BuildKey("session", "user", sess.UserID.String())
+			decision, err := h.rateLimiter.Allow(c.Context(), userKey, h.cfg.RateLimitSessionUserPerMin, time.Minute)
+			decision = ratelimit.ApplyShadowMode(h.cfg, "session", decision)
+			if err != nil {
+				h.log.Error(c.Context(), err, "session rate limit check failed", "user_id", sess.UserID)
+				return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
 			}
-		}
-
-		// Fallback to IP
-		if decision.Limit == 0 {
-			ipKey := ratelimit.BuildKey("session", "ip", clientIP)
-			decision, err = h.rateLimiter.Allow(c.Context(), ipKey, h.cfg.RateLimitSessionIPPerMin, time.Minute)
-		}
-
-		if err != nil {
-			h.log.Error(c.Context(), err, "session rate limit check failed")
-			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
-		}
-		if !decision.Allowed {
+			if !decision.Allowed {
+				h.setRateLimitHeaders(c, decision)
+				return apperr.New(apperr.RATE_LIMITED, "too many session requests")
+			}
 			h.setRateLimitHeaders(c, decision)
-			return apperr.New(apperr.RATE_LIMITED, "too many session requests")
+		} else {
+			// Fallback to IP when no valid session
+			clientIP := middleware.ClientIPFromContext(c)
+			if clientIP == "" {
+				clientIP = ratelimit.NormalizeIP(c.IP())
+			}
+			ipKey := ratelimit.BuildKey("session", "ip", clientIP)
+			decision, err := h.rateLimiter.Allow(c.Context(), ipKey, h.cfg.RateLimitSessionIPPerMin, time.Minute)
+			decision = ratelimit.ApplyShadowMode(h.cfg, "session", decision)
+			if err != nil {
+				h.log.Error(c.Context(), err, "session rate limit check failed", "ip", clientIP)
+				return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
+			}
+			if !decision.Allowed {
+				h.setRateLimitHeaders(c, decision)
+				return apperr.New(apperr.RATE_LIMITED, "too many session requests")
+			}
+			h.setRateLimitHeaders(c, decision)
 		}
-		h.setRateLimitHeaders(c, decision)
 	}
 
-	sessionToken := c.Cookies(h.sessionCookieName)
 	if sessionToken == "" {
 		return c.Status(http.StatusOK).JSON(SessionResponse{
 			OK:            true,

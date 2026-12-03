@@ -28,6 +28,7 @@ import (
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
+	"somotracker/internal/platform/outbox"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
@@ -46,6 +47,7 @@ type App struct {
 	eduHdl            *eduHandler.Handler
 	globalRateLimiter *ratelimit.GlobalLimiter
 	sessionResolver   *middleware.SessionResolver
+	outboxWorker      *outbox.Worker
 }
 
 // New creates the API app with manual DI.
@@ -103,6 +105,9 @@ func New(cfg *config.Config) (*App, error) {
 	// Auth service
 	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, log)
 
+	// Outbox worker: delivers pending email_outbox rows via Brevo asynchronously.
+	outboxWorker := outbox.New(authStore, codeSender, cfg, log)
+
 	// Auth handler
 	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient)
 
@@ -129,6 +134,7 @@ func New(cfg *config.Config) (*App, error) {
 		eduHdl:            eduHdl,
 		globalRateLimiter: globalRateLimiter,
 		sessionResolver:   sessionResolver,
+		outboxWorker:      outboxWorker,
 	}, nil
 }
 
@@ -224,6 +230,9 @@ func (a *App) Start(ctx context.Context) error {
 		return nil
 	})
 
+	// Start the outbox worker (delivers pending email_outbox rows via Brevo).
+	go a.outboxWorker.Start(ctx)
+
 	slog.Info("starting API", "port", a.cfg.ServerPort)
 
 	errCh := make(chan error, 1)
@@ -246,6 +255,7 @@ func (a *App) Start(ctx context.Context) error {
 // Shutdown gracefully stops the app.
 func (a *App) Shutdown(ctx context.Context) error {
 	slog.Info("shutting down API")
+	a.outboxWorker.Stop()
 	if err := a.server.Shutdown(ctx); err != nil {
 		slog.Error("server shutdown failed", "err", err)
 	}

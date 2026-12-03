@@ -16,6 +16,7 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/crypto"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
 )
@@ -83,25 +84,47 @@ func (s *Service) RequestOTP(ctx context.Context, req RequestOTPRequest) (Reques
 
 	expiresAt := time.Now().Add(s.cfg.OTPValidity())
 
-	challenge, err := s.store.CreateLoginChallenge(ctx, challengeID, normalizedEmail, codeMac, expiresAt)
+	// Encrypt the outbox payload (email + code + expiry) with a key derived
+	// from EMAIL_HMAC_KEY. The plaintext code is never stored in the database.
+	encryptedPayload, err := crypto.EncryptOTPPayload(normalizedEmail, code, expiresAt, crypto.DeriveKey(s.cfg.EmailHMACKey))
+	if err != nil {
+		return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "encrypt outbox payload", err)
+	}
+
+	// Write the challenge and the outbox row in a single transaction so the
+	// outbox entry is durable even though email delivery is deferred to the
+	// background worker (ADR-0004).
+	tx, err := s.store.BeginTx(ctx)
+	if err != nil {
+		return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", err)
+	}
+	// Rollback returns an error if the transaction was already committed,
+	// which is safe to ignore. Guard against nil tx (e.g. in tests).
+	if tx != nil {
+		defer func() { _ = tx.Rollback() }()
+	}
+	txStore := s.store.WithTx(tx)
+
+	challenge, err := txStore.CreateLoginChallenge(ctx, challengeID, normalizedEmail, codeMac, expiresAt)
 	if err != nil {
 		return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create login challenge", err)
 	}
 
-	// Create email outbox record (encrypted payload placeholder)
-	payload := []byte(code) // TODO: encrypt with key outside DB
-
-	_, err = s.store.CreateEmailOutbox(ctx, challenge.ID, payload)
+	_, err = txStore.CreateEmailOutbox(ctx, challenge.ID, encryptedPayload)
 	if err != nil {
 		return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create email outbox", err)
 	}
 
-	// Send email via Brevo (fire and forget - don't block response)
-	go func() {
-		if err := s.codeSender.SendCode(context.Background(), normalizedEmail, code); err != nil {
-			s.log.Error(context.Background(), err, "brevo send code failed", "email", normalizedEmail)
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
 		}
-	}()
+	}
+
+	// Email delivery is handled asynchronously by the outbox worker
+	// (internal/platform/outbox). Do not send Brevo here; the worker polls
+	// pending outbox rows, retries on transient failures, and transitions
+	// rows to sent/failed.
 
 	// Always return generic success - never reveal account existence
 	return RequestOTPResponse{

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
@@ -20,6 +21,7 @@ import (
 	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/crypto"
 	"somotracker/internal/platform/db"
 	"somotracker/internal/platform/logger"
 )
@@ -364,6 +366,71 @@ func TestIntegration_ConcurrentClaimSafety(t *testing.T) {
 	updated, err := queries.GetLoginChallengeByID(ctx, challengeID)
 	require.NoError(t, err)
 	require.True(t, updated.UsedAt.Valid, "challenge should be marked used")
+}
+
+// TestIntegration_OutboxPayloadEncrypted verifies BACKEND-010:
+// Database inspection confirms the email_outbox.encrypted_payload is never the
+// plaintext OTP code; it is an encrypted payload decryptable with EMAIL_HMAC_KEY.
+func TestIntegration_OutboxPayloadEncrypted(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+
+	ctx := context.Background()
+	pool := setupTestDB(t)
+	defer teardownTestDB(t, pool)
+
+	queries := store.New(storegen.New(pool.StdlibDB), pool)
+	cfg := &config.Config{
+		EmailHMACKey:      "test-hmac-key-32-bytes-long!!",
+		SessionCookieName: "session",
+		AppEnv:            "development",
+	}
+
+	sender := &mockBrevoSender{}
+	svc := Service{store: queries, codeSender: sender, cfg: cfg, log: logger.Default()}
+
+	email := "outbox_encrypted_test@example.com"
+
+	// 1. Request OTP: creates login_challenge + email_outbox (pending) in one tx.
+	resp, err := svc.RequestOTP(ctx, RequestOTPRequest{Email: email})
+	require.NoError(t, err)
+	require.True(t, resp.OK)
+	require.NotEmpty(t, resp.ChallengeID)
+
+	challengeID, err := uuid.Parse(resp.ChallengeID)
+	require.NoError(t, err)
+
+	// 2. Inspect the email_outbox row directly.
+	var (
+		payload       []byte
+		status        string
+		providerMsgID sql.NullString
+	)
+	err = pool.StdlibDB.QueryRowContext(ctx,
+		`SELECT encrypted_payload, status, provider_message_id
+		 FROM email_outbox
+		 WHERE challenge_id = $1`,
+		challengeID,
+	).Scan(&payload, &status, &providerMsgID)
+	require.NoError(t, err)
+
+	// Delivery is deferred to the outbox worker, so the row is still pending.
+	assert.Equal(t, "pending", status)
+	assert.False(t, providerMsgID.Valid, "no provider message id until delivery")
+
+	// 3. The stored payload must not be plaintext OTP.
+	require.NotEmpty(t, payload, "encrypted_payload must be populated")
+
+	// 4. The payload must decrypt to the expected email and a 6-digit numeric code.
+	decryptedEmail, decryptedCode, _, err := crypto.DecryptOTPPayload(payload, crypto.DeriveKey(cfg.EmailHMACKey))
+	require.NoError(t, err)
+	assert.Equal(t, email, decryptedEmail)
+	assert.Len(t, decryptedCode, 6)
+	for _, c := range decryptedCode {
+		assert.GreaterOrEqual(t, c, byte('0'))
+		assert.LessOrEqual(t, c, byte('9'))
+	}
 }
 
 func runMigrations(ctx context.Context, t *testing.T, stdlibDB *sql.DB) error {

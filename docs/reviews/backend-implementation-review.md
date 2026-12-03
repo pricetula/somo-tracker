@@ -130,7 +130,7 @@ The integration-tag compile command is important because it catches integration 
 | BACKEND-007 | High     | School configuration   | Missing grading scales cause nil-pointer panics                             | Addressed — PR #248                                                     |
 | BACKEND-008 | High     | School configuration   | Academic-term list/update operations are incorrectly scoped                 | Open                                                                    |
 | BACKEND-009 | High     | Session security       | Logout does not revoke the database session                                 | Open                                                                    |
-| BACKEND-010 | High     | Email delivery         | OTP is stored in plaintext and the transactional outbox worker is absent    | Open                                                                    |
+| BACKEND-010 | High     | Email delivery         | OTP is stored in plaintext and the transactional outbox worker is absent    | Addressed — payload encrypted with EMAIL_HMAC_KEY-derived key; transactional outbox worker with retry, backoff, status transitions, and FOR UPDATE SKIP LOCKED idempotency |
 | BACKEND-011 | High     | Rate limiting          | Unrelated limits share Redis keys; several configured controls are unused   | Open — OTP verification scoping fixed; remaining tiers and modes open   |
 | BACKEND-012 | High     | Authorization          | Current user, organization, school, and membership state is not revalidated | Open                                                                    |
 | BACKEND-013 | High     | Configuration          | Missing or invalid production configuration can fail open                   | Open                                                                    |
@@ -507,6 +507,15 @@ Encrypt the outbox payload with a separately derived key and implement the trans
 - A transient Brevo failure is retried.
 - A successful send transitions the row to `sent`.
 - Multiple workers do not send the same challenge twice.
+
+**Status**: Addressed — implemented.
+
+- `internal/platform/crypto/crypto.go` — AES-256-GCM encryption of the OTP payload (email + code + expiry) with a SHA-256-derived key from `EMAIL_HMAC_KEY`; plaintext code never persisted.
+- `internal/auth/service/service.go` — `RequestOTP` now encrypts the payload and writes `login_challenge` + `email_outbox` (status `pending`) in a single transaction; the direct fire-and-forget Brevo goroutine is removed.
+- `internal/auth/store/queries/auth.sql` + `store.go` — new `ClaimNextPendingOutbox` (`FOR UPDATE SKIP LOCKED`), `MarkOutboxSent`, `MarkOutboxFailed` queries/methods.
+- `internal/platform/outbox/worker.go` — background outbox worker: polls due pending rows, decrypts, sends via Brevo, transitions to `sent`/`failed` with exponential backoff; `FOR UPDATE SKIP LOCKED` prevents double processing across workers.
+- `internal/app/app.go` — worker is started in `App.Start` and stopped in `App.Shutdown`.
+- Tests: `crypto_test.go` (roundtrip, tamper/wrong-key rejection), `service_test.go` (`RequestOTP` stores encrypted, non-plaintext payload), `outbox/worker_test.go` (sent transition, retry with backoff, max-attempts→failed, undecryptable→failed, no-rows no-op), integration test `TestIntegration_OutboxPayloadEncrypted` (DB inspection confirms non-plaintext, decryptable payload).
 
 ---
 
@@ -900,7 +909,7 @@ Run `gofmt` across the backend and add formatting to the pre-commit/pre-push qua
 - [x] **BACKEND-007** — Eliminate grading-scale nil-pointer panics.
 - [ ] **BACKEND-008** — Correct academic-term scoping.
 - [ ] **BACKEND-009** — Revoke sessions on logout.
-- [ ] **BACKEND-010** — Encrypt OTP outbox payloads and implement durable delivery.
+- [x] **BACKEND-010** — Encrypt OTP outbox payloads and implement durable delivery.
 - [ ] **BACKEND-014** — Restore a compiling and meaningful integration suite.
 
 ## P1 — hardening and contract compliance

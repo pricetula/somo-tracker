@@ -14,6 +14,13 @@ import (
 type StoreInterface interface {
 	CreateLoginChallenge(ctx context.Context, challengeID uuid.UUID, emailNormalized string, codeMac []byte, expiresAt time.Time) (storegen.LoginChallenge, error)
 	CreateEmailOutbox(ctx context.Context, challengeID uuid.UUID, encryptedPayload []byte) (storegen.EmailOutbox, error)
+	// ClaimNextPendingOutbox claims the next due pending outbox row with FOR UPDATE SKIP LOCKED.
+	ClaimNextPendingOutbox(ctx context.Context) (storegen.EmailOutbox, error)
+	// MarkOutboxSent marks an outbox row as sent, storing the provider message id.
+	MarkOutboxSent(ctx context.Context, id uuid.UUID, providerMessageID string) error
+	// MarkOutboxFailed increments attempts, sets the next attempt time, and transitions
+	// to 'failed' when the attempt budget is exhausted.
+	MarkOutboxFailed(ctx context.Context, id uuid.UUID, nextAttemptAt time.Time, status string) error
 	GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (storegen.LoginChallenge, error)
 	// MarkChallengeUsed atomically marks a challenge as used if still valid.
 	// Returns sql.Result so callers can check RowsAffected() for concurrency safety.

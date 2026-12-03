@@ -472,6 +472,29 @@ func (s *Store) CreateEmailOutbox(ctx context.Context, challengeID uuid.UUID, en
 	})
 }
 
+// ClaimNextPendingOutbox claims the next due pending outbox row with FOR UPDATE SKIP LOCKED.
+func (s *Store) ClaimNextPendingOutbox(ctx context.Context) (storegen.EmailOutbox, error) {
+	return s.q.ClaimNextPendingOutbox(ctx)
+}
+
+// MarkOutboxSent marks an outbox row as sent, storing the provider message id.
+func (s *Store) MarkOutboxSent(ctx context.Context, id uuid.UUID, providerMessageID string) error {
+	return s.q.MarkOutboxSent(ctx, storegen.MarkOutboxSentParams{
+		ID:                id,
+		ProviderMessageID: sql.NullString{String: providerMessageID, Valid: true},
+	})
+}
+
+// MarkOutboxFailed increments attempts, sets the next attempt time, and transitions
+// to 'failed' when the attempt budget is exhausted.
+func (s *Store) MarkOutboxFailed(ctx context.Context, id uuid.UUID, nextAttemptAt time.Time, status string) error {
+	return s.q.MarkOutboxFailed(ctx, storegen.MarkOutboxFailedParams{
+		ID:            id,
+		NextAttemptAt: sql.NullTime{Time: nextAttemptAt, Valid: true},
+		Status:        status,
+	})
+}
+
 // GetActiveSession retrieves an active session by token hash.
 func (s *Store) GetActiveSession(ctx context.Context, tokenHash []byte) (storegen.Session, error) {
 	row, err := s.q.GetActiveSession(ctx, tokenHash)

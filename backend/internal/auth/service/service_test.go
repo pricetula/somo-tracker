@@ -55,6 +55,21 @@ func (m *mockStore) CreateEmailOutbox(ctx context.Context, challengeID uuid.UUID
 	return args.Get(0).(storegen.EmailOutbox), args.Error(1)
 }
 
+func (m *mockStore) ClaimNextPendingOutbox(ctx context.Context) (storegen.EmailOutbox, error) {
+	args := m.Called(ctx)
+	return args.Get(0).(storegen.EmailOutbox), args.Error(1)
+}
+
+func (m *mockStore) MarkOutboxSent(ctx context.Context, id uuid.UUID, providerMessageID string) error {
+	args := m.Called(ctx, id, providerMessageID)
+	return args.Error(0)
+}
+
+func (m *mockStore) MarkOutboxFailed(ctx context.Context, id uuid.UUID, nextAttemptAt time.Time, status string) error {
+	args := m.Called(ctx, id, nextAttemptAt, status)
+	return args.Error(0)
+}
+
 func (m *mockStore) GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (storegen.LoginChallenge, error) {
 	args := m.Called(ctx, id)
 	return args.Get(0).(storegen.LoginChallenge), args.Error(1)
@@ -242,15 +257,24 @@ func TestRequestOTP_Success(t *testing.T) {
 	store.On("InvalidateChallengesByEmail", ctx, email).
 		Return(nil).
 		Once()
+	store.On("BeginTx", ctx).
+		Return(nil, nil).
+		Once()
+	store.On("WithTx", mock.Anything).
+		Return(store).
+		Once()
 	store.On("CreateLoginChallenge", ctx, anyUUID(), email, anyCodeMac(), anyTime()).
 		Return(storegen.LoginChallenge{ID: challengeID, EmailNormalized: email}, nil).
 		Once()
+	var capturedPayload []byte
 	store.On("CreateEmailOutbox", ctx, challengeID, mock.Anything).
 		Return(storegen.EmailOutbox{}, nil).
-		Once()
+		Once().
+		Run(func(args mock.Arguments) {
+			capturedPayload = args.Get(2).([]byte)
+		})
 
 	sender := &mockBrevoSender{}
-	sender.On("SendCode", mock.Anything, email, mock.Anything).Return(nil).Once()
 
 	svc := newTestService(store, sender, testConfig(), nil, nil)
 
@@ -260,8 +284,11 @@ func TestRequestOTP_Success(t *testing.T) {
 	assert.True(t, resp.OK)
 	assert.Equal(t, challengeID.String(), resp.ChallengeID)
 
-	// Brevo is fire-and-forget in a goroutine; give it a moment
-	time.Sleep(50 * time.Millisecond)
+	// The outbox payload must be encrypted (non-empty, larger than the raw 6-digit code).
+	require.NotEmpty(t, capturedPayload)
+	assert.Greater(t, len(capturedPayload), 16, "outbox payload must be encrypted, not plaintext")
+
+	// RequestOTP no longer sends Brevo directly; the outbox worker handles delivery.
 	sender.AssertExpectations(t)
 	store.AssertExpectations(t)
 }
@@ -289,6 +316,12 @@ func TestRequestOTP_StoreError(t *testing.T) {
 	store := &mockStore{}
 	store.On("InvalidateChallengesByEmail", ctx, email).
 		Return(nil).
+		Once()
+	store.On("BeginTx", ctx).
+		Return(nil, nil).
+		Once()
+	store.On("WithTx", mock.Anything).
+		Return(store).
 		Once()
 	store.On("CreateLoginChallenge", ctx, anyUUID(), email, anyCodeMac(), anyTime()).
 		Return(storegen.LoginChallenge{}, errors.New("db down")).

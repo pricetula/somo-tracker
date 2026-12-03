@@ -89,7 +89,7 @@ func TestParseDecision(t *testing.T) {
 		wantErr  bool
 	}{
 		{
-			name: "allowed",
+			name:   "allowed",
 			result: []interface{}{int64(1), int64(5), int64(10), int64(5), int64(30000), int64(0)},
 			expected: Decision{
 				Allowed:    true,
@@ -102,7 +102,7 @@ func TestParseDecision(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "denied",
+			name:   "denied",
 			result: []interface{}{int64(0), int64(10), int64(10), int64(0), int64(60000), int64(60000)},
 			expected: Decision{
 				Allowed:    false,

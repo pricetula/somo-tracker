@@ -16,9 +16,9 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/crypto"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
-	"somotracker/internal/platform/redis"
 )
 
 // errNoRows is returned when a database query finds no matching row.
@@ -26,16 +26,17 @@ var errNoRows = sql.ErrNoRows
 
 // Service handles auth business logic: OTP, sessions, school context.
 type Service struct {
-	store      store.StoreInterface
-	codeSender brevo.CodeSender
-	redis      *redis.Client
-	cfg        *config.Config
-	log        *logger.Logger
+	store       store.StoreInterface
+	codeSender  brevo.CodeSender
+	rateLimiter ratelimit.Limiter
+	keyBuilder  ratelimit.KeyBuilder
+	cfg         *config.Config
+	log         *logger.Logger
 }
 
 // New creates an auth service.
-func New(s store.StoreInterface, cs brevo.CodeSender, redisClient *redis.Client, cfg *config.Config, log *logger.Logger) *Service {
-	return &Service{store: s, codeSender: cs, redis: redisClient, cfg: cfg, log: log}
+func New(s store.StoreInterface, cs brevo.CodeSender, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, cfg *config.Config, log *logger.Logger) *Service {
+	return &Service{store: s, codeSender: cs, rateLimiter: rateLimiter, keyBuilder: keyBuilder, cfg: cfg, log: log}
 }
 
 // Store returns the underlying store interface.
@@ -50,9 +51,9 @@ type RequestOTPRequest struct {
 
 // RequestOTPResponse is the response for requesting an OTP.
 type RequestOTPResponse struct {
-	OK           bool   `json:"ok"`
-	Message      string `json:"message"`
-	ChallengeID  string `json:"challenge_id"`
+	OK          bool   `json:"ok"`
+	Message     string `json:"message"`
+	ChallengeID string `json:"challenge_id"`
 }
 
 // RequestOTP handles the OTP request flow.
@@ -83,31 +84,53 @@ func (s *Service) RequestOTP(ctx context.Context, req RequestOTPRequest) (Reques
 
 	expiresAt := time.Now().Add(s.cfg.OTPValidity())
 
-	challenge, err := s.store.CreateLoginChallenge(ctx, challengeID, normalizedEmail, codeMac, expiresAt)
+	// Encrypt the outbox payload (email + code + expiry) with a key derived
+	// from EMAIL_HMAC_KEY. The plaintext code is never stored in the database.
+	encryptedPayload, err := crypto.EncryptOTPPayload(normalizedEmail, code, expiresAt, crypto.DeriveKey(s.cfg.EmailHMACKey))
+	if err != nil {
+		return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "encrypt outbox payload", err)
+	}
+
+	// Write the challenge and the outbox row in a single transaction so the
+	// outbox entry is durable even though email delivery is deferred to the
+	// background worker (ADR-0004).
+	tx, err := s.store.BeginTx(ctx)
+	if err != nil {
+		return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", err)
+	}
+	// Rollback returns an error if the transaction was already committed,
+	// which is safe to ignore. Guard against nil tx (e.g. in tests).
+	if tx != nil {
+		defer func() { _ = tx.Rollback() }()
+	}
+	txStore := s.store.WithTx(tx)
+
+	challenge, err := txStore.CreateLoginChallenge(ctx, challengeID, normalizedEmail, codeMac, expiresAt)
 	if err != nil {
 		return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create login challenge", err)
 	}
 
-	// Create email outbox record (encrypted payload placeholder)
-	payload := []byte(code) // TODO: encrypt with key outside DB
-
-	_, err = s.store.CreateEmailOutbox(ctx, challenge.ID, payload)
+	_, err = txStore.CreateEmailOutbox(ctx, challenge.ID, encryptedPayload)
 	if err != nil {
 		return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create email outbox", err)
 	}
 
-	// Send email via Brevo (fire and forget - don't block response)
-	go func() {
-		if err := s.codeSender.SendCode(context.Background(), normalizedEmail, code); err != nil {
-			s.log.Error(context.Background(), err, "brevo send code failed", "email", normalizedEmail)
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return RequestOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
 		}
-	}()
+	}
+
+	// Email delivery is handled asynchronously by the outbox worker
+	// (internal/platform/outbox). Do not send Brevo here; the worker polls
+	// pending outbox rows, retries on transient failures, and transitions
+	// rows to sent/failed.
 
 	// Always return generic success - never reveal account existence
 	return RequestOTPResponse{
-		OK:           true,
-		Message:      "If an account exists for this email, a code has been sent.",
-		ChallengeID:  challenge.ID.String(),
+		OK:          true,
+		Message:     "If an account exists for this email, a code has been sent.",
+		ChallengeID: challenge.ID.String(),
 	}, nil
 }
 
@@ -185,6 +208,7 @@ func HashToken(token string) []byte {
 type VerifyOTPRequest struct {
 	ChallengeID uuid.UUID
 	Code        string
+	ClientIP    string // client IP for IP-based rate limiting
 }
 
 // VerifyOTPResponse is the response for verifying an OTP.
@@ -207,12 +231,45 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 		return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "get challenge", err)
 	}
 
+	// Check invalidation (superseded by resend)
+	if challenge.InvalidatedAt.Valid {
+		return VerifyOTPResponse{}, apperr.New(apperr.INVALID_TOKEN, "challenge invalidated")
+	}
+
 	// Check expiry
 	if time.Now().After(challenge.ExpiresAt) {
 		return VerifyOTPResponse{}, apperr.New(apperr.INVALID_TOKEN, "challenge expired")
 	}
 
-	// Check attempts
+	// Rate limit per email (max 20 verification attempts per day)
+	if s.rateLimiter != nil {
+		emailKey := s.keyBuilder.OTPVerifyEmailKey(challenge.EmailNormalized)
+		decision, err := s.rateLimiter.Allow(ctx, emailKey, s.cfg.RateLimitOTPVerifyEmailPerDay, 24*time.Hour)
+		if err != nil {
+			s.log.Error(ctx, err, "email rate limit check failed", "challenge_id", challenge.ID)
+			return VerifyOTPResponse{}, apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
+		}
+		if !decision.Allowed {
+			return VerifyOTPResponse{}, apperr.New(apperr.RATE_LIMITED, "too many verification attempts for this email")
+		}
+	}
+
+	// Rate limit per IP (max 50 verification attempts per minute)
+	if s.rateLimiter != nil {
+		if req.ClientIP != "" {
+			ipKey := s.keyBuilder.OTPVerifyIPKey(ratelimit.NormalizeIP(req.ClientIP))
+			decision, err := s.rateLimiter.Allow(ctx, ipKey, s.cfg.RateLimitOTPVerifyIPPerMin, time.Minute)
+			if err != nil {
+				s.log.Error(ctx, err, "IP rate limit check failed", "challenge_id", challenge.ID)
+				return VerifyOTPResponse{}, apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
+			}
+			if !decision.Allowed {
+				return VerifyOTPResponse{}, apperr.New(apperr.RATE_LIMITED, "too many verification attempts from this IP")
+			}
+		}
+	}
+
+	// Check attempts (database authoritative limit)
 	if challenge.AttemptCount >= challenge.MaxAttempts {
 		return VerifyOTPResponse{}, apperr.New(apperr.INVALID_TOKEN, "max attempts exceeded")
 	}
@@ -227,21 +284,23 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 
 	// Constant-time comparison
 	if !hmac.Equal(challenge.CodeMac, expectedMac) {
-		// Increment failure count for this email
-		_ = s.incrementFailureCount(ctx, challenge.EmailNormalized)
+		// Atomically increment attempt count on incorrect code
+		if err := s.store.IncrementChallengeAttempt(ctx, challenge.ID); err != nil {
+			s.log.Error(ctx, err, "increment challenge attempt failed", "challenge_id", challenge.ID)
+		}
 		return VerifyOTPResponse{}, apperr.New(apperr.INVALID_TOKEN, "invalid code")
 	}
 
-	// Mark challenge as used
-	if err := s.store.MarkChallengeUsed(ctx, challenge.ID); err != nil {
+	// Mark challenge as used atomically (conditional update).
+	// RowsAffected == 0 means a concurrent request already claimed it.
+	result, err := s.store.MarkChallengeUsed(ctx, challenge.ID)
+	if err != nil {
 		return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "mark challenge used", err)
 	}
-
-	// Reset failure count on successful verification
-	_ = s.resetFailureCount(ctx, challenge.EmailNormalized)
-
-	// Set returning user marker (TTL from config)
-	_ = s.setReturningUser(ctx, challenge.EmailNormalized)
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return VerifyOTPResponse{}, apperr.New(apperr.INVALID_TOKEN, "challenge already claimed")
+	}
 
 	// Resolve user by email. If none exists, just-in-time provision a minimal
 	// account (org + school + user with placeholder names) and issue a
@@ -307,9 +366,9 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 	}
 
 	return VerifyOTPResponse{
-		OK:             true,
-		Message:        "Code verified successfully.",
-		SessionToken:   rawToken,
+		OK:              true,
+		Message:         "Code verified successfully.",
+		SessionToken:    rawToken,
 		NeedsOnboarding: justCreated,
 	}, nil
 }
@@ -317,82 +376,82 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 // Onboard completes organization onboarding: sets org name, school name,
 // user name, marks onboarding complete, and upgrades the session from
 // temporary to full.
-func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, orgName, schoolName, userName string, countryID, educationSystemID uuid.NullUUID) error {
+// Onboard completes organization onboarding: sets org name, school name,
+// user name, marks onboarding complete, and upgrades the session from
+// temporary to full. All mutations run in a single transaction; the old
+// temporary session is revoked and a new full session is created with the
+// active school set and an extended expiry (session token rotation on
+// privilege elevation).
+func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldTokenHash []byte, orgName, schoolName, userName string, countryID, educationSystemID uuid.NullUUID) (string, error) {
+	// Begin a transaction so all onboarding mutations are atomic.
+	tx, err := s.store.BeginTx(ctx)
+	if err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", err)
+	}
+	// Rollback returns an error if the transaction was already committed,
+	// which is safe to ignore. Guard against nil tx (e.g. in tests).
+	if tx != nil {
+		defer func() { _ = tx.Rollback() }()
+	}
+
+	// All subsequent store operations run within the transaction.
+	txStore := s.store.WithTx(tx)
+
 	// Update organization name and mark onboarding complete
-	if err := s.store.UpdateOrganization(ctx, orgID, orgName); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "update organization", err)
+	if err := txStore.UpdateOrganization(ctx, orgID, orgName); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "update organization", err)
 	}
 
 	// Update user name
-	if err := s.store.UpdateUser(ctx, userID, userName); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "update user", err)
+	if err := txStore.UpdateUser(ctx, userID, userName); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "update user", err)
 	}
 
 	// Create school
-	school, err := s.store.CreateSchool(ctx, orgID, schoolName, countryID, educationSystemID)
+	school, err := txStore.CreateSchool(ctx, orgID, schoolName, countryID, educationSystemID)
 	if err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "create school", err)
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "create school", err)
 	}
 
 	// Add the user as an owner of the new school
-	if _, err := s.store.CreateUserSchool(ctx, orgID, userID, school.ID); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "add user to school", err)
+	if _, err := txStore.CreateUserSchool(ctx, orgID, userID, school.ID); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "add user to school", err)
 	}
 
-	// Seed per-school configuration if education system is specified
-	if educationSystemID.Valid {
-		if err := s.store.SeedSchoolConfig(ctx, school.ID, educationSystemID.UUID); err != nil {
-			return apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
+	// Revoke the old temporary session (token rotation on privilege elevation)
+	if err := txStore.RevokeSession(ctx, oldTokenHash, "onboarded"); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "revoke old session", err)
+	}
+
+	// Generate a new session token for the upgraded full session
+	rawToken, err := generateSessionToken()
+	if err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "generate session token", err)
+	}
+	tokenHash := HashToken(rawToken)
+
+	// Extended expiry for full session
+	sessionTTL := s.cfg.SessionAbsoluteTimeout()
+	expiresAt := time.Now().Add(sessionTTL)
+
+	// Create new full session with active school set
+	if _, err := txStore.CreateSession(ctx, tokenHash, userID, orgID, uuid.NullUUID{UUID: school.ID, Valid: true}, "full", expiresAt); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "create session", err)
+	}
+
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
 		}
 	}
 
-	// Upgrade all temporary sessions for this user to full
-	if err := s.store.UpdateSessionType(ctx, userID); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "upgrade session", err)
+	// Seed per-school configuration if education system is specified.
+	// Idempotent: safe to re-run; uses its own transaction.
+	if educationSystemID.Valid {
+		if err := s.store.SeedSchoolConfig(ctx, school.ID, educationSystemID.UUID); err != nil {
+			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
+		}
 	}
 
-	return nil
+	return rawToken, nil
 }
-
-// ============ Rate limit helpers (Redis) ============
-
-// incrementFailureCount increments the failed verification count for an email.
-func (s *Service) incrementFailureCount(ctx context.Context, email string) error {
-	if s.redis == nil {
-		return nil
-	}
-	key := ratelimit.BuildKey("otp_verify", "email", email) + ":failures"
-	_, err := s.redis.Incr(ctx, key)
-	if err != nil {
-		return err
-	}
-	// Set TTL to 24 hours on first increment
-	_, _ = s.redis.Expire(ctx, key, 24*time.Hour)
-	return nil
-}
-
-// resetFailureCount resets the failed verification count for an email.
-func (s *Service) resetFailureCount(ctx context.Context, email string) error {
-	if s.redis == nil {
-		return nil
-	}
-	key := ratelimit.BuildKey("otp_verify", "email", email) + ":failures"
-	_, err := s.redis.Del(ctx, key)
-	return err
-}
-
-// getFailureCount gets the current failed verification count for an email.
-
-// setReturningUser sets the returning user marker for an email.
-func (s *Service) setReturningUser(ctx context.Context, email string) error {
-	if s.redis == nil {
-		return nil
-	}
-	key := ratelimit.BuildKey("", "returning_user", email)
-	return s.redis.SetString(ctx, key, "1", time.Duration(s.cfg.RateLimitReturningUserTTLDays)*24*time.Hour)
-}
-
-// isReturningUser checks if an email has the returning user marker.
-
-// checkGlobalOTPBudget checks and increments the global OTP send budget.
-// Returns (allowed, isReturningUser, error).

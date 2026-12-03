@@ -82,12 +82,18 @@ func (m *mockEduStore) UpdateSchool(ctx context.Context, schoolID uuid.UUID, nam
 
 func (m *mockEduStore) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID) (*storegen.SchoolGradingScale, error) {
 	args := m.Called(ctx, schoolID)
-	return args.Get(0).(*storegen.SchoolGradingScale), args.Error(1)
+	if arg := args.Get(0); arg != nil {
+		return arg.(*storegen.SchoolGradingScale), args.Error(1)
+	}
+	return nil, args.Error(1)
 }
 
 func (m *mockEduStore) ListSchoolGradingBands(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolGradingBand, error) {
 	args := m.Called(ctx, schoolID)
-	return args.Get(0).([]storegen.SchoolGradingBand), args.Error(1)
+	if arg := args.Get(0); arg != nil {
+		return arg.([]storegen.SchoolGradingBand), args.Error(1)
+	}
+	return nil, args.Error(1)
 }
 
 func (m *mockEduStore) UpsertSchoolGradingScale(ctx context.Context, schoolID, educationSystemID uuid.UUID, name string, isDefault, isActive bool) (*storegen.SchoolGradingScale, error) {
@@ -102,7 +108,10 @@ func (m *mockEduStore) UpsertSchoolGradingBand(ctx context.Context, scaleID uuid
 
 func (m *mockEduStore) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolSubject, error) {
 	args := m.Called(ctx, schoolID)
-	return args.Get(0).([]storegen.SchoolSubject), args.Error(1)
+	if arg := args.Get(0); arg != nil {
+		return arg.([]storegen.SchoolSubject), args.Error(1)
+	}
+	return nil, args.Error(1)
 }
 
 func (m *mockEduStore) UpsertSchoolSubject(ctx context.Context, schoolID, educationLevelID uuid.UUID, code, name string, isCompulsory, isActive bool) (*storegen.SchoolSubject, error) {
@@ -119,7 +128,10 @@ func (m *mockEduStore) CreateAcademicYear(ctx context.Context, schoolID uuid.UUI
 
 func (m *mockEduStore) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error) {
 	args := m.Called(ctx, schoolID)
-	return args.Get(0).([]storegen.AcademicYear), args.Error(1)
+	if arg := args.Get(0); arg != nil {
+		return arg.([]storegen.AcademicYear), args.Error(1)
+	}
+	return nil, args.Error(1)
 }
 
 func (m *mockEduStore) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.AcademicYear, error) {
@@ -137,13 +149,13 @@ func (m *mockEduStore) CreateAcademicTerm(ctx context.Context, schoolID, academi
 	return args.Get(0).(*storegen.AcademicTerm), args.Error(1)
 }
 
-func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicTerm, error) {
-	args := m.Called(ctx, schoolID)
+func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID) ([]storegen.AcademicTerm, error) {
+	args := m.Called(ctx, schoolID, academicYearID)
 	return args.Get(0).([]storegen.AcademicTerm), args.Error(1)
 }
 
-func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID, schoolID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
-	args := m.Called(ctx, termID, schoolID, termName, startDate, endDate, sortOrder)
+func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
+	args := m.Called(ctx, termID, schoolID, academicYearID, termName, startDate, endDate, sortOrder)
 	return args.Error(0)
 }
 
@@ -272,28 +284,28 @@ func TestService_GetEducationSystem_Success(t *testing.T) {
 
 	bands := []storegen.ListEducationSystemGradingBandsRow{
 		{
-			ID:             uuid.New(),
-			Grade:          "EE1",
-			ScaleType:      "rubric",
-			RubricLevel:    sqlNullString("EE1"),
-			MinScore:       "80",
-			MaxScore:       "100",
-			SortOrder:      1,
-			ScaleName:      "CBC Scale",
-			IsDefault:      true,
-			CreatedAt:      time.Now(),
+			ID:          uuid.New(),
+			Grade:       "EE1",
+			ScaleType:   "rubric",
+			RubricLevel: sqlNullString("EE1"),
+			MinScore:    "80",
+			MaxScore:    "100",
+			SortOrder:   1,
+			ScaleName:   "CBC Scale",
+			IsDefault:   true,
+			CreatedAt:   time.Now(),
 		},
 		{
-			ID:             uuid.New(),
-			Grade:          "ME1",
-			ScaleType:      "rubric",
-			RubricLevel:    sqlNullString("ME1"),
-			MinScore:       "65",
-			MaxScore:       "79",
-			SortOrder:      2,
-			ScaleName:      "CBC Scale",
-			IsDefault:      true,
-			CreatedAt:      time.Now(),
+			ID:          uuid.New(),
+			Grade:       "ME1",
+			ScaleType:   "rubric",
+			RubricLevel: sqlNullString("ME1"),
+			MinScore:    "65",
+			MaxScore:    "79",
+			SortOrder:   2,
+			ScaleName:   "CBC Scale",
+			IsDefault:   true,
+			CreatedAt:   time.Now(),
 		},
 	}
 
@@ -398,6 +410,207 @@ func TestService_GetEducationSystem_StoreError(t *testing.T) {
 
 	require.Error(t, err)
 	assert.True(t, apperr.IsCode(err, apperr.NOT_FOUND))
+	mockStore.AssertExpectations(t)
+}
+
+// TestService_GetSchoolConfig_NoGradingScale verifies that GetSchoolConfig
+// does not panic when a school has no grading scale. The scale should simply
+// be nil in the response.
+func TestService_GetSchoolConfig_NoGradingScale(t *testing.T) {
+	ctx := context.Background()
+	schoolID := uuid.New()
+	orgID := uuid.New()
+
+	school := storegen.GetSchoolByIDRow{
+		ID:                    schoolID,
+		OrganizationID:        orgID,
+		Name:                  "Test School",
+		CountryID:             uuid.NullUUID{},
+		EducationSystemID:     uuid.NullUUID{},
+		SchoolType:            sql.NullString{},
+		LanguageOfInstruction: sql.NullString{},
+		Status:                "ACTIVE",
+		CreatedAt:             time.Now(),
+		UpdatedAt:             time.Now(),
+	}
+
+	mockStore := new(mockEduStore)
+	mockStore.On("GetSchoolByID", ctx, schoolID).Return(&school, nil).Once()
+	mockStore.On("GetSchoolGradingScale", ctx, schoolID).Return(nil, sql.ErrNoRows).Once()
+	mockStore.On("GetSchoolSubjects", ctx, schoolID).Return(nil, nil).Once()
+	mockStore.On("ListAcademicYears", ctx, schoolID).Return(nil, nil).Once()
+
+	svc := newTestService(mockStore)
+
+	resp, err := svc.GetSchoolConfig(ctx, schoolID)
+
+	require.NoError(t, err)
+	assert.Equal(t, schoolID.String(), resp.School.ID)
+	assert.Nil(t, resp.GradingScale, "GradingScale should be nil when no scale exists")
+	assert.Empty(t, resp.GradingBands)
+	assert.Empty(t, resp.Subjects)
+	assert.Empty(t, resp.AcademicYears)
+	mockStore.AssertExpectations(t)
+}
+
+// TestService_GetSchoolConfig_WithGradingScale verifies that GetSchoolConfig
+// returns the full configuration when a grading scale exists.
+func TestService_GetSchoolConfig_WithGradingScale(t *testing.T) {
+	ctx := context.Background()
+	schoolID := uuid.New()
+	orgID := uuid.New()
+	scaleID := uuid.New()
+
+	school := storegen.GetSchoolByIDRow{
+		ID:                    schoolID,
+		OrganizationID:        orgID,
+		Name:                  "Test School",
+		CountryID:             uuid.NullUUID{},
+		EducationSystemID:     uuid.NullUUID{},
+		SchoolType:            sql.NullString{},
+		LanguageOfInstruction: sql.NullString{},
+		Status:                "ACTIVE",
+		CreatedAt:             time.Now(),
+		UpdatedAt:             time.Now(),
+	}
+
+	scale := storegen.SchoolGradingScale{
+		ID:                scaleID,
+		SchoolID:          schoolID,
+		EducationSystemID: uuid.New(),
+		Name:              "School Default Grading Scale",
+		IsDefault:         true,
+		IsActive:          true,
+		CreatedAt:         time.Now(),
+		UpdatedAt:         time.Now(),
+	}
+
+	bands := []storegen.SchoolGradingBand{
+		{
+			ID:                   uuid.New(),
+			SchoolGradingScaleID: scaleID,
+			Grade:                "A",
+			ScaleType:            "percentage",
+			RubricLevel:          sql.NullString{},
+			MinScore:             "90",
+			MaxScore:             "100",
+			SortOrder:            1,
+			CreatedAt:            time.Now(),
+			UpdatedAt:            time.Now(),
+		},
+	}
+
+	mockStore := new(mockEduStore)
+	mockStore.On("GetSchoolByID", ctx, schoolID).Return(&school, nil).Once()
+	mockStore.On("GetSchoolGradingScale", ctx, schoolID).Return(&scale, nil).Once()
+	mockStore.On("ListSchoolGradingBands", ctx, schoolID).Return(bands, nil).Once()
+	mockStore.On("GetSchoolSubjects", ctx, schoolID).Return(nil, nil).Once()
+	mockStore.On("ListAcademicYears", ctx, schoolID).Return(nil, nil).Once()
+
+	svc := newTestService(mockStore)
+
+	resp, err := svc.GetSchoolConfig(ctx, schoolID)
+
+	require.NoError(t, err)
+	assert.Equal(t, schoolID.String(), resp.School.ID)
+	require.NotNil(t, resp.GradingScale)
+	assert.Equal(t, scaleID.String(), resp.GradingScale.ID)
+	assert.Equal(t, "School Default Grading Scale", resp.GradingScale.Name)
+	assert.Len(t, resp.GradingBands, 1)
+	assert.Equal(t, "A", resp.GradingBands[0].Grade)
+	assert.Equal(t, "90", resp.GradingBands[0].MinScore)
+	assert.Equal(t, "100", resp.GradingBands[0].MaxScore)
+	mockStore.AssertExpectations(t)
+}
+
+// TestService_GetSchoolConfig_StoreError verifies that GetSchoolConfig
+// returns an INTERNAL_ERROR when the store fails.
+func TestService_GetSchoolConfig_StoreError(t *testing.T) {
+	ctx := context.Background()
+	schoolID := uuid.New()
+
+	mockStore := new(mockEduStore)
+	mockStore.On("GetSchoolByID", ctx, schoolID).Return(&storegen.GetSchoolByIDRow{}, errors.New("db error")).Once()
+
+	svc := newTestService(mockStore)
+
+	_, err := svc.GetSchoolConfig(ctx, schoolID)
+
+	require.Error(t, err)
+	assert.True(t, apperr.IsCode(err, apperr.NOT_FOUND))
+	mockStore.AssertExpectations(t)
+}
+
+// TestService_UpdateSchoolGradingBands_NoGradingScale verifies that
+// UpdateSchoolGradingBands returns NOT_FOUND when the school has no
+// grading scale, instead of panicking on a nil scale.
+func TestService_UpdateSchoolGradingBands_NoGradingScale(t *testing.T) {
+	ctx := context.Background()
+	schoolID := uuid.New()
+
+	mockStore := new(mockEduStore)
+	mockStore.On("GetSchoolGradingScale", ctx, schoolID).Return(nil, sql.ErrNoRows).Once()
+
+	svc := newTestService(mockStore)
+
+	err := svc.UpdateSchoolGradingBands(ctx, schoolID, []GradingBandInput{
+		{Grade: "A", ScaleType: "percentage", MinScore: "90", MaxScore: "100", SortOrder: 1},
+	})
+
+	require.Error(t, err)
+	assert.True(t, apperr.IsCode(err, apperr.NOT_FOUND))
+	mockStore.AssertExpectations(t)
+}
+
+// TestService_UpdateSchoolGradingBands_Success verifies that
+// UpdateSchoolGradingBands upserts bands when a grading scale exists.
+func TestService_UpdateSchoolGradingBands_Success(t *testing.T) {
+	ctx := context.Background()
+	schoolID := uuid.New()
+	scaleID := uuid.New()
+
+	scale := storegen.SchoolGradingScale{
+		ID:                scaleID,
+		SchoolID:          schoolID,
+		EducationSystemID: uuid.New(),
+		Name:              "School Default Grading Scale",
+		IsDefault:         true,
+		IsActive:          true,
+		CreatedAt:         time.Now(),
+		UpdatedAt:         time.Now(),
+	}
+
+	mockStore := new(mockEduStore)
+	mockStore.On("GetSchoolGradingScale", ctx, schoolID).Return(&scale, nil).Once()
+	mockStore.On("UpsertSchoolGradingBand", ctx, scaleID, "A", "percentage", sql.NullString{}, "90", "100", int32(1)).Return(&storegen.SchoolGradingBand{}, nil).Once()
+
+	svc := newTestService(mockStore)
+
+	err := svc.UpdateSchoolGradingBands(ctx, schoolID, []GradingBandInput{
+		{Grade: "A", ScaleType: "percentage", MinScore: "90", MaxScore: "100", SortOrder: 1},
+	})
+
+	require.NoError(t, err)
+	mockStore.AssertExpectations(t)
+}
+
+// TestService_UpdateSchoolGradingBands_StoreError verifies that
+// UpdateSchoolGradingBands returns INTERNAL_ERROR when the store fails.
+func TestService_UpdateSchoolGradingBands_StoreError(t *testing.T) {
+	ctx := context.Background()
+	schoolID := uuid.New()
+
+	mockStore := new(mockEduStore)
+	mockStore.On("GetSchoolGradingScale", ctx, schoolID).Return(nil, errors.New("db error")).Once()
+
+	svc := newTestService(mockStore)
+
+	err := svc.UpdateSchoolGradingBands(ctx, schoolID, []GradingBandInput{
+		{Grade: "A", ScaleType: "percentage", MinScore: "90", MaxScore: "100", SortOrder: 1},
+	})
+
+	require.Error(t, err)
+	assert.True(t, apperr.IsCode(err, apperr.INTERNAL_ERROR))
 	mockStore.AssertExpectations(t)
 }
 

@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | backend, platform |
 | deciders | backend, platform |
-| relates_to | ADR-0005, ADR-0021 |
+| relates_to | ADR-0029, ADR-0021 |
 
 ## Status
 

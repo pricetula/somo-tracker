@@ -18,10 +18,10 @@ import (
 
 // DwellValidator validates BFF pre-session timing cookie.
 type DwellValidator struct {
-	cookieName    string
-	secret        []byte
-	subHumanMS    int
-	staleMS       int
+	cookieName string
+	secret     []byte
+	subHumanMS int
+	staleMS    int
 }
 
 // NewDwellValidator creates a new dwell time validator.
@@ -113,8 +113,8 @@ func (h *HoneypotValidator) GenerateFieldName() string {
 
 // RiskScorer computes risk score from baseline signals.
 type RiskScorer struct {
-	stepUpThreshold  int
-	blockThreshold   int
+	stepUpThreshold   int
+	blockThreshold    int
 	criticalThreshold int
 }
 
@@ -218,13 +218,13 @@ func (r *RiskScorer) EscalationLevel(score int) RiskLevel {
 
 // BotDefenseManager orchestrates all bot defense providers.
 type BotDefenseManager struct {
-	providers      map[string]ChallengeProvider
-	powProvider    *PoWProvider
-	turnstileProv  *TurnstileProvider
-	dwellValidator *DwellValidator
-	honeypotVal    *HoneypotValidator
-	riskScorer     *RiskScorer
-	redis          *redis.Client
+	providers         map[string]ChallengeProvider
+	powProvider       *PoWProvider
+	turnstileProv     *TurnstileProvider
+	dwellValidator    *DwellValidator
+	honeypotVal       *HoneypotValidator
+	riskScorer        *RiskScorer
+	redis             *redis.Client
 	criticalBudgetPct int
 }
 
@@ -253,7 +253,7 @@ func NewBotDefenseManager(
 
 	m := &BotDefenseManager{
 		providers: map[string]ChallengeProvider{
-			"pow":      powProv,
+			"pow":       powProv,
 			"turnstile": tsProv,
 		},
 		powProvider:       powProv,
@@ -294,7 +294,7 @@ func NewBotDefenseManagerWithSiteKey(
 
 	m := &BotDefenseManager{
 		providers: map[string]ChallengeProvider{
-			"pow":      powProv,
+			"pow":       powProv,
 			"turnstile": tsProv,
 		},
 		powProvider:       powProv,
@@ -350,9 +350,13 @@ func (m *BotDefenseManager) IssueChallenge(ctx context.Context, req ChallengeReq
 	if m.turnstileProv != nil && m.turnstileProv.verifier != nil {
 		_, err := m.turnstileProv.IssueChallenge(ctx, req)
 		if err == nil {
-			// Also issue PoW
-			powResp, _ := m.powProvider.IssueChallenge(ctx, req)
-			// Return combined response (PoW as primary for verification)
+			// PoW is required for the combined challenge response. Propagate
+			// storage failures so the handler can return the canonical error code
+			// instead of an empty successful challenge.
+			powResp, err := m.powProvider.IssueChallenge(ctx, req)
+			if err != nil {
+				return ChallengeResponse{}, fmt.Errorf("issue pow challenge: %w", err)
+			}
 			return powResp, nil
 		}
 	}

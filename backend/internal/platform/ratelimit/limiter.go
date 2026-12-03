@@ -31,8 +31,12 @@ type KeyBuilder interface {
 	ChallengeKey(challengeID string) string
 	// EmailKey builds a key for normalized email (HMAC-SHA256).
 	EmailKey(normalizedEmail string) string
+	// OTPVerifyEmailKey builds an independent key for OTP verification by email.
+	OTPVerifyEmailKey(normalizedEmail string) string
 	// IPKey builds a key for normalized IP (/32 IPv4, /64 IPv6).
 	IPKey(normalizedIP string) string
+	// OTPVerifyIPKey builds an independent key for OTP verification by IP.
+	OTPVerifyIPKey(normalizedIP string) string
 	// GlobalKey builds the global circuit breaker key.
 	GlobalKey() string
 	// DomainKey builds a key for email domain velocity limiting.

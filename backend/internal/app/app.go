@@ -10,24 +10,25 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/pressly/goose/v3"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/expfmt"
-	"github.com/pressly/goose/v3"
 
 	"somotracker/internal/auth/handler"
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
-	eduStore "somotracker/internal/education/store"
 	eduHandler "somotracker/internal/education/handler"
 	eduService "somotracker/internal/education/service"
+	eduStore "somotracker/internal/education/store"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/db"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
-	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/metrics"
+	"somotracker/internal/platform/middleware"
+	"somotracker/internal/platform/outbox"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
@@ -46,6 +47,7 @@ type App struct {
 	eduHdl            *eduHandler.Handler
 	globalRateLimiter *ratelimit.GlobalLimiter
 	sessionResolver   *middleware.SessionResolver
+	outboxWorker      *outbox.Worker
 }
 
 // New creates the API app with manual DI.
@@ -91,19 +93,23 @@ func New(cfg *config.Config) (*App, error) {
 	// Auth store
 	authStore := store.New(queries, dbPool)
 
-	// Auth service
-	authSvc := service.New(authStore, codeSender, redisClient, cfg, log)
-
 	// Rate limiter (Redis-backed sliding window)
 	rateLimitStore := ratelimit.NewRedisStore(redisClient)
 	rateLimiter := ratelimit.NewRedisLimiter(rateLimitStore)
 	if err := rateLimiter.LoadScript(ctx); err != nil {
 		return nil, fmt.Errorf("load rate limit script: %w", err)
 	}
+
 	keyBuilder := ratelimit.NewKeyBuilder(cfg)
 
+	// Auth service
+	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, log)
+
+	// Outbox worker: delivers pending email_outbox rows via Brevo asynchronously.
+	outboxWorker := outbox.New(authStore, codeSender, cfg, log)
+
 	// Auth handler
-	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder)
+	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient)
 
 	// Education store, service, handler
 	eduStoreInst := eduStore.New(queries)
@@ -117,17 +123,18 @@ func New(cfg *config.Config) (*App, error) {
 	sessionResolver := middleware.NewSessionResolver(authSvc.Store(), cfg)
 
 	return &App{
-		cfg:                cfg,
-		dbPool:             dbPool,
-		redis:              redisClient,
-		server:             server,
-		log:                log,
-		authSvc:            authSvc,
-		authHdl:            authHdl,
-		eduSvc:             eduSvc,
-		eduHdl:             eduHdl,
-		globalRateLimiter:  globalRateLimiter,
-		sessionResolver:    sessionResolver,
+		cfg:               cfg,
+		dbPool:            dbPool,
+		redis:             redisClient,
+		server:            server,
+		log:               log,
+		authSvc:           authSvc,
+		authHdl:           authHdl,
+		eduSvc:            eduSvc,
+		eduHdl:            eduHdl,
+		globalRateLimiter: globalRateLimiter,
+		sessionResolver:   sessionResolver,
+		outboxWorker:      outboxWorker,
 	}, nil
 }
 
@@ -223,6 +230,9 @@ func (a *App) Start(ctx context.Context) error {
 		return nil
 	})
 
+	// Start the outbox worker (delivers pending email_outbox rows via Brevo).
+	go a.outboxWorker.Start(ctx)
+
 	slog.Info("starting API", "port", a.cfg.ServerPort)
 
 	errCh := make(chan error, 1)
@@ -245,6 +255,7 @@ func (a *App) Start(ctx context.Context) error {
 // Shutdown gracefully stops the app.
 func (a *App) Shutdown(ctx context.Context) error {
 	slog.Info("shutting down API")
+	a.outboxWorker.Stop()
 	if err := a.server.Shutdown(ctx); err != nil {
 		slog.Error("server shutdown failed", "err", err)
 	}

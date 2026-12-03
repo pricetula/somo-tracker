@@ -17,13 +17,14 @@ import (
 
 // TestStartup_AppCreatesSuccessfully verifies the full app startup path:
 //
-//	1. Connects to a real PostgreSQL 18 database
-//	2. Runs goose migrations
-//	3. Connects to a real Redis instance and PINGs it
-//	4. Returns a fully constructed App (no "failed to create app" error)
+//  1. Connects to a real PostgreSQL 18 database
+//  2. Runs goose migrations
+//  3. Connects to a real Redis instance and PINGs it
+//  4. Returns a fully constructed App (no "failed to create app" error)
 //
 // This directly tests the code path that previously failed with:
-//   failed to create app err="connect redis: ping redis: dial tcp [::1]:6379: connect: connection refused"
+//
+//	failed to create app err="connect redis: ping redis: dial tcp [::1]:6379: connect: connection refused"
 func TestStartup_AppCreatesSuccessfully(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping startup integration test in short mode")

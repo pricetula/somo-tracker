@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -20,6 +19,7 @@ import (
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/ratelimit"
+	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/turnstile"
 )
 
@@ -37,7 +37,7 @@ type Handler struct {
 }
 
 // New creates an auth handler.
-func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder) *Handler {
+func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, redisClient *redis.Client) *Handler {
 	sessionCookieName := cfg.SessionCookieName
 	// Derive onboarding cookie name from session cookie name
 	onboardingCookieName := deriveOnboardingCookieName(sessionCookieName)
@@ -52,9 +52,9 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		})
 	}
 
-	// Bot defense manager (redisClient will be nil initially, set via app if needed)
+	// Bot defense manager with Redis-backed PoW challenges
 	botDefense := botdefense.NewBotDefenseManagerWithSiteKey(
-		nil, // redisClient - set by app if needed
+		redisClient,
 		cfg.POWSecret,
 		cfg.POWBaseDifficulty,
 		cfg.POWChallengeTTLSeconds,
@@ -94,11 +94,6 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 	}
 }
 
-// SetRedis sets the Redis client for bot defense (called from app initialization).
-func (h *Handler) SetRedis(redisClient interface{}) {
-	_ = redisClient
-}
-
 // deriveOnboardingCookieName derives the onboarding cookie name from session cookie name.
 // If session cookie starts with "__Host-", onboarding cookie must also start with "__Host-".
 func deriveOnboardingCookieName(sessionCookieName string) string {
@@ -110,10 +105,10 @@ func deriveOnboardingCookieName(sessionCookieName string) string {
 
 // RequestOTPRequest is the request body for POST /api/v1/auth/otp/request.
 type RequestOTPRequest struct {
-	Email          string `json:"email" validate:"required,email"`
-	TurnstileToken string `json:"turnstile_token" validate:"required"`
+	Email          string       `json:"email" validate:"required,email"`
+	TurnstileToken string       `json:"turnstile_token" validate:"required"`
 	PowSolution    *PowSolution `json:"pow_solution,omitempty"`
-	HoneypotField  string `json:"-"` // Hidden field, not in JSON
+	HoneypotField  string       `json:"-"` // Hidden field, not in JSON
 }
 
 // PowSolution represents a Proof-of-Work solution.
@@ -124,9 +119,9 @@ type PowSolution struct {
 
 // RequestOTPResponse is the response body.
 type RequestOTPResponse struct {
-	OK           bool   `json:"ok"`
-	Message      string `json:"message"`
-	ChallengeID  string `json:"challenge_id"`
+	OK          bool   `json:"ok"`
+	Message     string `json:"message"`
+	ChallengeID string `json:"challenge_id"`
 }
 
 // VerifyOTPRequest is the request body for POST /api/v1/auth/otp/verify.
@@ -163,13 +158,13 @@ type ChallengeResponse struct {
 
 // OnboardRequest is the request body for POST /api/v1/auth/onboard.
 type OnboardRequest struct {
-	OrganizationName   string         `json:"organization_name" validate:"required"`
-	SchoolName         string         `json:"school_name" validate:"required"`
-	UserName           string         `json:"user_name" validate:"required"`
-	CountryID          string       `json:"country_id,omitempty" validate:"omitempty,uuid"`
-	EducationSystemID  string       `json:"education_system_id,omitempty" validate:"omitempty,uuid"`
-	PowSolution        *PowSolution   `json:"pow_solution,omitempty"`
-	HoneypotField      string         `json:"-"`
+	OrganizationName  string       `json:"organization_name" validate:"required"`
+	SchoolName        string       `json:"school_name" validate:"required"`
+	UserName          string       `json:"user_name" validate:"required"`
+	CountryID         string       `json:"country_id,omitempty" validate:"omitempty,uuid"`
+	EducationSystemID string       `json:"education_system_id,omitempty" validate:"omitempty,uuid"`
+	PowSolution       *PowSolution `json:"pow_solution,omitempty"`
+	HoneypotField     string       `json:"-"`
 }
 
 // SessionResponse is the response body for GET /api/v1/auth/session.
@@ -199,6 +194,10 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 
 	normalizedEmail := ratelimit.NormalizeEmail(req.Email)
 
+	if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid email address")
+	}
+
 	// Rate limit per email (before any OTP generation or DB access).
 	if h.rateLimiter != nil {
 		emailKey := h.keyBuilder.EmailKey(normalizedEmail)
@@ -221,6 +220,8 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	}
 
 	// Rate limit per IP (from BFF via X-Client-IP header).
+	// Use a dedicated otp_request:ip key so it doesn't share the global:ip
+	// key with the global middleware (which has a different limit/window).
 	if h.rateLimiter != nil {
 		clientIP := middleware.ClientIPFromContext(c)
 		if clientIP == "" {
@@ -231,7 +232,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			}
 			clientIP = ratelimit.NormalizeIP(remoteIP)
 		}
-		ipKey := h.keyBuilder.IPKey(clientIP)
+		ipKey := ratelimit.BuildKey("otp_request", "ip", clientIP)
 		start := time.Now()
 		decision, err := h.rateLimiter.Allow(c.Context(), ipKey, h.cfg.RateLimitOTPRequestIP, 15*time.Minute)
 		metrics.RecordRateLimitCheckDuration("otp_request_ip", time.Since(start).Seconds())
@@ -247,27 +248,6 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			return apperr.New(apperr.RATE_LIMITED, "too many requests from this IP")
 		}
 		metrics.RecordRateLimitDecision("otp_request_ip", "allowed")
-		h.setRateLimitHeaders(c, decision)
-	}
-
-	// Global OTP send budget check (250/day with 40% reserved for returning users)
-	if h.rateLimiter != nil {
-		globalKey := h.keyBuilder.GlobalKey()
-		start := time.Now()
-		decision, err := h.rateLimiter.Allow(c.Context(), globalKey, h.cfg.RateLimitOTPSendBudgetPerDay, 24*time.Hour)
-		metrics.RecordRateLimitCheckDuration("otp_request_global", time.Since(start).Seconds())
-		if err != nil {
-			h.log.Error(c.Context(), err, "global OTP budget check failed")
-			metrics.RecordRateLimitFailOpen("otp_request_global")
-			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
-		}
-		if !decision.Allowed {
-			metrics.RecordRateLimitDecision("otp_request_global", "denied")
-			metrics.RecordRateLimit429("otp_request_global")
-			h.setRateLimitHeaders(c, decision)
-			return apperr.New(apperr.RATE_LIMITED, "daily OTP limit exceeded")
-		}
-		metrics.RecordRateLimitDecision("otp_request_global", "allowed")
 		h.setRateLimitHeaders(c, decision)
 	}
 
@@ -407,10 +387,10 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			// Require WebAuthn or defer - for now return challenge required
 			h.log.Warn("high risk level - step-up required", "score", riskScore)
 			return c.Status(http.StatusPreconditionRequired).JSON(fiber.Map{
-				"code": "challenge_required",
+				"code":    "challenge_required",
 				"message": "Additional verification required",
 				"challenge": fiber.Map{
-					"type": "webauthn",
+					"type":    "webauthn",
 					"message": "Please use your passkey to continue",
 				},
 			})
@@ -422,6 +402,29 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 
 		c.Locals("riskScore", riskScore)
 		c.Locals("riskLevel", string(riskLevel))
+	}
+
+	// Consume the provider-send budget only after request validation,
+	// Turnstile verification, PoW evaluation, and risk assessment have
+	// completed. Earlier request-abuse counters protect those stages.
+	if h.rateLimiter != nil {
+		globalKey := h.keyBuilder.GlobalKey()
+		start := time.Now()
+		decision, err := h.rateLimiter.Allow(c.Context(), globalKey, h.cfg.RateLimitOTPSendBudgetPerDay, 24*time.Hour)
+		metrics.RecordRateLimitCheckDuration("otp_request_global", time.Since(start).Seconds())
+		if err != nil {
+			h.log.Error(c.Context(), err, "global OTP budget check failed")
+			metrics.RecordRateLimitFailOpen("otp_request_global")
+			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
+		}
+		if !decision.Allowed {
+			metrics.RecordRateLimitDecision("otp_request_global", "denied")
+			metrics.RecordRateLimit429("otp_request_global")
+			h.setRateLimitHeaders(c, decision)
+			return apperr.New(apperr.RATE_LIMITED, "daily OTP limit exceeded")
+		}
+		metrics.RecordRateLimitDecision("otp_request_global", "allowed")
+		h.setRateLimitHeaders(c, decision)
 	}
 
 	resp, err := h.svc.RequestOTP(c.Context(), service.RequestOTPRequest{
@@ -455,10 +458,10 @@ func (h *Handler) IssueChallenge(c fiber.Ctx) error {
 	}
 
 	challengeReq := botdefense.ChallengeRequest{
-		Action:       req.Action,
-		EmailHash:    req.EmailHash,
-		ClientSubnet: req.ClientSubnet,
-		RiskScore:    0, // Would be computed from signals
+		Action:        req.Action,
+		EmailHash:     req.EmailHash,
+		ClientSubnet:  req.ClientSubnet,
+		RiskScore:     0, // Would be computed from signals
 		ReturningUser: false,
 	}
 
@@ -500,7 +503,7 @@ func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid challenge ID")
 	}
 
-	// Rate limit per challenge (max 5 attempts per challenge)
+	// Rate limit per challenge (max 5 attempts per challenge) — checked before DB lookup
 	if h.rateLimiter != nil {
 		challengeKey := h.keyBuilder.ChallengeKey(req.ChallengeID)
 		decision, err := h.rateLimiter.Allow(c.Context(), challengeKey, h.cfg.OTPVerifyMaxAttemptsPerChallenge, 10*time.Minute)
@@ -518,6 +521,7 @@ func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 	resp, err := h.svc.VerifyOTP(c.Context(), service.VerifyOTPRequest{
 		ChallengeID: challengeID,
 		Code:        req.Code,
+		ClientIP:    c.Get("X-Client-IP"),
 	})
 	if err != nil {
 		return err
@@ -579,9 +583,12 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "session is not temporary")
 	}
 
-	// Rate limit per user (onboard is expensive)
+	// Rate limit per user (onboard is expensive).
+	// Use a dedicated onboard:user key so it doesn't share the global:user
+	// key with the global middleware and session handler (which have much
+	// higher limits and would otherwise consume the onboard budget).
 	if h.rateLimiter != nil {
-		userKey := h.keyBuilder.UserKey(session.UserID.String())
+		userKey := ratelimit.BuildKey("onboard", "user", session.UserID.String())
 		decision, err := h.rateLimiter.Allow(c.Context(), userKey, h.cfg.RateLimitOnboardUserPerMin, time.Minute)
 		if err != nil {
 			h.log.Error(c.Context(), err, "onboard rate limit check failed", "user_id", session.UserID)
@@ -594,7 +601,9 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 		h.setRateLimitHeaders(c, decision)
 	}
 
-	// Complete onboarding
+	// Complete onboarding. The service rotates the session token: the old
+	// temporary session is revoked and a new full session is created with
+	// the active school set and an extended expiry.
 	var countryID, educationSystemID uuid.NullUUID
 	if req.CountryID != "" {
 		if parsed, err := uuid.Parse(req.CountryID); err == nil {
@@ -606,9 +615,14 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 			educationSystemID = uuid.NullUUID{UUID: parsed, Valid: true}
 		}
 	}
-	if err := h.svc.Onboard(c.Context(), session.UserID, session.OrganizationID, req.OrganizationName, req.SchoolName, req.UserName, countryID, educationSystemID); err != nil {
+	newToken, err := h.svc.Onboard(c.Context(), session.UserID, session.OrganizationID, tokenHash, req.OrganizationName, req.SchoolName, req.UserName, countryID, educationSystemID)
+	if err != nil {
 		return err
 	}
+
+	// Set the new full-session cookie with extended expiry
+	sessionTTL := h.cfg.SessionAbsoluteTimeout()
+	h.setSessionCookie(c, newToken, time.Now().Add(sessionTTL))
 
 	// Clear onboarding flag cookie
 	h.clearOnboardingCookie(c)
@@ -638,19 +652,22 @@ func (h *Handler) Session(c fiber.Ctx) error {
 		var decision ratelimit.Decision
 		var err error
 
-		// Try userID first (from session), fallback to IP
+		// Try userID first (from session), fallback to IP.
+		// Use dedicated session:user / session:ip keys so session polling
+		// doesn't consume the global:user / global:ip budget shared with
+		// the global middleware and onboard handler.
 		sessionToken := c.Cookies(h.sessionCookieName)
 		if sessionToken != "" {
 			tokenHash := service.HashToken(sessionToken)
 			if sess, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash); err == nil {
-				userKey := h.keyBuilder.UserKey(sess.UserID.String())
+				userKey := ratelimit.BuildKey("session", "user", sess.UserID.String())
 				_, _ = h.rateLimiter.Allow(c.Context(), userKey, h.cfg.RateLimitSessionUserPerMin, time.Minute)
 			}
 		}
 
 		// Fallback to IP
 		if decision.Limit == 0 {
-			ipKey := h.keyBuilder.IPKey(clientIP)
+			ipKey := ratelimit.BuildKey("session", "ip", clientIP)
 			decision, err = h.rateLimiter.Allow(c.Context(), ipKey, h.cfg.RateLimitSessionIPPerMin, time.Minute)
 		}
 
@@ -668,7 +685,7 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	sessionToken := c.Cookies(h.sessionCookieName)
 	if sessionToken == "" {
 		return c.Status(http.StatusOK).JSON(SessionResponse{
-			OK:           true,
+			OK:            true,
 			Authenticated: false,
 		})
 	}
@@ -678,7 +695,7 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	session, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash)
 	if err != nil {
 		return c.Status(http.StatusOK).JSON(SessionResponse{
-			OK:           true,
+			OK:            true,
 			Authenticated: false,
 		})
 	}
@@ -687,10 +704,10 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	needsOnboarding := session.SessionType == "temporary"
 
 	return c.Status(http.StatusOK).JSON(SessionResponse{
-		OK:               true,
-		Authenticated:    true,
-		SessionType:      session.SessionType,
-		NeedsOnboarding:  needsOnboarding,
+		OK:              true,
+		Authenticated:   true,
+		SessionType:     session.SessionType,
+		NeedsOnboarding: needsOnboarding,
 	})
 }
 
@@ -703,8 +720,10 @@ func (h *Handler) Session(c fiber.Ctx) error {
 func (h *Handler) Logout(c fiber.Ctx) error {
 	sessionToken := c.Cookies(h.sessionCookieName)
 	if sessionToken != "" {
-		tokenHash := sha256.Sum256([]byte(sessionToken))
-		_ = tokenHash // TODO: revoke session in service
+		tokenHash := service.HashToken(sessionToken)
+		if err := h.svc.Store().RevokeSession(c.Context(), tokenHash, "logout"); err != nil {
+			h.log.Error(c.Context(), err, "failed to revoke session on logout")
+		}
 	}
 	h.clearSessionCookie(c)
 	h.clearOnboardingCookie(c)

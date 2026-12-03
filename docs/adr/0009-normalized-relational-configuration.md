@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | backend |
 | deciders | backend |
-| relates_to | SPEC-002, ADR-0007 |
+| relates_to | SPEC-006, ADR-0007 |
 
 ## Status
 
@@ -60,6 +60,6 @@ JSONB is prohibited for configuration data. Every grade band, subject, term, and
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Parent ADR: `docs/adr/0007-table-driven-education-configuration.md`
 - Migrations & seeding: `docs/adr/0020-education-configuration-migrations-seeding.md`

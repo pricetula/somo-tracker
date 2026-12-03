@@ -37,20 +37,21 @@ type gradingScaleSeed struct {
 }
 
 type gradingBandSeed struct {
-	GradingScaleName string  `json:"grading_scale_name"`
-	Grade            string  `json:"grade"`
-	ScaleType        string  `json:"scale_type"`
-	RubricLevel      *string `json:"rubric_level"`
-	MinScore         float64 `json:"min_score"`
-	MaxScore         float64 `json:"max_score"`
-	SortOrder        int    `json:"sort_order"`
+	EducationSystemName string  `json:"education_system_name"`
+	GradingScaleName    string  `json:"grading_scale_name"`
+	Grade               string  `json:"grade"`
+	ScaleType           string  `json:"scale_type"`
+	RubricLevel         *string `json:"rubric_level"`
+	MinScore            float64 `json:"min_score"`
+	MaxScore            float64 `json:"max_score"`
+	SortOrder           int     `json:"sort_order"`
 }
 
 type subjectSeed struct {
-	EducationLevelName     string `json:"education_level_name"`
-	Code                   string `json:"code"`
-	Name                   string `json:"name"`
-	IsCompulsoryDefault    bool   `json:"is_compulsory_default"`
+	EducationLevelName  string `json:"education_level_name"`
+	Code                string `json:"code"`
+	Name                string `json:"name"`
+	IsCompulsoryDefault bool   `json:"is_compulsory_default"`
 }
 
 type topicSeed struct {
@@ -67,22 +68,22 @@ type subTopicSeed struct {
 }
 
 type ids struct {
-	countryIDs     map[string]string // code -> id
-	eduSystemIDs   map[string]string // name -> id
-	eduLevelIDs    map[string]string // "systemName:levelName" -> id
+	countryIDs      map[string]string // code -> id
+	eduSystemIDs    map[string]string // name -> id
+	eduLevelIDs     map[string]string // "systemName:levelName" -> id
 	gradingScaleIDs map[string]string // "systemName:scaleName" -> id
-	subjectIDs     map[string]string // code -> id
-	topicIDs       map[string]string // "subjectCode:topicName" -> id
+	subjectIDs      map[string]string // code -> id
+	topicIDs        map[string]string // "subjectCode:topicName" -> id
 }
 
 func newIDs() *ids {
 	return &ids{
-		countryIDs:     make(map[string]string),
-		eduSystemIDs:   make(map[string]string),
-		eduLevelIDs:    make(map[string]string),
+		countryIDs:      make(map[string]string),
+		eduSystemIDs:    make(map[string]string),
+		eduLevelIDs:     make(map[string]string),
 		gradingScaleIDs: make(map[string]string),
-		subjectIDs:     make(map[string]string),
-		topicIDs:       make(map[string]string),
+		subjectIDs:      make(map[string]string),
+		topicIDs:        make(map[string]string),
 	}
 }
 
@@ -239,9 +240,10 @@ func seedGradingBands(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logge
 		return err
 	}
 	for _, item := range items {
-		scaleID, ok := ids.gradingScaleIDs[item.GradingScaleName]
+		scaleKey := item.EducationSystemName + ":" + item.GradingScaleName
+		scaleID, ok := ids.gradingScaleIDs[scaleKey]
 		if !ok {
-			return fmt.Errorf("grading scale %s not found", item.GradingScaleName)
+			return fmt.Errorf("grading scale %s not found for education system %s", item.GradingScaleName, item.EducationSystemName)
 		}
 		var rubricLevel interface{}
 		if item.RubricLevel != nil {

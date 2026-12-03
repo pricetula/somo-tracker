@@ -92,6 +92,7 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
 
   // Virtualizer only measures the client-loaded rows. When "Load More" appends
   // new pages we re-measure so the virtual scroll height stays correct.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: totalRowCount,
     getScrollElement: () => scrollRef.current,

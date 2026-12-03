@@ -13,6 +13,34 @@ import (
 	"github.com/google/uuid"
 )
 
+const claimNextPendingOutbox = `-- name: ClaimNextPendingOutbox :one
+SELECT id, challenge_id, message_type, status, attempts, next_attempt_at, provider_message_id, encrypted_payload, created_at, sent_at
+FROM email_outbox
+WHERE status = 'pending'
+  AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())
+ORDER BY next_attempt_at NULLS FIRST, created_at ASC
+LIMIT 1
+FOR UPDATE SKIP LOCKED
+`
+
+func (q *Queries) ClaimNextPendingOutbox(ctx context.Context) (EmailOutbox, error) {
+	row := q.db.QueryRowContext(ctx, claimNextPendingOutbox)
+	var i EmailOutbox
+	err := row.Scan(
+		&i.ID,
+		&i.ChallengeID,
+		&i.MessageType,
+		&i.Status,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.ProviderMessageID,
+		&i.EncryptedPayload,
+		&i.CreatedAt,
+		&i.SentAt,
+	)
+	return i, err
+}
+
 const createAcademicTerm = `-- name: CreateAcademicTerm :one
 INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -774,6 +802,21 @@ func (q *Queries) GetUserSchoolByID(ctx context.Context, arg GetUserSchoolByIDPa
 	return i, err
 }
 
+const incrementChallengeAttempt = `-- name: IncrementChallengeAttempt :exec
+UPDATE login_challenges
+SET attempt_count = attempt_count + 1
+WHERE id = $1
+  AND used_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > NOW()
+  AND attempt_count < max_attempts
+`
+
+func (q *Queries) IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, incrementChallengeAttempt, id)
+	return err
+}
+
 const invalidateChallengesByEmail = `-- name: InvalidateChallengesByEmail :exec
 UPDATE login_challenges
 SET invalidated_at = NOW()
@@ -789,12 +832,17 @@ const listAcademicTerms = `-- name: ListAcademicTerms :many
 SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
        at.end_date, at.sort_order, at.created_at
 FROM academic_terms at
-WHERE at.school_id = $1
+WHERE at.school_id = $1 AND at.academic_year_id = $2
 ORDER BY at.sort_order
 `
 
-func (q *Queries) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]AcademicTerm, error) {
-	rows, err := q.db.QueryContext(ctx, listAcademicTerms, schoolID)
+type ListAcademicTermsParams struct {
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsParams) ([]AcademicTerm, error) {
+	rows, err := q.db.QueryContext(ctx, listAcademicTerms, arg.SchoolID, arg.AcademicYearID)
 	if err != nil {
 		return nil, err
 	}
@@ -909,42 +957,97 @@ func (q *Queries) ListSchoolGradingBands(ctx context.Context, schoolID uuid.UUID
 	return items, nil
 }
 
-const markChallengeUsed = `-- name: MarkChallengeUsed :exec
+const markChallengeUsed = `-- name: MarkChallengeUsed :execresult
 UPDATE login_challenges
 SET used_at = NOW()
-WHERE id = $1 AND used_at IS NULL
+WHERE id = $1
+  AND used_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > NOW()
+  AND attempt_count < max_attempts
 `
 
-func (q *Queries) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, markChallengeUsed, id)
+func (q *Queries) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	return q.db.ExecContext(ctx, markChallengeUsed, id)
+}
+
+const markOutboxFailed = `-- name: MarkOutboxFailed :exec
+UPDATE email_outbox
+SET attempts = attempts + 1,
+    next_attempt_at = $2,
+    status = $3
+WHERE id = $1 AND status = 'pending'
+`
+
+type MarkOutboxFailedParams struct {
+	ID            uuid.UUID
+	NextAttemptAt sql.NullTime
+	Status        string
+}
+
+func (q *Queries) MarkOutboxFailed(ctx context.Context, arg MarkOutboxFailedParams) error {
+	_, err := q.db.ExecContext(ctx, markOutboxFailed, arg.ID, arg.NextAttemptAt, arg.Status)
 	return err
 }
 
-const updateAcademicTerm = `-- name: UpdateAcademicTerm :exec
+const markOutboxSent = `-- name: MarkOutboxSent :exec
+UPDATE email_outbox
+SET status = 'sent', sent_at = NOW(), provider_message_id = $2
+WHERE id = $1 AND status = 'pending'
+`
+
+type MarkOutboxSentParams struct {
+	ID                uuid.UUID
+	ProviderMessageID sql.NullString
+}
+
+func (q *Queries) MarkOutboxSent(ctx context.Context, arg MarkOutboxSentParams) error {
+	_, err := q.db.ExecContext(ctx, markOutboxSent, arg.ID, arg.ProviderMessageID)
+	return err
+}
+
+const revokeSession = `-- name: RevokeSession :exec
+UPDATE sessions
+SET revoked_at = NOW(), revocation_reason = $1
+WHERE token_hash = $2 AND revoked_at IS NULL
+`
+
+type RevokeSessionParams struct {
+	RevocationReason sql.NullString
+	TokenHash        []byte
+}
+
+func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) error {
+	_, err := q.db.ExecContext(ctx, revokeSession, arg.RevocationReason, arg.TokenHash)
+	return err
+}
+
+const updateAcademicTerm = `-- name: UpdateAcademicTerm :execresult
 UPDATE academic_terms
-SET term_name = $3, start_date = $4, end_date = $5, sort_order = $6
-WHERE id = $1 AND school_id = $2
+SET term_name = $4, start_date = $5, end_date = $6, sort_order = $7
+WHERE id = $1 AND school_id = $2 AND academic_year_id = $3
 `
 
 type UpdateAcademicTermParams struct {
-	ID        uuid.UUID
-	SchoolID  uuid.UUID
-	TermName  string
-	StartDate time.Time
-	EndDate   time.Time
-	SortOrder int32
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
 }
 
-func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTermParams) error {
-	_, err := q.db.ExecContext(ctx, updateAcademicTerm,
+func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTermParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, updateAcademicTerm,
 		arg.ID,
 		arg.SchoolID,
+		arg.AcademicYearID,
 		arg.TermName,
 		arg.StartDate,
 		arg.EndDate,
 		arg.SortOrder,
 	)
-	return err
 }
 
 const updateAcademicYear = `-- name: UpdateAcademicYear :exec
@@ -1012,6 +1115,31 @@ func (q *Queries) UpdateSchool(ctx context.Context, arg UpdateSchoolParams) erro
 		arg.Name,
 		arg.SchoolType,
 		arg.LanguageOfInstruction,
+	)
+	return err
+}
+
+const updateSession = `-- name: UpdateSession :exec
+UPDATE sessions
+SET active_school_id = $1,
+    session_type = $2,
+    expires_at = $3
+WHERE user_id = $4 AND session_type = 'temporary'
+`
+
+type UpdateSessionParams struct {
+	ActiveSchoolID uuid.NullUUID
+	SessionType    string
+	ExpiresAt      time.Time
+	UserID         uuid.UUID
+}
+
+func (q *Queries) UpdateSession(ctx context.Context, arg UpdateSessionParams) error {
+	_, err := q.db.ExecContext(ctx, updateSession,
+		arg.ActiveSchoolID,
+		arg.SessionType,
+		arg.ExpiresAt,
+		arg.UserID,
 	)
 	return err
 }

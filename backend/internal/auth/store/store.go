@@ -22,6 +22,17 @@ func New(q *storegen.Queries, pool *db.Pool) *Store {
 	return &Store{q: q, pool: pool}
 }
 
+// WithTx returns a Store bound to the given transaction, so that multiple
+// store operations run atomically within the transaction.
+func (s *Store) WithTx(tx *sql.Tx) StoreInterface {
+	return &Store{q: s.q.WithTx(tx), pool: s.pool}
+}
+
+// BeginTx starts a new transaction on the store's connection pool.
+func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	return s.pool.StdlibDB.BeginTx(ctx, nil)
+}
+
 // GetUserByNormalizedEmail retrieves a user by normalized email.
 func (s *Store) GetUserByNormalizedEmail(ctx context.Context, email string) (storegen.User, error) {
 	row, err := s.q.GetUserByNormalizedEmail(ctx, email)
@@ -75,9 +86,9 @@ func (s *Store) CreateUser(ctx context.Context, orgID uuid.UUID, email, normaliz
 // CreateSchool creates a new school within an organization.
 func (s *Store) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (storegen.School, error) {
 	row, err := s.q.CreateSchool(ctx, storegen.CreateSchoolParams{
-		OrganizationID:   orgID,
-		Name:             name,
-		CountryID:        countryID,
+		OrganizationID:    orgID,
+		Name:              name,
+		CountryID:         countryID,
 		EducationSystemID: educationSystemID,
 	})
 	if err != nil {
@@ -139,6 +150,9 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 			err := tx.QueryRowContext(ctx,
 				`INSERT INTO grade_years (school_id, education_level_id, grade_name, grade_number, is_active)
 				 VALUES ($1, $2, $3, $4, $5)
+				 ON CONFLICT (school_id, education_level_id, grade_number) DO UPDATE SET
+					grade_name = EXCLUDED.grade_name,
+					is_active = EXCLUDED.is_active
 				 RETURNING id`,
 				schoolID, level.EducationLevelID, gradeName, i, true,
 			).Scan(&id)
@@ -153,7 +167,11 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 	for _, subject := range subjects {
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO school_subjects (school_id, education_level_id, code, name, is_compulsory_default, is_active)
-			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			 VALUES ($1, $2, $3, $4, $5, $6)
+			 ON CONFLICT (school_id, education_level_id, code) DO UPDATE SET
+				name = EXCLUDED.name,
+				is_compulsory_default = EXCLUDED.is_compulsory_default,
+				is_active = EXCLUDED.is_active`,
 			schoolID, subject.EducationLevelID, subject.Code, subject.Name, subject.IsCompulsoryDefault, true,
 		)
 		if err != nil {
@@ -172,6 +190,9 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		err := tx.QueryRowContext(ctx,
 			`INSERT INTO streams (school_id, name, sort_order, is_active)
 			 VALUES ($1, $2, $3, $4)
+			 ON CONFLICT (school_id, name) DO UPDATE SET
+				sort_order = EXCLUDED.sort_order,
+				is_active = EXCLUDED.is_active
 			 RETURNING id`,
 			schoolID, name, i+1, true,
 		).Scan(&id)
@@ -186,7 +207,10 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		for _, st := range streams {
 			_, err := tx.ExecContext(ctx,
 				`INSERT INTO classes (school_id, grade_year_id, stream_id, class_name, is_active)
-				 VALUES ($1, $2, $3, $4, $5)`,
+				 VALUES ($1, $2, $3, $4, $5)
+				 ON CONFLICT (grade_year_id, stream_id) DO UPDATE SET
+					class_name = EXCLUDED.class_name,
+					is_active = EXCLUDED.is_active`,
 				schoolID, gy.id, st.id, gy.gradeName+st.name, true,
 			)
 			if err != nil {
@@ -202,6 +226,11 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active)
 		 VALUES ($1, $2, $3, $4, $5)
+		 ON CONFLICT (school_id, year_label) DO UPDATE SET
+			start_date = EXCLUDED.start_date,
+			end_date = EXCLUDED.end_date,
+			is_active = EXCLUDED.is_active,
+			updated_at = NOW()
 		 RETURNING id`,
 		schoolID, yearLabel,
 		time.Date(now.Year(), 1, 1, 0, 0, 0, 0, time.UTC),
@@ -227,7 +256,11 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		endDate := time.Date(now.Year(), term.end, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, -1)
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
-			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			 VALUES ($1, $2, $3, $4, $5, $6)
+			 ON CONFLICT (school_id, academic_year_id, sort_order) DO UPDATE SET
+				term_name = EXCLUDED.term_name,
+				start_date = EXCLUDED.start_date,
+				end_date = EXCLUDED.end_date`,
 			schoolID, academicYearID, term.name,
 			time.Date(now.Year(), term.start, 1, 0, 0, 0, 0, time.UTC),
 			endDate,
@@ -255,6 +288,10 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		err := tx.QueryRowContext(ctx,
 			`INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
 			 VALUES ($1, $2, $3, $4, $5)
+			 ON CONFLICT (school_id, name) DO UPDATE SET
+				education_system_id = EXCLUDED.education_system_id,
+				is_default = EXCLUDED.is_default,
+				is_active = EXCLUDED.is_active
 			 RETURNING id`,
 			schoolID, educationSystemID, "School Default Grading Scale", true, true,
 		).Scan(&schoolScaleID)
@@ -273,12 +310,12 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		if err == nil {
 			// Get all bands from the system scale
 			type band struct {
-				grade        string
-				scaleType    string
-				rubricLevel  *string
-				minScore     float64
-				maxScore     float64
-				sortOrder    int
+				grade       string
+				scaleType   string
+				rubricLevel *string
+				minScore    float64
+				maxScore    float64
+				sortOrder   int
 			}
 			var bands []band
 			rows, err := tx.QueryContext(ctx,
@@ -311,7 +348,13 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 				}
 				_, err := tx.ExecContext(ctx,
 					`INSERT INTO school_grading_bands (school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order)
-					 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+					 VALUES ($1, $2, $3, $4, $5, $6, $7)
+					 ON CONFLICT (school_grading_scale_id, grade) DO UPDATE SET
+						scale_type = EXCLUDED.scale_type,
+						rubric_level = EXCLUDED.rubric_level,
+						min_score = EXCLUDED.min_score,
+						max_score = EXCLUDED.max_score,
+						sort_order = EXCLUDED.sort_order`,
 					schoolScaleID, b.grade, b.scaleType, rubricLevel, b.minScore, b.maxScore, b.sortOrder,
 				)
 				if err != nil {
@@ -356,6 +399,25 @@ func (s *Store) UpdateSessionType(ctx context.Context, userID uuid.UUID) error {
 	return s.q.UpdateSessionType(ctx, userID)
 }
 
+// UpdateSession updates all temporary sessions for a user: active school,
+// session type, and expiry.
+func (s *Store) UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error {
+	return s.q.UpdateSession(ctx, storegen.UpdateSessionParams{
+		ActiveSchoolID: activeSchoolID,
+		SessionType:    sessionType,
+		ExpiresAt:      expiresAt,
+		UserID:         userID,
+	})
+}
+
+// RevokeSession marks a session as revoked by token hash.
+func (s *Store) RevokeSession(ctx context.Context, tokenHash []byte, reason string) error {
+	return s.q.RevokeSession(ctx, storegen.RevokeSessionParams{
+		RevocationReason: sql.NullString{String: reason, Valid: true},
+		TokenHash:        tokenHash,
+	})
+}
+
 // GetSessionByTokenHash retrieves a session by its token hash.
 func (s *Store) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (storegen.Session, error) {
 	row, err := s.q.GetSessionByTokenHash(ctx, tokenHash)
@@ -380,7 +442,7 @@ func (s *Store) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (st
 // CreateLoginChallenge creates a new login challenge.
 func (s *Store) CreateLoginChallenge(ctx context.Context, challengeID uuid.UUID, emailNormalized string, codeMac []byte, expiresAt time.Time) (storegen.LoginChallenge, error) {
 	return s.q.CreateLoginChallenge(ctx, storegen.CreateLoginChallengeParams{
-		ID:             challengeID,
+		ID:              challengeID,
 		EmailNormalized: emailNormalized,
 		CodeMac:         codeMac,
 		ExpiresAt:       expiresAt,
@@ -393,8 +455,13 @@ func (s *Store) GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (storeg
 }
 
 // MarkChallengeUsed marks a challenge as used.
-func (s *Store) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
+func (s *Store) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error) {
 	return s.q.MarkChallengeUsed(ctx, id)
+}
+
+// IncrementChallengeAttempt atomically increments the attempt counter.
+func (s *Store) IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error {
+	return s.q.IncrementChallengeAttempt(ctx, id)
 }
 
 // CreateEmailOutbox creates an email outbox record.
@@ -402,6 +469,29 @@ func (s *Store) CreateEmailOutbox(ctx context.Context, challengeID uuid.UUID, en
 	return s.q.CreateEmailOutbox(ctx, storegen.CreateEmailOutboxParams{
 		ChallengeID:      challengeID,
 		EncryptedPayload: encryptedPayload,
+	})
+}
+
+// ClaimNextPendingOutbox claims the next due pending outbox row with FOR UPDATE SKIP LOCKED.
+func (s *Store) ClaimNextPendingOutbox(ctx context.Context) (storegen.EmailOutbox, error) {
+	return s.q.ClaimNextPendingOutbox(ctx)
+}
+
+// MarkOutboxSent marks an outbox row as sent, storing the provider message id.
+func (s *Store) MarkOutboxSent(ctx context.Context, id uuid.UUID, providerMessageID string) error {
+	return s.q.MarkOutboxSent(ctx, storegen.MarkOutboxSentParams{
+		ID:                id,
+		ProviderMessageID: sql.NullString{String: providerMessageID, Valid: true},
+	})
+}
+
+// MarkOutboxFailed increments attempts, sets the next attempt time, and transitions
+// to 'failed' when the attempt budget is exhausted.
+func (s *Store) MarkOutboxFailed(ctx context.Context, id uuid.UUID, nextAttemptAt time.Time, status string) error {
+	return s.q.MarkOutboxFailed(ctx, storegen.MarkOutboxFailedParams{
+		ID:            id,
+		NextAttemptAt: sql.NullTime{Time: nextAttemptAt, Valid: true},
+		Status:        status,
 	})
 }
 
@@ -428,12 +518,12 @@ func (s *Store) GetActiveSession(ctx context.Context, tokenHash []byte) (storege
 // CreateSession creates a new session.
 func (s *Store) CreateSession(ctx context.Context, tokenHash []byte, userID, orgID uuid.UUID, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time) (storegen.Session, error) {
 	row, err := s.q.CreateSession(ctx, storegen.CreateSessionParams{
-		TokenHash:       tokenHash,
-		UserID:          userID,
-		OrganizationID:  orgID,
-		ActiveSchoolID:  activeSchoolID,
-		SessionType:     sessionType,
-		ExpiresAt:       expiresAt,
+		TokenHash:      tokenHash,
+		UserID:         userID,
+		OrganizationID: orgID,
+		ActiveSchoolID: activeSchoolID,
+		SessionType:    sessionType,
+		ExpiresAt:      expiresAt,
 	})
 	if err != nil {
 		return storegen.Session{}, err

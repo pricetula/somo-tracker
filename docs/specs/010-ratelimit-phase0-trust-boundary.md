@@ -9,7 +9,7 @@ Endpoint: `ALL /api/v1/*` (middleware)
 | id | SPEC-010 |
 | title | Rate Limiting Phase 0 — Trust Boundary & BFF Header Plumbing |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/glossary.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/glossary.md |
 | api_endpoint | ALL /api/v1/* |
 | owner | backend |
 
@@ -156,6 +156,6 @@ Then response is `200 OK` regardless of BFF secret
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md` §1, §9
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §1, §9
 - Glossary: `specs/glossary.md` (entities: `bff_service_secret`, `client_ip`, `trusted_proxy_hops`)
 - BFF Proxy Doc: `docs/bff-proxy.md`

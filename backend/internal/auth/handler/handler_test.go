@@ -14,15 +14,21 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	storegen "somotracker/internal/auth/store/gen"
-	"somotracker/internal/auth/store"
 	"somotracker/internal/auth/service"
+	"somotracker/internal/auth/store"
+	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/turnstile"
 )
+
+// mockResult implements sql.Result for testing MarkChallengeUsed.
+type mockResult struct{}
+
+func (m mockResult) LastInsertId() (int64, error) { return 0, nil }
+func (m mockResult) RowsAffected() (int64, error) { return 1, nil }
 
 // mockStore implements store.StoreInterface for handler tests.
 type mockStore struct {
@@ -46,11 +52,27 @@ func (m *mockStore) CreateEmailOutbox(ctx context.Context, challengeID uuid.UUID
 	return storegen.EmailOutbox{}, nil
 }
 
+func (m *mockStore) ClaimNextPendingOutbox(ctx context.Context) (storegen.EmailOutbox, error) {
+	return storegen.EmailOutbox{}, nil
+}
+
+func (m *mockStore) MarkOutboxSent(ctx context.Context, id uuid.UUID, providerMessageID string) error {
+	return nil
+}
+
+func (m *mockStore) MarkOutboxFailed(ctx context.Context, id uuid.UUID, nextAttemptAt time.Time, status string) error {
+	return nil
+}
+
 func (m *mockStore) GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (storegen.LoginChallenge, error) {
 	return storegen.LoginChallenge{}, nil
 }
 
-func (m *mockStore) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
+func (m *mockStore) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	return mockResult{}, nil
+}
+
+func (m *mockStore) IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
@@ -88,15 +110,15 @@ func (m *mockStore) UpdateSessionType(ctx context.Context, userID uuid.UUID) err
 
 func (m *mockStore) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (storegen.Session, error) {
 	return storegen.Session{
-		ID:               uuid.New(),
-		TokenHash:        tokenHash,
-		UserID:           uuid.New(),
-		OrganizationID:   uuid.New(),
-		ActiveSchoolID:   uuid.NullUUID{},
-		SessionType:      "temporary",
-		CreatedAt:        time.Now(),
-		LastSeenAt:       sql.NullTime{Time: time.Now(), Valid: true},
-		ExpiresAt:        time.Now().Add(time.Hour),
+		ID:             uuid.New(),
+		TokenHash:      tokenHash,
+		UserID:         uuid.New(),
+		OrganizationID: uuid.New(),
+		ActiveSchoolID: uuid.NullUUID{},
+		SessionType:    "temporary",
+		CreatedAt:      time.Now(),
+		LastSeenAt:     sql.NullTime{Time: time.Now(), Valid: true},
+		ExpiresAt:      time.Now().Add(time.Hour),
 	}, nil
 }
 
@@ -116,13 +138,29 @@ func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, ed
 	return nil
 }
 
+func (m *mockStore) UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error {
+	return nil
+}
+
+func (m *mockStore) RevokeSession(ctx context.Context, tokenHash []byte, reason string) error {
+	return nil
+}
+
+func (m *mockStore) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	return nil, nil
+}
+
+func (m *mockStore) WithTx(tx *sql.Tx) store.StoreInterface {
+	return m
+}
+
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 
 // mockTurnstile implements turnstile.Verifier for testing.
 type mockTurnstile struct {
-	result *turnstile.Result
-	err    error
+	result  *turnstile.Result
+	err     error
 	siteKey string
 }
 
@@ -146,13 +184,27 @@ func (m *mockCodeSender) SendCode(ctx context.Context, email, code string) error
 // mockLimiter implements ratelimit.Limiter for testing.
 type mockLimiter struct {
 	allowFunc func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error)
+	calls     []string // keys passed to Allow, in order
 }
 
 func (m *mockLimiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error) {
+	m.calls = append(m.calls, key)
 	if m.allowFunc != nil {
 		return m.allowFunc(ctx, key, limit, window)
 	}
 	return ratelimit.Decision{Allowed: true, Remaining: 10, Limit: 10}, nil
+}
+
+// globalBudgetCalls returns the number of times Allow was invoked with the
+// global OTP send-budget key.
+func (m *mockLimiter) globalBudgetCalls() int {
+	n := 0
+	for _, k := range m.calls {
+		if strings.Contains(k, "send_budget") {
+			n++
+		}
+	}
+	return n
 }
 
 // Ensure mockLimiter satisfies ratelimit.Limiter.
@@ -160,13 +212,13 @@ var _ ratelimit.Limiter = (*mockLimiter)(nil)
 
 // mockKeyBuilder implements ratelimit.KeyBuilder for testing.
 type mockKeyBuilder struct {
-	emailKeyFunc    func(string) string
-	ipKeyFunc       func(string) string
-	userKeyFunc     func(string) string
+	emailKeyFunc     func(string) string
+	ipKeyFunc        func(string) string
+	userKeyFunc      func(string) string
 	challengeKeyFunc func(string) string
-	globalKeyFunc   func() string
-	domainKeyFunc   func(string) string
-	tierPrefixFunc  func(string) string
+	globalKeyFunc    func() string
+	domainKeyFunc    func(string) string
+	tierPrefixFunc   func(string) string
 }
 
 func (m *mockKeyBuilder) EmailKey(email string) string {
@@ -175,11 +227,17 @@ func (m *mockKeyBuilder) EmailKey(email string) string {
 	}
 	return "rl:otp_request:email:test"
 }
+func (m *mockKeyBuilder) OTPVerifyEmailKey(email string) string {
+	return "rl:otp_verify:email:test"
+}
 func (m *mockKeyBuilder) IPKey(ip string) string {
 	if m.ipKeyFunc != nil {
 		return m.ipKeyFunc(ip)
 	}
 	return "rl:global:ip:test"
+}
+func (m *mockKeyBuilder) OTPVerifyIPKey(ip string) string {
+	return "rl:otp_verify:ip:test"
 }
 func (m *mockKeyBuilder) UserKey(userID string) string {
 	if m.userKeyFunc != nil {
@@ -217,49 +275,49 @@ var _ ratelimit.KeyBuilder = (*mockKeyBuilder)(nil)
 
 func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.KeyBuilder) *Handler {
 	cfg := &config.Config{
-		AppEnv:                        "development",
-		SessionCookieName:             "session",
-		EmailHMACKey:                  "test-hmac-key-32-bytes-long!!",
-		TurnstileSecretKey:            "test-secret",
-		TurnstileExpectedHost:         "example.com",
-		RateLimitOTPRequestEmail:      3,
-		RateLimitOTPRequestIP:         30,
-		RateLimitOTPSendBudgetPerDay:  250,
-		RateLimitOTPReservedReturningPct: 40,
+		AppEnv:                            "development",
+		SessionCookieName:                 "session",
+		EmailHMACKey:                      "test-hmac-key-32-bytes-long!!",
+		TurnstileSecretKey:                "test-secret",
+		TurnstileExpectedHost:             "example.com",
+		RateLimitOTPRequestEmail:          3,
+		RateLimitOTPRequestIP:             30,
+		RateLimitOTPSendBudgetPerDay:      250,
+		RateLimitOTPReservedReturningPct:  40,
 		RateLimitOTPDomainVelocityPerHour: 20,
-		RateLimitReturningUserTTLDays: 30,
-		RateLimitDisposableDomains:    "",
-		OTPVerifyMaxAttemptsPerChallenge: 5,
-		RateLimitOTPVerifyEmailPerDay: 20,
-		RateLimitOTPVerifyIPPerMin:    50,
-		POWSecret:                     "test-pow-secret-32-bytes-long!!",
-		POWBaseDifficulty:             4,
-		POWChallengeTTLSeconds:        120,
-		BotRiskStepUpThreshold:        50,
-		BotRiskBlockThreshold:         85,
-		BotRiskCriticalThreshold:      95,
-		BFFDwellCookieName:            "__Host-dwell_ts",
-		BFFDwellSubHumanMS:            800,
-		BFFDwellStaleMS:               14400000,
-		BotHoneypotFieldPrefix:        "hp_",
-		RateLimitCriticalBudgetPct:    90,
-		RateLimitOnboardUserPerMin:    5,
-		RateLimitOnboardUserPerDay:    20,
-		RateLimitOnboardIPPerMin:      50,
-		RateLimitSessionUserPerMin:    30,
-		RateLimitSessionIPPerMin:      100,
-		RateLimitGlobalUserPerMin:     300,
-		RateLimitGlobalIPPerMin:       600,
-		RateLimitMetricsEnabled:       true,
-		RateLimitAlertsEnabled:        true,
-		RateLimitKeyHMACSecret:        "test-hmac-secret-32-bytes-long!!",
-		BFFServiceSecret:              "test-bff-secret-32-bytes-long!!",
-		TrustedProxyHops:              1,
-		TrustedBFFCIDRs:               "",
+		RateLimitReturningUserTTLDays:     30,
+		RateLimitDisposableDomains:        "",
+		OTPVerifyMaxAttemptsPerChallenge:  5,
+		RateLimitOTPVerifyEmailPerDay:     20,
+		RateLimitOTPVerifyIPPerMin:        50,
+		POWSecret:                         "test-pow-secret-32-bytes-long!!",
+		POWBaseDifficulty:                 4,
+		POWChallengeTTLSeconds:            120,
+		BotRiskStepUpThreshold:            50,
+		BotRiskBlockThreshold:             85,
+		BotRiskCriticalThreshold:          95,
+		BFFDwellCookieName:                "__Host-dwell_ts",
+		BFFDwellSubHumanMS:                800,
+		BFFDwellStaleMS:                   14400000,
+		BotHoneypotFieldPrefix:            "hp_",
+		RateLimitCriticalBudgetPct:        90,
+		RateLimitOnboardUserPerMin:        5,
+		RateLimitOnboardUserPerDay:        20,
+		RateLimitOnboardIPPerMin:          50,
+		RateLimitSessionUserPerMin:        30,
+		RateLimitSessionIPPerMin:          100,
+		RateLimitGlobalUserPerMin:         300,
+		RateLimitGlobalIPPerMin:           600,
+		RateLimitMetricsEnabled:           true,
+		RateLimitAlertsEnabled:            true,
+		RateLimitKeyHMACSecret:            "test-hmac-secret-32-bytes-long!!",
+		BFFServiceSecret:                  "test-bff-secret-32-bytes-long!!",
+		TrustedProxyHops:                  1,
+		TrustedBFFCIDRs:                   "",
 	}
 	log := logger.New("info")
 
-	svc := service.New(&mockStore{}, &mockCodeSender{}, nil, cfg, log)
+	svc := service.New(&mockStore{}, &mockCodeSender{}, nil, nil, cfg, log)
 
 	return &Handler{
 		svc:                  svc,
@@ -273,12 +331,13 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 	}
 }
 
-// setupApp creates a fiber app with only the otp/request route mounted.
+// setupApp creates a fiber app with auth routes mounted for testing.
 func setupApp(t *testing.T, h *Handler) *fiber.App {
 	t.Helper()
 	app := httpserver.New("development").App()
 	app.Post("/api/v1/auth/otp/request", h.RequestOTP)
 	app.Post("/api/v1/auth/onboard", h.Onboard)
+	app.Post("/api/v1/auth/logout", h.Logout)
 	return app
 }
 
@@ -317,13 +376,13 @@ func TestRequestOTP_MissingTurnstileToken(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "INVALID_REQUEST", m["code"])
+	assert.Equal(t, "invalid_request", m["code"])
 }
 
 func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: false, ErrorCodes: []string{"invalid-input-response"}},
-		err:    turnstile.ErrVerificationFailed,
+		result:  &turnstile.Result{Success: false, ErrorCodes: []string{"invalid-input-response"}},
+		err:     turnstile.ErrVerificationFailed,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -338,13 +397,14 @@ func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
 
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "FORBIDDEN", m["code"])
+	assert.Equal(t, "forbidden", m["code"])
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "failed Turnstile verification must not consume the send budget")
 }
 
 func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
 	ts := &mockTurnstile{
-		result: nil,
-		err:    turnstile.ErrUpstream,
+		result:  nil,
+		err:     turnstile.ErrUpstream,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -359,13 +419,14 @@ func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadGateway, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "BAD_GATEWAY", m["code"])
+	assert.Equal(t, "bad_gateway", m["code"])
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "Turnstile upstream failure must not consume the send budget")
 }
 
 func TestRequestOTP_Success(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -387,8 +448,8 @@ func TestRequestOTP_Success(t *testing.T) {
 
 func TestRequestOTP_InvalidEmail(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -423,8 +484,8 @@ func TestRequestOTP_NoTurnstileVerifier_StillRequiresToken(t *testing.T) {
 // TestRequestOTP_RateLimitEmail tests that email rate limiting works.
 func TestRequestOTP_RateLimitEmail(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{
@@ -447,14 +508,14 @@ func TestRequestOTP_RateLimitEmail(t *testing.T) {
 
 	assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "RATE_LIMITED", m["code"])
+	assert.Equal(t, "rate_limited", m["code"])
 }
 
 // TestRequestOTP_RateLimitIP tests that IP rate limiting works.
 func TestRequestOTP_RateLimitIP(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{
@@ -477,13 +538,81 @@ func TestRequestOTP_RateLimitIP(t *testing.T) {
 
 	assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 	m := parseBody(t, resp)
-	assert.Equal(t, "RATE_LIMITED", m["code"])
+	assert.Equal(t, "rate_limited", m["code"])
 }
+
+// TestRequestOTP_MissingTurnstile_DoesNotConsumeSendBudget verifies that a
+// request without a Turnstile token is rejected before the global send
+// budget is consumed (BACKEND-002).
+func TestRequestOTP_MissingTurnstile_DoesNotConsumeSendBudget(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	body := `{"email":"user@example.com"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "global send budget must not be consumed without a Turnstile token")
+}
+
+// TestRequestOTP_InvalidEmail_DoesNotConsumeSendBudget verifies that an
+// invalid email is rejected before the global send budget is consumed.
+func TestRequestOTP_InvalidEmail_DoesNotConsumeSendBudget(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	body := `{"email":"not-an-email","turnstile_token":"valid-token"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "global send budget must not be consumed for an invalid email")
+}
+
+// TestRequestOTP_ValidRequest_ConsumesSendBudgetOnce verifies that a valid
+// request consumes the global send budget exactly once.
+func TestRequestOTP_ValidRequest_ConsumesSendBudgetOnce(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	body := `{"email":"user@example.com","turnstile_token":"valid-token"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, 1, rl.globalBudgetCalls(), "global send budget must be consumed exactly once for a valid request")
+}
+
 // TestOnboard_MissingSession tests that onboarding requires a session cookie.
 func TestOnboard_MissingSession(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -502,8 +631,8 @@ func TestOnboard_MissingSession(t *testing.T) {
 // TestOnboard_InvalidUUID tests that invalid UUIDs are silently treated as null.
 func TestOnboard_InvalidUUID(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -525,8 +654,8 @@ func TestOnboard_InvalidUUID(t *testing.T) {
 // TestOnboard_Success tests successful onboarding with valid UUIDs.
 func TestOnboard_Success(t *testing.T) {
 	ts := &mockTurnstile{
-		result: &turnstile.Result{Success: true, Hostname: "example.com"},
-		err:    nil,
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
 		siteKey: "test-site-key",
 	}
 	rl := &mockLimiter{}
@@ -546,6 +675,57 @@ func TestOnboard_Success(t *testing.T) {
 	assert.Equal(t, false, m["needs_onboarding"])
 }
 
+func TestLogout_RevokesSession(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	// Logout with a session cookie
+	req, err := http.NewRequest(http.MethodPost, "/api/v1/auth/logout", strings.NewReader("{}"))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "session", Value: "valid-session-token"})
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	m := parseBody(t, resp)
+	assert.Equal(t, true, m["ok"])
+	assert.Equal(t, "logged out", m["message"])
+}
+
+func TestLogout_NoSessionCookie(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	// Logout without a session cookie should still succeed
+	req, err := http.NewRequest(http.MethodPost, "/api/v1/auth/logout", strings.NewReader("{}"))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	m := parseBody(t, resp)
+	assert.Equal(t, true, m["ok"])
+	assert.Equal(t, "logged out", m["message"])
+}
+
 // postJSONWithCookie is like postJSON but adds a cookie header.
 func postJSONWithCookie(t *testing.T, app *fiber.App, path, body, cookieName, cookieValue string) (*http.Response, error) {
 	t.Helper()
@@ -555,4 +735,3 @@ func postJSONWithCookie(t *testing.T, app *fiber.App, path, body, cookieName, co
 	req.AddCookie(&http.Cookie{Name: cookieName, Value: cookieValue})
 	return app.Test(req)
 }
-

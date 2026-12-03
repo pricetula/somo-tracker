@@ -9,7 +9,7 @@ Endpoint: `POST /api/v1/auth/otp/request`
 | id | SPEC-001 |
 | title | Request Login OTP (and Verify OTP → Session) |
 | status | approved |
-| depends_on | specs/glossary.md, docs/adr/0001-authentication-architecture.md |
+| depends_on | specs/glossary.md, docs/adr/0001-authentication-architecture.md, docs/adr/0004-email-outbox-delivery.md, docs/specs/019-backend-production-contract.md |
 | api_endpoint | POST /api/v1/auth/otp/request, POST /api/v1/auth/otp/verify |
 | owner | backend |
 
@@ -42,7 +42,7 @@ Content-Type: application/json
 | Field | Type | Required | Notes |
 |-------|------|----------|-------|
 | email | string | Yes | Must be valid email syntax |
-| turnstile_token | string | Yes | Always required. Verified server-side via Cloudflare Siteverify when `TURNSTILE_SECRET_KEY` is configured; when unset (local dev), the field is still required but not verified. |
+| turnstile_token | string | Yes | Always required. Verified server-side via Cloudflare Siteverify before any provider-send budget is consumed. |
 
 ## Response (success — always generic)
 
@@ -88,9 +88,12 @@ Content-Type: application/json
 
 | Status | Code | Condition |
 |--------|------|-----------|
-| 400 | `INVALID_REQUEST` | Malformed JSON or missing fields |
-| 401 | `INVALID_TOKEN` | Invalid, expired, used, or exceeded-attempts challenge |
-| 500 | `INTERNAL_ERROR` | Unexpected server error |
+| 400 | `invalid_request` | Malformed JSON or missing fields |
+| 400 | `invalid_email` | Invalid email syntax |
+| 403 | `forbidden` | Turnstile verification failed |
+| 502 | `bad_gateway` | Turnstile upstream unavailable |
+| 429 | `rate_limited` | A configured request or send limit was exceeded |
+| 500 | `internal_error` | Unexpected server error |
 
 ## Business rules
 
@@ -98,15 +101,24 @@ Content-Type: application/json
 
 1. **Email normalization**: lowercase + trim before any lookup or storage.
 2. **Email syntax**: must pass `validate:"required,email"`.
-3. **Turnstile**: `turnstile_token` is always required in the request body (400 if missing). When `TURNSTILE_SECRET_KEY` is configured, verify server-side via Cloudflare Siteverify. When unset (local dev), the field is required but verification is skipped.
-4. **Rate limits**: per normalized email, per client IP, and global. Use Redis (shared atomic counters). Do not reveal which limit was hit.
+3. **Turnstile**: `turnstile_token` is always required in the request body (400 if missing). Verify it
+   server-side via Cloudflare Siteverify. Upstream failure returns `bad_gateway`; failed verification
+   returns `forbidden`.
+4. **Rate limits**: apply separate request-abuse counters per normalized email and client IP. Apply
+   the provider-send budget only after request, email, and Turnstile verification succeed. Do not
+   reveal which limit was hit.
 5. **No account enumeration**: response and timing must be identical for existing and non-existing emails.
-6. **Transaction**: create `login_challenge` row + `email_outbox` row in one DB transaction. Commit both or neither.
+6. **Transaction**: invalidate prior active challenges, create the `login_challenge` row, and create
+   the encrypted `email_outbox` row in one DB transaction. Commit all or none.
 7. **Challenge properties**: six-digit code, 10-minute validity, 5 max attempts, purpose=`login`, single use.
 8. **Code storage**: store `HMAC-SHA256(server_secret, challenge_id || code)` as `code_mac`. Never store plaintext code.
 9. **HMAC key**: loaded from Doppler, never in repo.
-10. **Outbox payload**: encrypted with key outside DB. Contains email + code + expiry.
-11. **Resend behavior**: not part of this spec (see SPEC-002).
+10. **Outbox payload**: encrypted with an AEAD key derived from a separate injected
+    `EMAIL_OUTBOX_ENCRYPTION_KEY`. Contains the delivery data and never plaintext OTP material.
+11. **Delivery**: a concurrency-safe outbox worker performs delivery and records retry/status
+    transitions. The request handler does not launch an untracked fire-and-forget sender.
+12. **Resend behavior**: requesting another OTP invalidates every prior unconsumed challenge for
+    the normalized email.
 
 ### VerifyOTP
 
@@ -130,7 +142,7 @@ Content-Type: application/json
 | Unit | Email syntax validation (valid/invalid formats) |
 | Unit | Rate limiter returns 429 after threshold |
 | Unit | Generic response body is identical for existing/non-existing email |
-| Integration | Creates `login_challenge` + `email_outbox` in same transaction |
+| Integration | Invalidates prior challenges and creates `login_challenges` + `email_outbox` in one transaction |
 | Integration | `code_mac` is HMAC, not plaintext |
 | Integration | Turnstile skipped when `TURNSTILE_ENABLED=false` |
 | Integration | Turnstile required when `TURNSTILE_ENABLED=true` and no token |
@@ -140,6 +152,7 @@ Content-Type: application/json
 | Integration | VerifyOTP creates session row on success |
 | Integration | VerifyOTP auto-selects single school as active_school_id |
 | Integration | VerifyOTP leaves active_school_id NULL for multiple schools |
+| Integration | Missing/invalid Turnstile and invalid email do not consume provider-send budget |
 | Contract | POST `/api/v1/auth/otp/request` returns 200 with generic body |
 | Contract | POST `/api/v1/auth/otp/verify` returns session_token on valid code |
 | Contract | POST `/api/v1/auth/otp/verify` sets `__Host-session` cookie |
@@ -157,21 +170,24 @@ Given an email that does not exist in the system
 When the client POSTs `/api/v1/auth/otp/request`
 Then the response is identical to an existing email (same status, same body)
 
-Given `TURNSTILE_SECRET_KEY` is set and no Turnstile token
+Given no Turnstile token
 When the client POSTs `/api/v1/auth/otp/request`
-Then the response is HTTP 400 `INVALID_REQUEST`
+Then the response is HTTP 400 `invalid_request`
+And the provider-send budget is unchanged
 
-Given `TURNSTILE_SECRET_KEY` is set and an invalid Turnstile token
+Given an invalid Turnstile token
 When the client POSTs `/api/v1/auth/otp/request`
-Then the response is HTTP 403 `FORBIDDEN`
+Then the response is HTTP 403 `forbidden`
+And the provider-send budget is unchanged
 
-Given `TURNSTILE_SECRET_KEY` is set but Cloudflare is unreachable
+Given Cloudflare is unreachable
 When the client POSTs `/api/v1/auth/otp/request`
-Then the response is HTTP 502 `BAD_GATEWAY`
+Then the response is HTTP 502 `bad_gateway`
+And the provider-send budget is unchanged
 
 Given rate limit exceeded for the email
 When the client POSTs `/api/v1/auth/otp/request`
-Then the response is HTTP 429 `RATE_LIMITED`
+Then the response is HTTP 429 `rate_limited`
 
 Given a valid challenge ID and correct 6-digit code
 When the client POSTs `/api/v1/auth/otp/verify`
@@ -197,9 +213,7 @@ Then `active_school_id` is NULL in the session
 
 ## Open questions
 
-- What are the exact rate limit thresholds (requests per minute per email/IP)?
-- Does the email-outbox worker run in the same Go process or a separate worker?
-- What is the Brevo template ID for OTP emails?
+- What Brevo template ID and sender copy should be used for OTP emails?
 
 ## Links
 

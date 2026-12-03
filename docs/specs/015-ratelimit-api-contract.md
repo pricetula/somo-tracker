@@ -9,7 +9,7 @@ Endpoint: Standard headers and error responses across all `/api/v1/*` routes
 | id | SPEC-015 |
 | title | Rate Limiting API Contract — Headers & Error Responses |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/010-ratelimit-phase0-trust-boundary.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/013-ratelimit-phase3-bot-defense.md, specs/014-ratelimit-phase4-global-middleware-observability.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/010-ratelimit-phase0-trust-boundary.md, specs/011-ratelimit-phase1-core-limiter.md, specs/012-ratelimit-phase2-otp-hardening.md, specs/013-ratelimit-phase3-bot-defense.md, specs/014-ratelimit-phase4-global-middleware-observability.md |
 | api_endpoint | ALL /api/v1/* |
 | owner | fullstack |
 
@@ -426,7 +426,7 @@ components:
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md` §7
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §7
 - RFC 6585: Additional HTTP Status Codes
 - RFC 9110: HTTP Semantics (Retry-After)
 - RFC 9457: Problem Details for HTTP APIs

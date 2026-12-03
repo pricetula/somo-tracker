@@ -21,6 +21,18 @@ func TestKeyBuilder_EmailKey(t *testing.T) {
 	assert.NotContains(t, key, "@")
 }
 
+func TestKeyBuilder_OTPVerifyEmailKey(t *testing.T) {
+	cfg := &config.Config{
+		RateLimitKeyHMACSecret: "test-secret-32-bytes-long-for-hmac!!",
+	}
+	kb := NewKeyBuilder(cfg)
+
+	key := kb.OTPVerifyEmailKey("user@example.com")
+	assert.Contains(t, key, "rl:otp_verify:email:")
+	assert.NotContains(t, key, "user@example.com")
+	assert.NotEqual(t, kb.EmailKey("user@example.com"), key)
+}
+
 func TestKeyBuilder_EmailKey_Deterministic(t *testing.T) {
 	cfg := &config.Config{
 		RateLimitKeyHMACSecret: "test-secret-32-bytes-long-for-hmac!!",
@@ -71,6 +83,17 @@ func TestKeyBuilder_IPKey(t *testing.T) {
 
 	key := kb.IPKey("1.2.3.4/32")
 	assert.Equal(t, "rl:global:ip:1.2.3.4/32", key)
+}
+
+func TestKeyBuilder_OTPVerifyIPKey(t *testing.T) {
+	cfg := &config.Config{
+		RateLimitKeyHMACSecret: "test-secret",
+	}
+	kb := NewKeyBuilder(cfg)
+
+	key := kb.OTPVerifyIPKey("1.2.3.4/32")
+	assert.Equal(t, "rl:otp_verify:ip:1.2.3.4/32", key)
+	assert.NotEqual(t, kb.IPKey("1.2.3.4/32"), key)
 }
 
 func TestKeyBuilder_GlobalKey(t *testing.T) {

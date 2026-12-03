@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"somotracker/internal/education/store"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
-	"somotracker/internal/education/store"
 	"somotracker/internal/platform/logger"
 )
 
@@ -44,25 +44,25 @@ type CountryListResponse struct {
 
 // EducationSystemLevelResponse represents a level within an education system.
 type EducationSystemLevelResponse struct {
-	ID          string    `json:"id"`
-	LevelName   string    `json:"level_name"`
-	SortOrder   int32     `json:"sort_order"`
-	YearCount   int32     `json:"year_count"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID        string    `json:"id"`
+	LevelName string    `json:"level_name"`
+	SortOrder int32     `json:"sort_order"`
+	YearCount int32     `json:"year_count"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // EducationSystemGradingBandResponse represents a grading band.
 type EducationSystemGradingBandResponse struct {
-	ID         string    `json:"id"`
-	Grade      string    `json:"grade"`
-	ScaleType  string    `json:"scale_type"`
+	ID          string    `json:"id"`
+	Grade       string    `json:"grade"`
+	ScaleType   string    `json:"scale_type"`
 	RubricLevel *string   `json:"rubric_level,omitempty"`
-	MinScore   string    `json:"min_score"`
-	MaxScore   string    `json:"max_score"`
-	SortOrder  int32     `json:"sort_order"`
-	ScaleName  string    `json:"scale_name"`
-	IsDefault  bool      `json:"is_default"`
-	CreatedAt  time.Time `json:"created_at"`
+	MinScore    string    `json:"min_score"`
+	MaxScore    string    `json:"max_score"`
+	SortOrder   int32     `json:"sort_order"`
+	ScaleName   string    `json:"scale_name"`
+	IsDefault   bool      `json:"is_default"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 // EducationSystemSubjectResponse represents a subject within an education system.
@@ -78,16 +78,16 @@ type EducationSystemSubjectResponse struct {
 
 // EducationSystemResponse represents an education system with all its details.
 type EducationSystemResponse struct {
-	ID          string                                  `json:"id"`
-	CountryID   string                                  `json:"country_id"`
-	CountryName string                                  `json:"country_name"`
-	CountryCode string                                  `json:"country_code"`
-	Name        string                                  `json:"name"`
-	Levels      []EducationSystemLevelResponse          `json:"levels"`
-	GradingBands []EducationSystemGradingBandResponse   `json:"grading_bands"`
-	Subjects    []EducationSystemSubjectResponse        `json:"subjects"`
-	CreatedAt   time.Time                               `json:"created_at"`
-	UpdatedAt   time.Time                               `json:"updated_at"`
+	ID           string                               `json:"id"`
+	CountryID    string                               `json:"country_id"`
+	CountryName  string                               `json:"country_name"`
+	CountryCode  string                               `json:"country_code"`
+	Name         string                               `json:"name"`
+	Levels       []EducationSystemLevelResponse       `json:"levels"`
+	GradingBands []EducationSystemGradingBandResponse `json:"grading_bands"`
+	Subjects     []EducationSystemSubjectResponse     `json:"subjects"`
+	CreatedAt    time.Time                            `json:"created_at"`
+	UpdatedAt    time.Time                            `json:"updated_at"`
 }
 
 // EducationSystemListResponse is the response for listing education systems.
@@ -161,25 +161,25 @@ func (s *Service) GetEducationSystem(ctx context.Context, id string) (EducationS
 	}
 
 	resp := EducationSystemResponse{
-		ID:          system.ID.String(),
-		CountryID:   system.CountryID.String(),
-		CountryName: system.CountryName,
-		CountryCode: system.CountryCode,
-		Name:        system.Name,
-		Levels:      make([]EducationSystemLevelResponse, len(levels)),
-		GradingBands:        make([]EducationSystemGradingBandResponse, len(bands)),
-		Subjects:            make([]EducationSystemSubjectResponse, len(subjects)),
-		CreatedAt:           system.CreatedAt,
-		UpdatedAt:           system.UpdatedAt,
+		ID:           system.ID.String(),
+		CountryID:    system.CountryID.String(),
+		CountryName:  system.CountryName,
+		CountryCode:  system.CountryCode,
+		Name:         system.Name,
+		Levels:       make([]EducationSystemLevelResponse, len(levels)),
+		GradingBands: make([]EducationSystemGradingBandResponse, len(bands)),
+		Subjects:     make([]EducationSystemSubjectResponse, len(subjects)),
+		CreatedAt:    system.CreatedAt,
+		UpdatedAt:    system.UpdatedAt,
 	}
 
 	for i, l := range levels {
 		resp.Levels[i] = EducationSystemLevelResponse{
-			ID:          l.EducationLevelID1.String(),
-			LevelName:   l.LevelName,
-			SortOrder:   l.SortOrder,
-			YearCount:   l.YearCount,
-			CreatedAt:   l.LevelCreatedAt,
+			ID:        l.EducationLevelID1.String(),
+			LevelName: l.LevelName,
+			SortOrder: l.SortOrder,
+			YearCount: l.YearCount,
+			CreatedAt: l.LevelCreatedAt,
 		}
 	}
 
@@ -190,28 +190,28 @@ func (s *Service) GetEducationSystem(ctx context.Context, id string) (EducationS
 			rubricLevel = &v
 		}
 		resp.GradingBands[i] = EducationSystemGradingBandResponse{
-			ID:         b.ID.String(),
-			Grade:      b.Grade,
-			ScaleType:  string(b.ScaleType),
+			ID:          b.ID.String(),
+			Grade:       b.Grade,
+			ScaleType:   string(b.ScaleType),
 			RubricLevel: rubricLevel,
-			MinScore:   b.MinScore,
-			MaxScore:   b.MaxScore,
-			SortOrder:  b.SortOrder,
-			ScaleName:  b.ScaleName,
-			IsDefault:  b.IsDefault,
-			CreatedAt:  b.CreatedAt,
+			MinScore:    b.MinScore,
+			MaxScore:    b.MaxScore,
+			SortOrder:   b.SortOrder,
+			ScaleName:   b.ScaleName,
+			IsDefault:   b.IsDefault,
+			CreatedAt:   b.CreatedAt,
 		}
 	}
 
 	for i, subj := range subjects {
 		resp.Subjects[i] = EducationSystemSubjectResponse{
-			ID:                 subj.ID.String(),
-			Code:               subj.Code,
-			Name:               subj.Name,
+			ID:                  subj.ID.String(),
+			Code:                subj.Code,
+			Name:                subj.Name,
 			IsCompulsoryDefault: subj.IsCompulsoryDefault,
-			LevelName:          subj.LevelName,
-			LevelSortOrder:     subj.SortOrder,
-			CreatedAt:          subj.CreatedAt,
+			LevelName:           subj.LevelName,
+			LevelSortOrder:      subj.SortOrder,
+			CreatedAt:           subj.CreatedAt,
 		}
 	}
 
@@ -245,17 +245,17 @@ func (s *Service) ListEducationSystems(ctx context.Context) (EducationSystemList
 
 // SchoolResponse represents a school in the API response.
 type SchoolResponse struct {
-	ID                 string    `json:"id"`
-	OrganizationID     string    `json:"organization_id"`
-	Name               string    `json:"name"`
-	CountryID          string    `json:"country_id,omitempty"`
-	CountryCode        string    `json:"country_code,omitempty"`
-	EducationSystemID  string    `json:"education_system_id,omitempty"`
-	SchoolType         string    `json:"school_type,omitempty"`
-	LanguageOfInstruction string   `json:"language_of_instruction,omitempty"`
-	Status             string    `json:"status"`
-	CreatedAt          time.Time `json:"created_at"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                    string    `json:"id"`
+	OrganizationID        string    `json:"organization_id"`
+	Name                  string    `json:"name"`
+	CountryID             string    `json:"country_id,omitempty"`
+	CountryCode           string    `json:"country_code,omitempty"`
+	EducationSystemID     string    `json:"education_system_id,omitempty"`
+	SchoolType            string    `json:"school_type,omitempty"`
+	LanguageOfInstruction string    `json:"language_of_instruction,omitempty"`
+	Status                string    `json:"status"`
+	CreatedAt             time.Time `json:"created_at"`
+	UpdatedAt             time.Time `json:"updated_at"`
 }
 
 // SchoolListResponse is the response for listing schools.
@@ -265,11 +265,11 @@ type SchoolListResponse struct {
 
 // SchoolConfigResponse represents a school with its full configuration.
 type SchoolConfigResponse struct {
-	School           SchoolResponse              `json:"school"`
-	GradingScale     *GradingScaleResponse       `json:"grading_scale,omitempty"`
-	GradingBands     []GradingBandResponse       `json:"grading_bands,omitempty"`
-	Subjects         []SchoolSubjectResponse     `json:"subjects,omitempty"`
-	AcademicYears    []AcademicYearResponse      `json:"academic_years,omitempty"`
+	School        SchoolResponse          `json:"school"`
+	GradingScale  *GradingScaleResponse   `json:"grading_scale,omitempty"`
+	GradingBands  []GradingBandResponse   `json:"grading_bands,omitempty"`
+	Subjects      []SchoolSubjectResponse `json:"subjects,omitempty"`
+	AcademicYears []AcademicYearResponse  `json:"academic_years,omitempty"`
 }
 
 // GradingScaleResponse represents a school grading scale.
@@ -347,12 +347,12 @@ func (s *Service) GetSchools(ctx context.Context, userID uuid.UUID) (SchoolListR
 	}
 	for i, school := range schools {
 		resp.Schools[i] = SchoolResponse{
-			ID:                 school.ID.String(),
-			OrganizationID:     school.OrganizationID.String(),
-			Name:               school.Name,
-			Status:             string(school.Status),
-			CreatedAt:          school.CreatedAt,
-			UpdatedAt:          school.UpdatedAt,
+			ID:             school.ID.String(),
+			OrganizationID: school.OrganizationID.String(),
+			Name:           school.Name,
+			Status:         string(school.Status),
+			CreatedAt:      school.CreatedAt,
+			UpdatedAt:      school.UpdatedAt,
 		}
 	}
 	return resp, nil
@@ -367,24 +367,28 @@ func (s *Service) GetSchoolConfig(ctx context.Context, schoolID uuid.UUID) (Scho
 
 	resp := SchoolConfigResponse{
 		School: SchoolResponse{
-			ID:                 school.ID.String(),
-			OrganizationID:     school.OrganizationID.String(),
-			Name:               school.Name,
-			CountryID:          nullUUIDString(school.CountryID),
-			EducationSystemID:  nullUUIDString(school.EducationSystemID),
-			SchoolType:         school.SchoolType.String,
+			ID:                    school.ID.String(),
+			OrganizationID:        school.OrganizationID.String(),
+			Name:                  school.Name,
+			CountryID:             nullUUIDString(school.CountryID),
+			EducationSystemID:     nullUUIDString(school.EducationSystemID),
+			SchoolType:            school.SchoolType.String,
 			LanguageOfInstruction: school.LanguageOfInstruction.String,
-			Status:             string(school.Status),
-			CreatedAt:          school.CreatedAt,
-			UpdatedAt:          school.UpdatedAt,
+			Status:                string(school.Status),
+			CreatedAt:             school.CreatedAt,
+			UpdatedAt:             school.UpdatedAt,
 		},
 	}
 
 	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)
-	if err != nil && err != sql.ErrNoRows {
-		return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
+	if err != nil {
+		if err == sql.ErrNoRows {
+			// No grading scale for this school — not an error, just skip populating it.
+		} else {
+			return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
+		}
 	}
-	if err == nil {
+	if scale != nil {
 		resp.GradingScale = &GradingScaleResponse{
 			ID:                scale.ID.String(),
 			SchoolID:          scale.SchoolID.String(),
@@ -469,11 +473,11 @@ func (s *Service) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, sc
 // UpdateSchoolGradingBands updates grading bands for a school's active scale.
 func (s *Service) UpdateSchoolGradingBands(ctx context.Context, schoolID uuid.UUID, bands []GradingBandInput) error {
 	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)
-	if err != nil && err != sql.ErrNoRows {
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "grading scale not found")
+		}
 		return apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
-	}
-	if err == sql.ErrNoRows {
-		return apperr.New(apperr.NOT_FOUND, "grading scale not found")
 	}
 
 	for _, b := range bands {
@@ -510,13 +514,13 @@ func (s *Service) UpdateSchoolSubjects(ctx context.Context, schoolID uuid.UUID, 
 
 // GradingBandInput represents input for creating/updating a grading band.
 type GradingBandInput struct {
-	ID           string   `json:"id"`
-	Grade        string   `json:"grade"`
-	ScaleType    string   `json:"scale_type"`
-	RubricLevel  *string  `json:"rubric_level,omitempty"`
-	MinScore     string   `json:"min_score"`
-	MaxScore     string   `json:"max_score"`
-	SortOrder    int32    `json:"sort_order"`
+	ID          string  `json:"id"`
+	Grade       string  `json:"grade"`
+	ScaleType   string  `json:"scale_type"`
+	RubricLevel *string `json:"rubric_level,omitempty"`
+	MinScore    string  `json:"min_score"`
+	MaxScore    string  `json:"max_score"`
+	SortOrder   int32   `json:"sort_order"`
 }
 
 // SchoolSubjectInput represents input for creating/updating a school subject.
@@ -531,18 +535,18 @@ type SchoolSubjectInput struct {
 
 // AcademicYearInput represents input for creating/updating an academic year.
 type AcademicYearInput struct {
-	YearLabel  string `json:"year_label"`
-	StartDate  string `json:"start_date"`
-	EndDate    string `json:"end_date"`
-	IsActive   bool   `json:"is_active"`
+	YearLabel string `json:"year_label"`
+	StartDate string `json:"start_date"`
+	EndDate   string `json:"end_date"`
+	IsActive  bool   `json:"is_active"`
 }
 
 // AcademicTermInput represents input for creating/updating an academic term.
 type AcademicTermInput struct {
-	TermName   string `json:"term_name"`
-	StartDate  string `json:"start_date"`
-	EndDate    string `json:"end_date"`
-	SortOrder  int32    `json:"sort_order"`
+	TermName  string `json:"term_name"`
+	StartDate string `json:"start_date"`
+	EndDate   string `json:"end_date"`
+	SortOrder int32  `json:"sort_order"`
 }
 
 // nullUUIDString returns the string value of a NullUUID, or empty string if null.

@@ -44,6 +44,18 @@ UPDATE sessions
 SET session_type = 'full'
 WHERE user_id = $1 AND session_type = 'temporary';
 
+-- name: UpdateSession :exec
+UPDATE sessions
+SET active_school_id = $1,
+    session_type = $2,
+    expires_at = $3
+WHERE user_id = $4 AND session_type = 'temporary';
+
+-- name: RevokeSession :exec
+UPDATE sessions
+SET revoked_at = NOW(), revocation_reason = $1
+WHERE token_hash = $2 AND revoked_at IS NULL;
+
 -- name: GetSessionByTokenHash :one
 SELECT id, token_hash, user_id, organization_id, active_school_id, session_type, created_at, last_seen_at, expires_at, revoked_at, revocation_reason
 FROM sessions
@@ -59,10 +71,23 @@ SELECT id, email_normalized, purpose, code_mac, expires_at, attempt_count, max_a
 FROM login_challenges
 WHERE id = $1;
 
--- name: MarkChallengeUsed :exec
+-- name: MarkChallengeUsed :execresult
 UPDATE login_challenges
 SET used_at = NOW()
-WHERE id = $1 AND used_at IS NULL;
+WHERE id = $1
+  AND used_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > NOW()
+  AND attempt_count < max_attempts;
+
+-- name: IncrementChallengeAttempt :exec
+UPDATE login_challenges
+SET attempt_count = attempt_count + 1
+WHERE id = $1
+  AND used_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > NOW()
+  AND attempt_count < max_attempts;
 
 -- name: InvalidateChallengesByEmail :exec
 UPDATE login_challenges
@@ -73,6 +98,27 @@ WHERE email_normalized = $1 AND used_at IS NULL AND invalidated_at IS NULL;
 INSERT INTO email_outbox (challenge_id, message_type, status, encrypted_payload)
 VALUES ($1, 'otp', 'pending', $2)
 RETURNING id, challenge_id, message_type, status, attempts, next_attempt_at, provider_message_id, encrypted_payload, created_at, sent_at;
+
+-- name: ClaimNextPendingOutbox :one
+SELECT id, challenge_id, message_type, status, attempts, next_attempt_at, provider_message_id, encrypted_payload, created_at, sent_at
+FROM email_outbox
+WHERE status = 'pending'
+  AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())
+ORDER BY next_attempt_at NULLS FIRST, created_at ASC
+LIMIT 1
+FOR UPDATE SKIP LOCKED;
+
+-- name: MarkOutboxSent :exec
+UPDATE email_outbox
+SET status = 'sent', sent_at = NOW(), provider_message_id = $2
+WHERE id = $1 AND status = 'pending';
+
+-- name: MarkOutboxFailed :exec
+UPDATE email_outbox
+SET attempts = attempts + 1,
+    next_attempt_at = $2,
+    status = $3
+WHERE id = $1 AND status = 'pending';
 
 -- name: GetActiveSession :one
 SELECT id, token_hash, user_id, organization_id, active_school_id, created_at, last_seen_at, expires_at, revoked_at, revocation_reason
@@ -201,10 +247,10 @@ RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort
 SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
        at.end_date, at.sort_order, at.created_at
 FROM academic_terms at
-WHERE at.school_id = $1
+WHERE at.school_id = $1 AND at.academic_year_id = $2
 ORDER BY at.sort_order;
 
--- name: UpdateAcademicTerm :exec
+-- name: UpdateAcademicTerm :execresult
 UPDATE academic_terms
-SET term_name = $3, start_date = $4, end_date = $5, sort_order = $6
-WHERE id = $1 AND school_id = $2;
+SET term_name = $4, start_date = $5, end_date = $6, sort_order = $7
+WHERE id = $1 AND school_id = $2 AND academic_year_id = $3;

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,8 +14,17 @@ import (
 type StoreInterface interface {
 	CreateLoginChallenge(ctx context.Context, challengeID uuid.UUID, emailNormalized string, codeMac []byte, expiresAt time.Time) (storegen.LoginChallenge, error)
 	CreateEmailOutbox(ctx context.Context, challengeID uuid.UUID, encryptedPayload []byte) (storegen.EmailOutbox, error)
+	// ClaimNextPendingOutbox claims the next due pending outbox row with FOR UPDATE SKIP LOCKED.
+	ClaimNextPendingOutbox(ctx context.Context) (storegen.EmailOutbox, error)
+	// MarkOutboxSent marks an outbox row as sent, storing the provider message id.
+	MarkOutboxSent(ctx context.Context, id uuid.UUID, providerMessageID string) error
+	// MarkOutboxFailed increments attempts, sets the next attempt time, and transitions
+	// to 'failed' when the attempt budget is exhausted.
+	MarkOutboxFailed(ctx context.Context, id uuid.UUID, nextAttemptAt time.Time, status string) error
 	GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (storegen.LoginChallenge, error)
-	MarkChallengeUsed(ctx context.Context, id uuid.UUID) error
+	// MarkChallengeUsed atomically marks a challenge as used if still valid.
+	// Returns sql.Result so callers can check RowsAffected() for concurrency safety.
+	MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error)
 	GetUserByNormalizedEmail(ctx context.Context, email string) (storegen.User, error)
 	CreateOrganization(ctx context.Context, name string) (storegen.Organization, error)
 	CreateUser(ctx context.Context, orgID uuid.UUID, email, normalizedEmail, name string) (storegen.User, error)
@@ -24,9 +34,21 @@ type StoreInterface interface {
 	UpdateOrganization(ctx context.Context, orgID uuid.UUID, name string) error
 	UpdateUser(ctx context.Context, userID uuid.UUID, name string) error
 	UpdateSessionType(ctx context.Context, userID uuid.UUID) error
+	// UpdateSession updates all temporary sessions for a user: active school,
+	// session type, and expiry.
+	UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error
+	// RevokeSession marks a session as revoked by token hash.
+	RevokeSession(ctx context.Context, tokenHash []byte, reason string) error
 	GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (storegen.Session, error)
 	GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.School, error)
 	CreateSession(ctx context.Context, tokenHash []byte, userID, orgID uuid.UUID, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time) (storegen.Session, error)
+	// WithTx returns a StoreInterface bound to the given transaction, so that
+	// multiple store operations can run atomically.
+	WithTx(tx *sql.Tx) StoreInterface
+	// BeginTx starts a new transaction on the store's connection pool.
+	BeginTx(ctx context.Context) (*sql.Tx, error)
 	// InvalidateChallengesByEmail marks all unused challenges for an email as used.
 	InvalidateChallengesByEmail(ctx context.Context, emailNormalized string) error
+	// IncrementChallengeAttempt atomically increments the attempt counter.
+	IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error
 }

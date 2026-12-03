@@ -26,30 +26,35 @@ Somotracker uses **email-based OTP (One-Time Password)** authentication with opt
 - `turnstile_token` is **required** in the OTP request body (400 if missing)
 - Verified with Cloudflare `siteverify` before any OTP generation, DB access, or email sending
 - 5-second timeout for siteverify calls
-- Upstream failure → 502 `BAD_GATEWAY` (fail closed)
-- Failed verification → 403 `FORBIDDEN`
+- Upstream failure → 502 `bad_gateway` (fail closed)
+- Failed verification → 403 `forbidden`
 - Cloudflare `error-codes` are logged server-side only, never returned to the client
 - Expected hostname check via `TURNSTILE_EXPECTED_HOST` (if configured)
 
-**Turnstile is not rate limiting.** Rate limiting is implemented separately (see below).
+**Turnstile is not rate limiting.** Rate limiting is implemented separately (see `docs/adr/0029-rate-limiting-and-abuse-resistance.md` and `docs/specs/019-backend-production-contract.md` §7).
 
 ## Rate Limiting
 
-The OTP request endpoint is rate-limited per IP and per email using Redis atomic counters:
+Rate limiting follows the tiered, Doppler-configurable model defined in `docs/adr/0029-rate-limiting-and-abuse-resistance.md` and `docs/specs/019-backend-production-contract.md` §7. Each tier and identifier uses an independent Redis key (e.g., `rl:otp_request:ip:{ip}`, `rl:otp_request:send_budget:general`). The provider-send budget is consumed only after request validation, email validation, and Turnstile verification succeed.
 
-| Limit | Default | Scope |
-|-------|---------|-------|
-| `RateLimitOTPRequestIPPerMin` | 10 | Per IP address per minute |
-| `RateLimitOTPRequestEmailPer15Min` | 3 | Per email per 15 minutes |
+The legacy per-IP/per-email fixed-window counters on `POST /api/v1/auth/otp/request` are being replaced by the ADR-0029 tiered quotas:
 
-- Exceeding either limit → 429 `RATE_LIMITED`
-- Generic error message (does not reveal which limit was hit)
-- Uses `CF-Connecting-IP` header when behind Cloudflare, otherwise connection IP
+| Tier | Endpoint | Key & Quota | Window |
+|------|----------|-------------|--------|
+| OTP Request | `POST /api/v1/auth/otp/request` | `email`: 3 / `IP`: 30 / `global`: 250 | 15 min / 15 min / 24 hours |
+| OTP Verify | `POST /api/v1/auth/otp/verify` | `challengeID`: 5 attempts / `email`: 20 failed / `IP`: 50 | Per challenge / 24 hours / 1 min |
+| Onboard | `POST /api/v1/auth/onboard` | `userID`: 5/min / `userID`: 20/day / `IP`: 50/min | 1 min / 24 hours / 1 min |
+| Session | `GET /api/v1/auth/session` | `userID`: 30 / `IP`: 100 | 1 min / 1 min |
+| Global API | All `/api/v1/*` | `userID`: 300 / `IP`: 600 | 1 min / 1 min |
+
+- Exceeding a limit → 429 `rate_limited` with a generic message (does not reveal which key was hit)
+- Redis keys contain no raw email or PII; email identifiers use `HMAC-SHA256(RATE_LIMIT_KEY_HMAC_SECRET, normalized_email)`
+- `Retry-After` reflects the time until the oldest blocking entry expires, not the full window length
 
 ## Account Enumeration Protection
 
 - `POST /api/v1/auth/otp/request` returns the **same generic response** whether or not the email exists
-- `POST /api/v1/auth/otp/verify` returns `INVALID_TOKEN` for any invalid challenge (expired, used, wrong code, not found) — no distinction
+- `POST /api/v1/auth/otp/verify` returns `invalid_token` for any invalid challenge (expired, used, wrong code, not found) — no distinction
 - `GET /api/v1/auth/session` returns `authenticated: false` for missing/invalid sessions (HTTP 200 either way)
 - `POST /api/v1/auth/logout` returns 200 regardless of session state (idempotent)
 
@@ -76,8 +81,8 @@ The OTP request endpoint is rate-limited per IP and per email using Redis atomic
 
 ## Known Gaps / Future Work
 
-- **Server-side session revocation**: Logout clears cookies but does not revoke the token in the database. Token expires naturally via `expires_at`.
-- **Resend OTP**: Not yet implemented (see SPEC-002 open questions).
+- **Server-side session revocation**: Logout clears cookies but does not revoke the token in the database. Token expires naturally via `expires_at`. (BACKEND-009)
+- **Resend OTP**: Not yet implemented (see `docs/specs/002-auth-otp-verify.md`).
 - **Password-based auth**: Not applicable — OTP only.
 - **MFA / 2FA**: Not yet implemented.
 - **Audit logging**: Not yet implemented for auth events.

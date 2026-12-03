@@ -7,12 +7,12 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -396,4 +396,87 @@ func TestSeedSchoolConfig_Idempotent(t *testing.T) {
 	verifyTableCount(t, ctx, pool.StdlibDB, "academic_terms", 3)
 	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_scales", 1)
 	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_bands", 5)
+}
+
+// TestSeedSchoolConfig_UniqueConstraintError verifies SeedSchoolConfig returns
+// an error when a school grading scale already exists for the school, violating
+// the UNIQUE (school_id, name) constraint on school_grading_scales. This simulates
+// a duplicate seed attempt against a real PostgreSQL 18 database.
+func TestSeedSchoolConfig_UniqueConstraintError(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping per-school seed error integration test in short mode")
+	}
+
+	ctx := context.Background()
+
+	pgContainer, err := postgres.Run(ctx,
+		"postgres:18",
+		postgres.WithDatabase("somotracker"),
+		postgres.WithUsername("somotracker"),
+		postgres.WithPassword("somotracker"),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").
+				WithOccurrence(2).
+				WithStartupTimeout(60*time.Second),
+		),
+	)
+	require.NoError(t, err, "failed to start PostgreSQL container")
+	t.Cleanup(func() {
+		require.NoError(t, pgContainer.Terminate(ctx))
+	})
+
+	pgDSN, err := pgContainer.ConnectionString(ctx, "sslmode=disable")
+	require.NoError(t, err, "failed to get PostgreSQL connection string")
+
+	pool, err := db.New(ctx, pgDSN)
+	require.NoError(t, err, "failed to connect to test database")
+	defer pool.Close()
+
+	// Apply all migrations first.
+	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
+
+	// Seed global tables first (needed for FK constraints and grading scales).
+	require.NoError(t, Run(ctx, pool.StdlibDB, nil))
+
+	// Get the CBC education system ID (has a global grading scale seeded).
+	var eduSystemID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT id FROM education_systems WHERE name = $1`,
+		"Competency Based Curriculum (CBC)").Scan(&eduSystemID))
+
+	// Get the Kenya country ID for the school's country_id FK.
+	var countryID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT id FROM countries WHERE code = $1`, "KE").Scan(&countryID))
+
+	// Create an organization.
+	var orgID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		INSERT INTO organizations (name, status) VALUES ($1, 'ACTIVE') RETURNING id`,
+		"Test Org").Scan(&orgID))
+
+	// Create a school with the CBC education system.
+	var schoolID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
+		VALUES ($1, $2, $3, $4, 'ACTIVE') RETURNING id`,
+		orgID, "Test School", countryID, eduSystemID).Scan(&schoolID))
+
+	// Pre-insert a school grading scale with the same name SeedSchoolConfig uses
+	// ("School Default Grading Scale"), so the subsequent insert violates the
+	// UNIQUE (school_id, name) constraint on school_grading_scales.
+	_, err = pool.StdlibDB.ExecContext(ctx, `
+		INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
+		VALUES ($1, $2, $3, $4, $5)`,
+		schoolID, eduSystemID, "School Default Grading Scale", true, true,
+	)
+	require.NoError(t, err, "failed to pre-insert school grading scale")
+
+	// Set up store and call SeedSchoolConfig - should fail on unique constraint.
+	queries := storegen.New(pool.StdlibDB)
+	storeInst := store.New(queries, pool)
+	err = storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID)
+	require.Error(t, err, "expected SeedSchoolConfig to fail on duplicate school grading scale")
+	require.Contains(t, err.Error(), "insert school grading scale",
+		"expected error to wrap the school grading scale insert failure")
 }

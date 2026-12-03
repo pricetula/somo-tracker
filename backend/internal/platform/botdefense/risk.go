@@ -350,9 +350,13 @@ func (m *BotDefenseManager) IssueChallenge(ctx context.Context, req ChallengeReq
 	if m.turnstileProv != nil && m.turnstileProv.verifier != nil {
 		_, err := m.turnstileProv.IssueChallenge(ctx, req)
 		if err == nil {
-			// Also issue PoW
-			powResp, _ := m.powProvider.IssueChallenge(ctx, req)
-			// Return combined response (PoW as primary for verification)
+			// PoW is required for the combined challenge response. Propagate
+			// storage failures so the handler can return the canonical error code
+			// instead of an empty successful challenge.
+			powResp, err := m.powProvider.IssueChallenge(ctx, req)
+			if err != nil {
+				return ChallengeResponse{}, fmt.Errorf("issue pow challenge: %w", err)
+			}
 			return powResp, nil
 		}
 	}

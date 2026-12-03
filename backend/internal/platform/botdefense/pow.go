@@ -153,10 +153,7 @@ func (p *PoWProvider) VerifyChallenge(ctx context.Context, req VerifyRequest) (V
 		return VerifyResult{Valid: false, Error: "insufficient work"}, nil
 	}
 
-	// Clean up challenge after successful verification
-	if p.redis != nil {
-		_, _ = p.redis.Del(ctx, challengeKey)
-	}
+	// Clean up challenge after successful verification.
 	_, _ = p.redis.Del(ctx, challengeKey)
 
 	return VerifyResult{Valid: true}, nil

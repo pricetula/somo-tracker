@@ -10,24 +10,24 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/pressly/goose/v3"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/expfmt"
-	"github.com/pressly/goose/v3"
 
 	"somotracker/internal/auth/handler"
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
-	eduStore "somotracker/internal/education/store"
 	eduHandler "somotracker/internal/education/handler"
 	eduService "somotracker/internal/education/service"
+	eduStore "somotracker/internal/education/store"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/db"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
-	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/metrics"
+	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
@@ -91,16 +91,17 @@ func New(cfg *config.Config) (*App, error) {
 	// Auth store
 	authStore := store.New(queries, dbPool)
 
-	// Auth service
-	authSvc := service.New(authStore, codeSender, redisClient, cfg, log)
-
 	// Rate limiter (Redis-backed sliding window)
 	rateLimitStore := ratelimit.NewRedisStore(redisClient)
 	rateLimiter := ratelimit.NewRedisLimiter(rateLimitStore)
 	if err := rateLimiter.LoadScript(ctx); err != nil {
 		return nil, fmt.Errorf("load rate limit script: %w", err)
 	}
+
 	keyBuilder := ratelimit.NewKeyBuilder(cfg)
+
+	// Auth service
+	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, log)
 
 	// Auth handler
 	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder)
@@ -117,17 +118,17 @@ func New(cfg *config.Config) (*App, error) {
 	sessionResolver := middleware.NewSessionResolver(authSvc.Store(), cfg)
 
 	return &App{
-		cfg:                cfg,
-		dbPool:             dbPool,
-		redis:              redisClient,
-		server:             server,
-		log:                log,
-		authSvc:            authSvc,
-		authHdl:            authHdl,
-		eduSvc:             eduSvc,
-		eduHdl:             eduHdl,
-		globalRateLimiter:  globalRateLimiter,
-		sessionResolver:    sessionResolver,
+		cfg:               cfg,
+		dbPool:            dbPool,
+		redis:             redisClient,
+		server:            server,
+		log:               log,
+		authSvc:           authSvc,
+		authHdl:           authHdl,
+		eduSvc:            eduSvc,
+		eduHdl:            eduHdl,
+		globalRateLimiter: globalRateLimiter,
+		sessionResolver:   sessionResolver,
 	}, nil
 }
 

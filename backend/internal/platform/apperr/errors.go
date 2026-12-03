@@ -9,17 +9,17 @@ import (
 type Code string
 
 const (
-	INVALID_REQUEST   Code = "INVALID_REQUEST"
-	INVALID_EMAIL     Code = "INVALID_EMAIL"
-	INVALID_TOKEN     Code = "INVALID_TOKEN"
-	INTERNAL_ERROR    Code = "INTERNAL_ERROR"
-	BAD_GATEWAY       Code = "BAD_GATEWAY"
-	RATE_LIMITED      Code = "RATE_LIMITED"
-	UNAUTHENTICATED   Code = "UNAUTHENTICATED"
-	FORBIDDEN         Code = "FORBIDDEN"
-	NOT_FOUND         Code = "NOT_FOUND"
-	CONFLICT          Code = "CONFLICT"
-	VALIDATION_FAILED Code = "VALIDATION_FAILED"
+	INVALID_REQUEST   Code = "invalid_request"
+	INVALID_EMAIL     Code = "invalid_email"
+	INVALID_TOKEN     Code = "invalid_token"
+	INTERNAL_ERROR    Code = "internal_error"
+	BAD_GATEWAY       Code = "bad_gateway"
+	RATE_LIMITED      Code = "rate_limited"
+	UNAUTHENTICATED   Code = "unauthenticated"
+	FORBIDDEN         Code = "forbidden"
+	NOT_FOUND         Code = "not_found"
+	CONFLICT          Code = "conflict"
+	VALIDATION_FAILED Code = "validation_failed"
 )
 
 // Error is a typed application error with a stable code.

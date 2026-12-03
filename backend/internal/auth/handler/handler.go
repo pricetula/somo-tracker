@@ -110,10 +110,10 @@ func deriveOnboardingCookieName(sessionCookieName string) string {
 
 // RequestOTPRequest is the request body for POST /api/v1/auth/otp/request.
 type RequestOTPRequest struct {
-	Email          string `json:"email" validate:"required,email"`
-	TurnstileToken string `json:"turnstile_token" validate:"required"`
+	Email          string       `json:"email" validate:"required,email"`
+	TurnstileToken string       `json:"turnstile_token" validate:"required"`
 	PowSolution    *PowSolution `json:"pow_solution,omitempty"`
-	HoneypotField  string `json:"-"` // Hidden field, not in JSON
+	HoneypotField  string       `json:"-"` // Hidden field, not in JSON
 }
 
 // PowSolution represents a Proof-of-Work solution.
@@ -124,9 +124,9 @@ type PowSolution struct {
 
 // RequestOTPResponse is the response body.
 type RequestOTPResponse struct {
-	OK           bool   `json:"ok"`
-	Message      string `json:"message"`
-	ChallengeID  string `json:"challenge_id"`
+	OK          bool   `json:"ok"`
+	Message     string `json:"message"`
+	ChallengeID string `json:"challenge_id"`
 }
 
 // VerifyOTPRequest is the request body for POST /api/v1/auth/otp/verify.
@@ -163,13 +163,13 @@ type ChallengeResponse struct {
 
 // OnboardRequest is the request body for POST /api/v1/auth/onboard.
 type OnboardRequest struct {
-	OrganizationName   string         `json:"organization_name" validate:"required"`
-	SchoolName         string         `json:"school_name" validate:"required"`
-	UserName           string         `json:"user_name" validate:"required"`
-	CountryID          string       `json:"country_id,omitempty" validate:"omitempty,uuid"`
-	EducationSystemID  string       `json:"education_system_id,omitempty" validate:"omitempty,uuid"`
-	PowSolution        *PowSolution   `json:"pow_solution,omitempty"`
-	HoneypotField      string         `json:"-"`
+	OrganizationName  string       `json:"organization_name" validate:"required"`
+	SchoolName        string       `json:"school_name" validate:"required"`
+	UserName          string       `json:"user_name" validate:"required"`
+	CountryID         string       `json:"country_id,omitempty" validate:"omitempty,uuid"`
+	EducationSystemID string       `json:"education_system_id,omitempty" validate:"omitempty,uuid"`
+	PowSolution       *PowSolution `json:"pow_solution,omitempty"`
+	HoneypotField     string       `json:"-"`
 }
 
 // SessionResponse is the response body for GET /api/v1/auth/session.
@@ -407,10 +407,10 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			// Require WebAuthn or defer - for now return challenge required
 			h.log.Warn("high risk level - step-up required", "score", riskScore)
 			return c.Status(http.StatusPreconditionRequired).JSON(fiber.Map{
-				"code": "challenge_required",
+				"code":    "challenge_required",
 				"message": "Additional verification required",
 				"challenge": fiber.Map{
-					"type": "webauthn",
+					"type":    "webauthn",
 					"message": "Please use your passkey to continue",
 				},
 			})
@@ -455,10 +455,10 @@ func (h *Handler) IssueChallenge(c fiber.Ctx) error {
 	}
 
 	challengeReq := botdefense.ChallengeRequest{
-		Action:       req.Action,
-		EmailHash:    req.EmailHash,
-		ClientSubnet: req.ClientSubnet,
-		RiskScore:    0, // Would be computed from signals
+		Action:        req.Action,
+		EmailHash:     req.EmailHash,
+		ClientSubnet:  req.ClientSubnet,
+		RiskScore:     0, // Would be computed from signals
 		ReturningUser: false,
 	}
 
@@ -500,7 +500,7 @@ func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid challenge ID")
 	}
 
-	// Rate limit per challenge (max 5 attempts per challenge)
+	// Rate limit per challenge (max 5 attempts per challenge) — checked before DB lookup
 	if h.rateLimiter != nil {
 		challengeKey := h.keyBuilder.ChallengeKey(req.ChallengeID)
 		decision, err := h.rateLimiter.Allow(c.Context(), challengeKey, h.cfg.OTPVerifyMaxAttemptsPerChallenge, 10*time.Minute)
@@ -518,6 +518,7 @@ func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 	resp, err := h.svc.VerifyOTP(c.Context(), service.VerifyOTPRequest{
 		ChallengeID: challengeID,
 		Code:        req.Code,
+		ClientIP:    c.Get("X-Client-IP"),
 	})
 	if err != nil {
 		return err
@@ -668,7 +669,7 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	sessionToken := c.Cookies(h.sessionCookieName)
 	if sessionToken == "" {
 		return c.Status(http.StatusOK).JSON(SessionResponse{
-			OK:           true,
+			OK:            true,
 			Authenticated: false,
 		})
 	}
@@ -678,7 +679,7 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	session, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash)
 	if err != nil {
 		return c.Status(http.StatusOK).JSON(SessionResponse{
-			OK:           true,
+			OK:            true,
 			Authenticated: false,
 		})
 	}
@@ -687,10 +688,10 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	needsOnboarding := session.SessionType == "temporary"
 
 	return c.Status(http.StatusOK).JSON(SessionResponse{
-		OK:               true,
-		Authenticated:    true,
-		SessionType:      session.SessionType,
-		NeedsOnboarding:  needsOnboarding,
+		OK:              true,
+		Authenticated:   true,
+		SessionType:     session.SessionType,
+		NeedsOnboarding: needsOnboarding,
 	})
 }
 

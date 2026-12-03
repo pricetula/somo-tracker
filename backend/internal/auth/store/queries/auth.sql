@@ -59,10 +59,23 @@ SELECT id, email_normalized, purpose, code_mac, expires_at, attempt_count, max_a
 FROM login_challenges
 WHERE id = $1;
 
--- name: MarkChallengeUsed :exec
+-- name: MarkChallengeUsed :execresult
 UPDATE login_challenges
 SET used_at = NOW()
-WHERE id = $1 AND used_at IS NULL;
+WHERE id = $1
+  AND used_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > NOW()
+  AND attempt_count < max_attempts;
+
+-- name: IncrementChallengeAttempt :exec
+UPDATE login_challenges
+SET attempt_count = attempt_count + 1
+WHERE id = $1
+  AND used_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > NOW()
+  AND attempt_count < max_attempts;
 
 -- name: InvalidateChallengesByEmail :exec
 UPDATE login_challenges

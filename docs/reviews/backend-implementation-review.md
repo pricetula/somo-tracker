@@ -76,7 +76,7 @@ The integration-tag compile command is important because it catches integration 
 
 | ID | Severity | Area | Finding | Status |
 |---|---|---|---|---|
-| BACKEND-001 | Critical | Authentication | OTP challenge invalidation, attempts, and replay handling are incorrect | Open |
+| BACKEND-001 | Critical | Authentication | OTP challenge invalidation, attempts, and replay handling are incorrect | Addressed — PR #243 |
 | BACKEND-002 | Critical | Abuse prevention | Invalid requests can exhaust the global OTP-send budget | Open |
 | BACKEND-003 | Critical | Bot defense | `/auth/challenge` panics because bot defense receives a nil Redis client | Open |
 | BACKEND-004 | Critical | Deployment | The production image does not contain startup seed assets | Open |
@@ -142,13 +142,20 @@ RETURNING email_normalized;
 
 Increment `attempt_count` atomically on each incorrect attempt and enforce all configured verification limits.
 
-**Regression tests required**
+**Status**: Addressed — PR #243
 
-- A superseded challenge is rejected.
-- An invalidated challenge is rejected.
-- The configured database attempt limit is enforced.
-- Two concurrent valid verification requests create at most one session.
-- Email/day and IP/minute verification limits are enforced.
+All required fixes are implemented in the current codebase:
+1.  checks  and rejects superseded challenges.
+2.  is called atomically on incorrect codes;  check enforces the database limit.
+3.  uses a conditional  with  check for concurrency safety.
+4. Email/day and IP/minute verification rate limits are enforced in .
+
+**Regression tests** (all pass):
+-  — superseded/invalidated challenge rejected
+-  — database attempt limit enforced
+-  — concurrent claims create at most one session
+-  — email/day limit enforced (new)
+-  — IP/minute limit enforced (new)
 
 ---
 
@@ -811,7 +818,7 @@ Run `gofmt` across the backend and add formatting to the pre-commit/pre-push qua
 
 ## P0 — required before merge or release
 
-- [ ] **BACKEND-001** — Correct OTP challenge claiming, invalidation, attempt counting, and replay handling.
+- [x] **BACKEND-001** — Correct OTP challenge claiming, invalidation, attempt counting, and replay handling. (PR #243 — open, mergeable)
 - [ ] **BACKEND-002** — Verify Turnstile and validate input before consuming the OTP-send budget.
 - [ ] **BACKEND-003** — Inject Redis correctly into bot defense.
 - [ ] **BACKEND-004** — Make production startup assets complete.

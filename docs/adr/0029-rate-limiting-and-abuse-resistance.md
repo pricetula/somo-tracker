@@ -1,10 +1,11 @@
-# ADR-0002: Rate Limiting and Abuse Resistance for Production API (BFF Architecture)
+# ADR-0029: Rate Limiting and Abuse Resistance for Production API (BFF Architecture)
 
-_Supersedes ADR-0001 ("Rate Limiting and Abuse Resistance for Production API")._
+_Supersedes ADR-0005 ("Rate Limiting Strategy"). The file was previously stored under
+`docs/adr/0001-rate-limiting-strategy.md`; ADR-0029 is its stable identifier._
 
 | Field       | Value                                                                                                                                                                                  |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| id          | ADR-0002                                                                                                                                                                               |
+| id          | ADR-0029                                                                                                                                                                               |
 | title       | Rate Limiting and Abuse Resistance for Production API (BFF Architecture)                                                                                                               |
 | status      | accepted                                                                                                                                                                               |
 | date        | 2026-11-24                                                                                                                                                                             |
@@ -14,7 +15,10 @@ _Supersedes ADR-0001 ("Rate Limiting and Abuse Resistance for Production API")._
 
 ## Status
 
-Accepted. Ready for implementation; remaining operational verifications (Render proxy hop count in staging and institutional domain allow-listing) are tracked in Follow-up and Rollout.
+Accepted. The canonical error envelope, configuration requirements, key namespace, and implementation
+acceptance criteria are amended by `docs/specs/019-backend-production-contract.md`. Remaining
+operational verifications (Render proxy hop count in staging and institutional domain
+allow-listing) are tracked in Follow-up and Rollout.
 
 ## Context
 
@@ -201,19 +205,23 @@ X-RateLimit-Reset: <unix_timestamp>
 Retry-After: <seconds>   # Included on 429 responses per RFC 9110
 ```
 
-`429` responses use `application/problem+json` (RFC 9457) without disclosing which specific key (`email`, `IP`, `challengeID`) triggered the limit, preventing account enumeration:
+`429` responses use the canonical application error envelope defined by
+`docs/specs/019-backend-production-contract.md` and do not disclose which specific key (`email`,
+`IP`, `challengeID`) triggered the limit:
 
 ```json
 {
-  "type": "https://api.example.com/problems/rate-limited",
-  "title": "Too many requests",
-  "status": 429,
   "code": "rate_limited",
-  "retry_after_seconds": 42
+  "message": "Too many requests",
+  "errors": {},
+  "details": {
+    "retry_after_seconds": 42
+  }
 }
 ```
 
-Step-up challenge responses return `428 Precondition Required` (or `403`) with `"code": "challenge_required"` and the updated PoW/challenge parameters.
+Step-up challenge responses return `428 Precondition Required` with code `challenge_required` and
+the updated PoW/challenge parameters in the optional `details` object.
 
 ---
 

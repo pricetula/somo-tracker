@@ -6,7 +6,7 @@
 |-------|-------|
 | id | ADR-0005 |
 | title | Rate Limiting Strategy |
-| status | proposed |
+| status | superseded |
 | date | 2026-11-25 |
 | author | engineering |
 | deciders | backend, platform |
@@ -14,7 +14,9 @@
 
 ## Status
 
-proposed
+Superseded by ADR-0029 (`docs/adr/0029-rate-limiting-and-abuse-resistance.md`) and the canonical
+backend remediation contract in `docs/specs/019-backend-production-contract.md`. This document is
+retained for historical context; where it conflicts with those documents, they take precedence.
 
 ## Context
 

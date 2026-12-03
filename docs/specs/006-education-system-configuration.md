@@ -1,4 +1,4 @@
-# SPEC-002: Multi-Country Education System Configuration
+# SPEC-006: Multi-Country Education System Configuration
 
 Endpoint: N/A (domain configuration domain)
 
@@ -6,10 +6,10 @@ Endpoint: N/A (domain configuration domain)
 
 | Field | Value |
 |-------|-------|
-| id | SPEC-002 |
+| id | SPEC-006 |
 | title | Multi-Country Education System Configuration |
 | status | proposed |
-| depends_on | specs/glossary.md, specs/001-auth-otp-request.md |
+| depends_on | specs/glossary.md, docs/adr/0020-education-configuration-migrations-seeding.md |
 | api_endpoint | N/A (backend domain configuration) |
 | owner | backend |
 
@@ -362,7 +362,9 @@ Given a student record with a date of birth:
 1. **Changing education systems:** If a school wants to switch education systems after creation, is that supported as a data migration, or must a new school be created?
 2. **Promotion workflow:** Who triggers end-of-year promotion (class teacher, headteacher, system admin)? Is there a formal "close academic year" process?
 3. **Grading scale migration:** If a school changes its active grading scale mid-year, are historical results recalculated or left with the original grade letter?
-4. **Per-school grading scales:** `school_grading_scales` and `school_grading_bands` tables are not yet implemented. When a school overrides its grading scale, where are school-specific bands stored?
+4. **Per-school grading scale behavior:** `school_grading_scales` and `school_grading_bands` are
+   implemented. The remaining implementation requirement is fully idempotent conflict-safe seeding
+   and canonical missing-configuration errors, as defined by SPEC-019.
 
 ---
 

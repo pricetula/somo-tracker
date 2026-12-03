@@ -53,12 +53,12 @@ Set-Cookie: (if applicable)
 
 | Status | Code | Condition |
 |--------|------|-----------|
-| 400 | `INVALID_REQUEST` | Malformed JSON or missing fields |
-| 401 | `UNAUTHENTICATED` | No or invalid session |
-| 403 | `FORBIDDEN` | Insufficient permissions |
-| 404 | `NOT_FOUND` | Resource not found |
-| 429 | `RATE_LIMITED` | Too many requests |
-| 500 | `INTERNAL_ERROR` | Unexpected server error |
+| 400 | `invalid_request` | Malformed JSON or missing fields |
+| 401 | `unauthenticated` | No or invalid session |
+| 403 | `forbidden` | Insufficient permissions |
+| 404 | `not_found` | Resource not found |
+| 429 | `rate_limited` | Too many requests |
+| 500 | `internal_error` | Unexpected server error |
 
 ## Business rules
 

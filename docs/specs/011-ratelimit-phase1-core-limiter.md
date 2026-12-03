@@ -9,7 +9,7 @@ Endpoint: Internal library (no HTTP endpoint)
 | id | SPEC-011 |
 | title | Rate Limiting Phase 1 — Core Sliding Window Limiter (Redis Lua) |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/010-ratelimit-phase0-trust-boundary.md, specs/glossary.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/010-ratelimit-phase0-trust-boundary.md, specs/glossary.md |
 | api_endpoint | N/A (library) |
 | owner | backend |
 
@@ -212,6 +212,6 @@ And no race conditions in ZSET count
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md` §3, §8, §9
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §3, §8, §9
 - Glossary: `specs/glossary.md` (entities: `rate_limit_key`, `sliding_window_log`, `decision`, `shadow_mode`)
 - Phase 0: `specs/010-ratelimit-phase0-trust-boundary.md`

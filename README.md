@@ -207,6 +207,7 @@ Integration tests use `postgres:18` via testcontainers, matching `docker-compose
 - `docs/security.md` — Security overview
 - `docs/auth-flow.md` — Authentication flow (signup, signin, onboarding)
 - `docs/bff-proxy.md` — BFF / proxy architecture
+- `docs/reviews/backend-implementation-review.md` — Backend implementation, security, and production-readiness review
 - `docs/adr/` — Architecture decision records
 - `docs/specs/` — Feature specifications
 

@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | engineering |
 | deciders | backend |
-| relates_to | ADR-0001, ADR-0005 |
+| relates_to | ADR-0001, ADR-0029 |
 
 ## Status
 
@@ -75,13 +75,13 @@ Adopt a transactional outbox pattern with in-process async delivery:
 
 - Double-processing risk if multiple API instances poll without row locking — must implement `SELECT ... FOR UPDATE SKIP LOCKED` or advisory locks before multi-instance deployment.
 - No dead-letter queue beyond `status='failed'`; manual inspection needed for persistently failing emails.
-- Outbox retry attempts are internal delivery attempts and do NOT count against the global OTP request rate limit (ADR-0005). The outbox worker has its own retry budget (max attempts per outbox row). Brevo rate limits are not tracked at the outbox layer; if Brevo rate limits are hit, outbox entries transition to `failed` with exponential backoff.
+- Outbox retry attempts are internal delivery attempts and do NOT count against the global OTP request rate limit (ADR-0029). The outbox worker has its own retry budget (max attempts per outbox row). Brevo rate limits are not tracked at the outbox layer; if Brevo rate limits are hit, outbox entries transition to `failed` with exponential backoff.
 
 ## Links
 
 - Spec: `docs/specs/001-auth-otp-request.md` (§CreateEmailOutbox, outbox payload)
 - Auth ADR: `docs/adr/0001-authentication-architecture.md`
-- Rate limiting ADR: `docs/adr/0005-rate-limiting-strategy.md`
+- Rate limiting ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md`
 - Store: `backend/internal/auth/store/store.go` (`CreateEmailOutbox`)
 - Query: `backend/internal/auth/store/queries/auth.sql` (`email_outbox`)
 - Alerts: `backend/monitoring/alerts/ratelimit.yaml`

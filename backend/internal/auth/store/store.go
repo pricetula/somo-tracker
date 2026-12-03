@@ -75,9 +75,9 @@ func (s *Store) CreateUser(ctx context.Context, orgID uuid.UUID, email, normaliz
 // CreateSchool creates a new school within an organization.
 func (s *Store) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (storegen.School, error) {
 	row, err := s.q.CreateSchool(ctx, storegen.CreateSchoolParams{
-		OrganizationID:   orgID,
-		Name:             name,
-		CountryID:        countryID,
+		OrganizationID:    orgID,
+		Name:              name,
+		CountryID:         countryID,
 		EducationSystemID: educationSystemID,
 	})
 	if err != nil {
@@ -277,12 +277,12 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		if err == nil {
 			// Get all bands from the system scale
 			type band struct {
-				grade        string
-				scaleType    string
-				rubricLevel  *string
-				minScore     float64
-				maxScore     float64
-				sortOrder    int
+				grade       string
+				scaleType   string
+				rubricLevel *string
+				minScore    float64
+				maxScore    float64
+				sortOrder   int
 			}
 			var bands []band
 			rows, err := tx.QueryContext(ctx,
@@ -384,7 +384,7 @@ func (s *Store) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (st
 // CreateLoginChallenge creates a new login challenge.
 func (s *Store) CreateLoginChallenge(ctx context.Context, challengeID uuid.UUID, emailNormalized string, codeMac []byte, expiresAt time.Time) (storegen.LoginChallenge, error) {
 	return s.q.CreateLoginChallenge(ctx, storegen.CreateLoginChallengeParams{
-		ID:             challengeID,
+		ID:              challengeID,
 		EmailNormalized: emailNormalized,
 		CodeMac:         codeMac,
 		ExpiresAt:       expiresAt,
@@ -397,8 +397,13 @@ func (s *Store) GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (storeg
 }
 
 // MarkChallengeUsed marks a challenge as used.
-func (s *Store) MarkChallengeUsed(ctx context.Context, id uuid.UUID) error {
+func (s *Store) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error) {
 	return s.q.MarkChallengeUsed(ctx, id)
+}
+
+// IncrementChallengeAttempt atomically increments the attempt counter.
+func (s *Store) IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error {
+	return s.q.IncrementChallengeAttempt(ctx, id)
 }
 
 // CreateEmailOutbox creates an email outbox record.
@@ -432,12 +437,12 @@ func (s *Store) GetActiveSession(ctx context.Context, tokenHash []byte) (storege
 // CreateSession creates a new session.
 func (s *Store) CreateSession(ctx context.Context, tokenHash []byte, userID, orgID uuid.UUID, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time) (storegen.Session, error) {
 	row, err := s.q.CreateSession(ctx, storegen.CreateSessionParams{
-		TokenHash:       tokenHash,
-		UserID:          userID,
-		OrganizationID:  orgID,
-		ActiveSchoolID:  activeSchoolID,
-		SessionType:     sessionType,
-		ExpiresAt:       expiresAt,
+		TokenHash:      tokenHash,
+		UserID:         userID,
+		OrganizationID: orgID,
+		ActiveSchoolID: activeSchoolID,
+		SessionType:    sessionType,
+		ExpiresAt:      expiresAt,
 	})
 	if err != nil {
 		return storegen.Session{}, err

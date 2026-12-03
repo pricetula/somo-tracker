@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,7 +15,9 @@ type StoreInterface interface {
 	CreateLoginChallenge(ctx context.Context, challengeID uuid.UUID, emailNormalized string, codeMac []byte, expiresAt time.Time) (storegen.LoginChallenge, error)
 	CreateEmailOutbox(ctx context.Context, challengeID uuid.UUID, encryptedPayload []byte) (storegen.EmailOutbox, error)
 	GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (storegen.LoginChallenge, error)
-	MarkChallengeUsed(ctx context.Context, id uuid.UUID) error
+	// MarkChallengeUsed atomically marks a challenge as used if still valid.
+	// Returns sql.Result so callers can check RowsAffected() for concurrency safety.
+	MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error)
 	GetUserByNormalizedEmail(ctx context.Context, email string) (storegen.User, error)
 	CreateOrganization(ctx context.Context, name string) (storegen.Organization, error)
 	CreateUser(ctx context.Context, orgID uuid.UUID, email, normalizedEmail, name string) (storegen.User, error)
@@ -29,4 +32,6 @@ type StoreInterface interface {
 	CreateSession(ctx context.Context, tokenHash []byte, userID, orgID uuid.UUID, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time) (storegen.Session, error)
 	// InvalidateChallengesByEmail marks all unused challenges for an email as used.
 	InvalidateChallengesByEmail(ctx context.Context, emailNormalized string) error
+	// IncrementChallengeAttempt atomically increments the attempt counter.
+	IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error
 }

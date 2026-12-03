@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | backend, product |
 | deciders | backend, product |
-| relates_to | SPEC-002, ADR-0017, ADR-0001 |
+| relates_to | SPEC-006, ADR-0017, ADR-0001 |
 
 ## Status
 
@@ -77,7 +77,7 @@ Adopt a **guardian entity with a many-to-many link to students**:
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
-- Students: `docs/specs/002-education-system-configuration.md` (`students` table)
+- Spec: `docs/specs/006-education-system-configuration.md`
+- Students: `docs/specs/006-education-system-configuration.md` (`students` table)
 - Data protection: `docs/adr/0017-data-protection-child-privacy.md`
 - Report cards: `docs/adr/0016-simple-report-cards.md`

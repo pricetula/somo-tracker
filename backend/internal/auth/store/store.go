@@ -150,6 +150,9 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 			err := tx.QueryRowContext(ctx,
 				`INSERT INTO grade_years (school_id, education_level_id, grade_name, grade_number, is_active)
 				 VALUES ($1, $2, $3, $4, $5)
+				 ON CONFLICT (school_id, education_level_id, grade_number) DO UPDATE SET
+					grade_name = EXCLUDED.grade_name,
+					is_active = EXCLUDED.is_active
 				 RETURNING id`,
 				schoolID, level.EducationLevelID, gradeName, i, true,
 			).Scan(&id)
@@ -164,7 +167,11 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 	for _, subject := range subjects {
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO school_subjects (school_id, education_level_id, code, name, is_compulsory_default, is_active)
-			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			 VALUES ($1, $2, $3, $4, $5, $6)
+			 ON CONFLICT (school_id, education_level_id, code) DO UPDATE SET
+				name = EXCLUDED.name,
+				is_compulsory_default = EXCLUDED.is_compulsory_default,
+				is_active = EXCLUDED.is_active`,
 			schoolID, subject.EducationLevelID, subject.Code, subject.Name, subject.IsCompulsoryDefault, true,
 		)
 		if err != nil {
@@ -183,6 +190,9 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		err := tx.QueryRowContext(ctx,
 			`INSERT INTO streams (school_id, name, sort_order, is_active)
 			 VALUES ($1, $2, $3, $4)
+			 ON CONFLICT (school_id, name) DO UPDATE SET
+				sort_order = EXCLUDED.sort_order,
+				is_active = EXCLUDED.is_active
 			 RETURNING id`,
 			schoolID, name, i+1, true,
 		).Scan(&id)
@@ -197,7 +207,10 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		for _, st := range streams {
 			_, err := tx.ExecContext(ctx,
 				`INSERT INTO classes (school_id, grade_year_id, stream_id, class_name, is_active)
-				 VALUES ($1, $2, $3, $4, $5)`,
+				 VALUES ($1, $2, $3, $4, $5)
+				 ON CONFLICT (grade_year_id, stream_id) DO UPDATE SET
+					class_name = EXCLUDED.class_name,
+					is_active = EXCLUDED.is_active`,
 				schoolID, gy.id, st.id, gy.gradeName+st.name, true,
 			)
 			if err != nil {
@@ -213,6 +226,11 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 	err = tx.QueryRowContext(ctx,
 		`INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active)
 		 VALUES ($1, $2, $3, $4, $5)
+		 ON CONFLICT (school_id, year_label) DO UPDATE SET
+			start_date = EXCLUDED.start_date,
+			end_date = EXCLUDED.end_date,
+			is_active = EXCLUDED.is_active,
+			updated_at = NOW()
 		 RETURNING id`,
 		schoolID, yearLabel,
 		time.Date(now.Year(), 1, 1, 0, 0, 0, 0, time.UTC),
@@ -238,7 +256,11 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		endDate := time.Date(now.Year(), term.end, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, -1)
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
-			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			 VALUES ($1, $2, $3, $4, $5, $6)
+			 ON CONFLICT (school_id, academic_year_id, sort_order) DO UPDATE SET
+				term_name = EXCLUDED.term_name,
+				start_date = EXCLUDED.start_date,
+				end_date = EXCLUDED.end_date`,
 			schoolID, academicYearID, term.name,
 			time.Date(now.Year(), term.start, 1, 0, 0, 0, 0, time.UTC),
 			endDate,
@@ -326,7 +348,13 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 				}
 				_, err := tx.ExecContext(ctx,
 					`INSERT INTO school_grading_bands (school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order)
-					 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+					 VALUES ($1, $2, $3, $4, $5, $6, $7)
+					 ON CONFLICT (school_grading_scale_id, grade) DO UPDATE SET
+						scale_type = EXCLUDED.scale_type,
+						rubric_level = EXCLUDED.rubric_level,
+						min_score = EXCLUDED.min_score,
+						max_score = EXCLUDED.max_score,
+						sort_order = EXCLUDED.sort_order`,
 					schoolScaleID, b.grade, b.scaleType, rubricLevel, b.minScore, b.maxScore, b.sortOrder,
 				)
 				if err != nil {

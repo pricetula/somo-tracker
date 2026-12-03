@@ -52,6 +52,18 @@ func (m *mockStore) CreateEmailOutbox(ctx context.Context, challengeID uuid.UUID
 	return storegen.EmailOutbox{}, nil
 }
 
+func (m *mockStore) ClaimNextPendingOutbox(ctx context.Context) (storegen.EmailOutbox, error) {
+	return storegen.EmailOutbox{}, nil
+}
+
+func (m *mockStore) MarkOutboxSent(ctx context.Context, id uuid.UUID, providerMessageID string) error {
+	return nil
+}
+
+func (m *mockStore) MarkOutboxFailed(ctx context.Context, id uuid.UUID, nextAttemptAt time.Time, status string) error {
+	return nil
+}
+
 func (m *mockStore) GetLoginChallengeByID(ctx context.Context, id uuid.UUID) (storegen.LoginChallenge, error) {
 	return storegen.LoginChallenge{}, nil
 }

@@ -99,6 +99,27 @@ INSERT INTO email_outbox (challenge_id, message_type, status, encrypted_payload)
 VALUES ($1, 'otp', 'pending', $2)
 RETURNING id, challenge_id, message_type, status, attempts, next_attempt_at, provider_message_id, encrypted_payload, created_at, sent_at;
 
+-- name: ClaimNextPendingOutbox :one
+SELECT id, challenge_id, message_type, status, attempts, next_attempt_at, provider_message_id, encrypted_payload, created_at, sent_at
+FROM email_outbox
+WHERE status = 'pending'
+  AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())
+ORDER BY next_attempt_at NULLS FIRST, created_at ASC
+LIMIT 1
+FOR UPDATE SKIP LOCKED;
+
+-- name: MarkOutboxSent :exec
+UPDATE email_outbox
+SET status = 'sent', sent_at = NOW(), provider_message_id = $2
+WHERE id = $1 AND status = 'pending';
+
+-- name: MarkOutboxFailed :exec
+UPDATE email_outbox
+SET attempts = attempts + 1,
+    next_attempt_at = $2,
+    status = $3
+WHERE id = $1 AND status = 'pending';
+
 -- name: GetActiveSession :one
 SELECT id, token_hash, user_id, organization_id, active_school_id, created_at, last_seen_at, expires_at, revoked_at, revocation_reason
 FROM sessions

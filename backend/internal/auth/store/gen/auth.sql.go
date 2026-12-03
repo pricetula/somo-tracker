@@ -13,6 +13,34 @@ import (
 	"github.com/google/uuid"
 )
 
+const claimNextPendingOutbox = `-- name: ClaimNextPendingOutbox :one
+SELECT id, challenge_id, message_type, status, attempts, next_attempt_at, provider_message_id, encrypted_payload, created_at, sent_at
+FROM email_outbox
+WHERE status = 'pending'
+  AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())
+ORDER BY next_attempt_at NULLS FIRST, created_at ASC
+LIMIT 1
+FOR UPDATE SKIP LOCKED
+`
+
+func (q *Queries) ClaimNextPendingOutbox(ctx context.Context) (EmailOutbox, error) {
+	row := q.db.QueryRowContext(ctx, claimNextPendingOutbox)
+	var i EmailOutbox
+	err := row.Scan(
+		&i.ID,
+		&i.ChallengeID,
+		&i.MessageType,
+		&i.Status,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.ProviderMessageID,
+		&i.EncryptedPayload,
+		&i.CreatedAt,
+		&i.SentAt,
+	)
+	return i, err
+}
+
 const createAcademicTerm = `-- name: CreateAcademicTerm :one
 INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -941,6 +969,41 @@ WHERE id = $1
 
 func (q *Queries) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Result, error) {
 	return q.db.ExecContext(ctx, markChallengeUsed, id)
+}
+
+const markOutboxFailed = `-- name: MarkOutboxFailed :exec
+UPDATE email_outbox
+SET attempts = attempts + 1,
+    next_attempt_at = $2,
+    status = $3
+WHERE id = $1 AND status = 'pending'
+`
+
+type MarkOutboxFailedParams struct {
+	ID            uuid.UUID
+	NextAttemptAt sql.NullTime
+	Status        string
+}
+
+func (q *Queries) MarkOutboxFailed(ctx context.Context, arg MarkOutboxFailedParams) error {
+	_, err := q.db.ExecContext(ctx, markOutboxFailed, arg.ID, arg.NextAttemptAt, arg.Status)
+	return err
+}
+
+const markOutboxSent = `-- name: MarkOutboxSent :exec
+UPDATE email_outbox
+SET status = 'sent', sent_at = NOW(), provider_message_id = $2
+WHERE id = $1 AND status = 'pending'
+`
+
+type MarkOutboxSentParams struct {
+	ID                uuid.UUID
+	ProviderMessageID sql.NullString
+}
+
+func (q *Queries) MarkOutboxSent(ctx context.Context, arg MarkOutboxSentParams) error {
+	_, err := q.db.ExecContext(ctx, markOutboxSent, arg.ID, arg.ProviderMessageID)
+	return err
 }
 
 const revokeSession = `-- name: RevokeSession :exec

@@ -2,16 +2,16 @@
 
 ## Metadata
 
-| Field | Value |
-|---|---|
-| Review ID | BACKEND-REVIEW-2026-12-03 |
-| Date | 2026-12-03 |
-| Reviewed branch | `fix/bot-defense-inject-redis` |
-| Reviewed commit | `e93b4fb4` plus the current remediation working tree |
-| Scope | `backend/`, PostgreSQL migrations, OpenAPI output, backend-related ADRs/specs |
-| Reviewer | pi-agent |
-| Status | **Open — release-blocking findings remain** |
-| Follow-up | Re-run this checklist after each remediation PR and update finding statuses below |
+| Field           | Value                                                                             |
+| --------------- | --------------------------------------------------------------------------------- |
+| Review ID       | BACKEND-REVIEW-2026-12-03                                                         |
+| Date            | 2026-12-03                                                                        |
+| Reviewed branch | `fix/bot-defense-inject-redis`                                                    |
+| Reviewed commit | `e93b4fb4` plus the current remediation working tree                              |
+| Scope           | `backend/`, PostgreSQL migrations, OpenAPI output, backend-related ADRs/specs     |
+| Reviewer        | pi-agent                                                                          |
+| Status          | **Open — release-blocking findings remain**                                       |
+| Follow-up       | Re-run this checklist after each remediation PR and update finding statuses below |
 
 > This is a point-in-time baseline review. Line references and findings must be revalidated after the code changes. A finding is only closed when its recommended regression test exists and passes.
 
@@ -35,27 +35,27 @@ The re-review also found and corrected two closure gaps:
 
 ### Current verification
 
-| Check | Result |
-|---|---|
-| `cd backend && go test -count=1 ./...` | Pass |
-| `cd backend && go test -race -count=1 ./...` | Pass |
-| `cd backend && go vet ./...` | Pass |
-| `cd backend && golangci-lint run ./...` | Pass, 0 issues |
-| `cd backend && go mod verify` | Pass |
-| `cd backend && go test -tags=integration -run '^$' ./...` | Pass — compile-only; no containers started |
-| `cd backend && gofmt -l .` | **Fails — 25 files remain unformatted** |
-| `cd frontend && pnpm typecheck && pnpm lint && pnpm test` | Pass — 62 tests |
-| `make generate-check` | Generated artifacts unchanged; target exits 1 in a dirty tree because it checks the entire Git status |
+| Check                                                     | Result                                                                                                |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `cd backend && go test -count=1 ./...`                    | Pass                                                                                                  |
+| `cd backend && go test -race -count=1 ./...`              | Pass                                                                                                  |
+| `cd backend && go vet ./...`                              | Pass                                                                                                  |
+| `cd backend && golangci-lint run ./...`                   | Pass, 0 issues                                                                                        |
+| `cd backend && go mod verify`                             | Pass                                                                                                  |
+| `cd backend && go test -tags=integration -run '^$' ./...` | Pass — compile-only; no containers started                                                            |
+| `cd backend && gofmt -l .`                                | **Fails — 25 files remain unformatted**                                                               |
+| `cd frontend && pnpm typecheck && pnpm lint && pnpm test` | Pass — 62 tests                                                                                       |
+| `make generate-check`                                     | Generated artifacts unchanged; target exits 1 in a dirty tree because it checks the entire Git status |
 
 ### Focused OWASP API re-review
 
-| Category | Result | Evidence / remaining work |
-|---|---|---|
-| API2 — Broken Authentication | Improved | OTP verification now has independent challenge, email/day, and IP/minute limits; session revocation remains BACKEND-009. |
-| API4 — Unrestricted Resource Consumption | Partial | Provider-send budget is consumed only after validation and bot checks; request-body limits, pagination, and challenge-endpoint resource controls remain BACKEND-016/022. |
-| API6 — Sensitive Business Flows | Improved | Invalid, rejected, and upstream-failed Turnstile requests cannot consume the provider-send budget; reserved-budget separation remains BACKEND-011. |
-| API8 — Security Misconfiguration | Open | The centralized handler still omits an empty `errors` object and uses direct type assertions; tracked by BACKEND-017. |
-| API9 — Inventory Management | Partial | The challenge route remains documented in Swagger, but school route mismatches remain BACKEND-018. |
+| Category                                 | Result   | Evidence / remaining work                                                                                                                                                |
+| ---------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API2 — Broken Authentication             | Improved | OTP verification now has independent challenge, email/day, and IP/minute limits; session revocation remains BACKEND-009.                                                 |
+| API4 — Unrestricted Resource Consumption | Partial  | Provider-send budget is consumed only after validation and bot checks; request-body limits, pagination, and challenge-endpoint resource controls remain BACKEND-016/022. |
+| API6 — Sensitive Business Flows          | Improved | Invalid, rejected, and upstream-failed Turnstile requests cannot consume the provider-send budget; reserved-budget separation remains BACKEND-011.                       |
+| API8 — Security Misconfiguration         | Open     | The centralized handler still omits an empty `errors` object and uses direct type assertions; tracked by BACKEND-017.                                                    |
+| API9 — Inventory Management              | Partial  | The challenge route remains documented in Swagger, but school route mismatches remain BACKEND-018.                                                                       |
 
 Docker-backed PostgreSQL/Redis integration tests were not executed because project rules prohibit
 agents from running Docker commands. Their compile-only status is tracked under BACKEND-014.
@@ -70,15 +70,15 @@ On the reviewed branch, `fix/seed-school-config-idempotent`, the stated goal is 
 
 ### Overall assessment
 
-| Area | Assessment |
-|---|---|
-| Architecture | Reasonable structure, but layer boundaries are violated |
-| Authentication correctness | Release blockers in challenge handling and onboarding |
-| Security | Several critical abuse and session-management gaps |
-| Data consistency | Seeding and school configuration are not reliably idempotent |
-| Deployment | The provided production image cannot complete startup seeding |
-| Testing | Fast unit checks pass, but coverage is low and integration tests do not compile |
-| Contracts | Error, OpenAPI, and configuration contracts are inconsistent |
+| Area                       | Assessment                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| Architecture               | Reasonable structure, but layer boundaries are violated                         |
+| Authentication correctness | Release blockers in challenge handling and onboarding                           |
+| Security                   | Several critical abuse and session-management gaps                              |
+| Data consistency           | Seeding and school configuration are not reliably idempotent                    |
+| Deployment                 | The provided production image cannot complete startup seeding                   |
+| Testing                    | Fast unit checks pass, but coverage is low and integration tests do not compile |
+| Contracts                  | Error, OpenAPI, and configuration contracts are inconsistent                    |
 
 **Production-readiness estimate: approximately 4/10.** This should not be merged or deployed until the P0 findings are resolved.
 
@@ -102,16 +102,16 @@ On the reviewed branch, `fix/seed-school-config-idempotent`, the stated goal is 
 
 ## Verification performed
 
-| Check | Result |
-|---|---|
-| `cd backend && go test ./...` | Pass |
-| `cd backend && go test -race ./...` | Pass |
-| `cd backend && go vet ./...` | Pass |
-| `cd backend && golangci-lint run ./...` | Pass, 0 issues |
-| `cd backend && go mod verify` | Pass |
-| `cd backend && go test -cover ./...` | **17.6% total statement coverage** |
-| `cd backend && go test -tags=integration -run '^$' ./...` | **Fails to compile** |
-| `cd backend && gofmt -l .` | **33 files unformatted** |
+| Check                                                     | Result                             |
+| --------------------------------------------------------- | ---------------------------------- |
+| `cd backend && go test ./...`                             | Pass                               |
+| `cd backend && go test -race ./...`                       | Pass                               |
+| `cd backend && go vet ./...`                              | Pass                               |
+| `cd backend && golangci-lint run ./...`                   | Pass, 0 issues                     |
+| `cd backend && go mod verify`                             | Pass                               |
+| `cd backend && go test -cover ./...`                      | **17.6% total statement coverage** |
+| `cd backend && go test -tags=integration -run '^$' ./...` | **Fails to compile**               |
+| `cd backend && gofmt -l .`                                | **33 files unformatted**           |
 
 The integration-tag compile command is important because it catches integration test build failures without starting any containers.
 
@@ -119,32 +119,32 @@ The integration-tag compile command is important because it catches integration 
 
 # Findings index
 
-| ID | Severity | Area | Finding | Status |
-|---|---|---|---|---|
-| BACKEND-001 | Critical | Authentication | OTP challenge invalidation, attempts, and replay handling are incorrect | Closed |
-| BACKEND-002 | Critical | Abuse prevention | Invalid requests can exhaust the global OTP-send budget | Closed |
-| BACKEND-003 | Critical | Bot defense | `/auth/challenge` panics because bot defense receives a nil Redis client | Closed |
-| BACKEND-004 | Critical | Deployment | The production image does not contain startup seed assets | Open |
-| BACKEND-005 | Critical | Onboarding | New users receive an unusable session after onboarding | Open |
-| BACKEND-006 | High | Seeding | `SeedSchoolConfig` and global grading-scale seeding are not idempotent | Open |
-| BACKEND-007 | High | School configuration | Missing grading scales cause nil-pointer panics | Open |
-| BACKEND-008 | High | School configuration | Academic-term list/update operations are incorrectly scoped | Open |
-| BACKEND-009 | High | Session security | Logout does not revoke the database session | Open |
-| BACKEND-010 | High | Email delivery | OTP is stored in plaintext and the transactional outbox worker is absent | Open |
-| BACKEND-011 | High | Rate limiting | Unrelated limits share Redis keys; several configured controls are unused | Open — OTP verification scoping fixed; remaining tiers and modes open |
-| BACKEND-012 | High | Authorization | Current user, organization, school, and membership state is not revalidated | Open |
-| BACKEND-013 | High | Configuration | Missing or invalid production configuration can fail open | Open |
-| BACKEND-014 | High | Testing | Integration tests do not compile and use unreliable migration paths | Open — compile fixed; runtime execution and path/logger cleanup pending |
-| BACKEND-015 | High | Architecture | Handlers access stores directly and stores contain substantial raw SQL | Open |
-| BACKEND-016 | High | Input/resource control | Validation tags, body limits, timeouts, and pagination are not enforced | Open |
-| BACKEND-017 | Medium | Error contract | Error responses are inconsistent and bypass the central error handler | Open |
-| BACKEND-018 | Medium | API inventory | OpenAPI school paths do not match the registered routes | Open |
-| BACKEND-019 | Medium | Privacy | Emails and OTP-related identifiers are written to logs and Redis keys | Open |
-| BACKEND-020 | Medium | Observability | Metrics and structured logging are incomplete or misleading | Open |
-| BACKEND-021 | Medium | Database isolation | Tenant and same-school foreign-key guarantees are inconsistent | Open |
-| BACKEND-022 | Medium | Bot defense | Honeypot, risk-budget, and challenge-binding logic is incomplete | Open |
-| BACKEND-023 | Medium | Input identity | Authentication and rate-limit email normalization disagree | Open |
-| BACKEND-024 | Medium | Code quality | Thirty-three backend Go files are not gofmt-formatted | Open — 25 files remain |
+| ID          | Severity | Area                   | Finding                                                                     | Status                                                                  |
+| ----------- | -------- | ---------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| BACKEND-001 | Critical | Authentication         | OTP challenge invalidation, attempts, and replay handling are incorrect     | Addressed — PR #243                                                     |
+| BACKEND-002 | Critical | Abuse prevention       | Invalid requests can exhaust the global OTP-send budget                     | Open                                                                    |
+| BACKEND-003 | Critical | Bot defense            | `/auth/challenge` panics because bot defense receives a nil Redis client    | Open                                                                    |
+| BACKEND-004 | Critical | Deployment             | The production image does not contain startup seed assets                   | Open                                                                    |
+| BACKEND-005 | Critical | Onboarding             | New users receive an unusable session after onboarding                      | Open                                                                    |
+| BACKEND-006 | High     | Seeding                | `SeedSchoolConfig` and global grading-scale seeding are not idempotent      | Open                                                                    |
+| BACKEND-007 | High     | School configuration   | Missing grading scales cause nil-pointer panics                             | Open                                                                    |
+| BACKEND-008 | High     | School configuration   | Academic-term list/update operations are incorrectly scoped                 | Open                                                                    |
+| BACKEND-009 | High     | Session security       | Logout does not revoke the database session                                 | Open                                                                    |
+| BACKEND-010 | High     | Email delivery         | OTP is stored in plaintext and the transactional outbox worker is absent    | Open                                                                    |
+| BACKEND-011 | High     | Rate limiting          | Unrelated limits share Redis keys; several configured controls are unused   | Open — OTP verification scoping fixed; remaining tiers and modes open   |
+| BACKEND-012 | High     | Authorization          | Current user, organization, school, and membership state is not revalidated | Open                                                                    |
+| BACKEND-013 | High     | Configuration          | Missing or invalid production configuration can fail open                   | Open                                                                    |
+| BACKEND-014 | High     | Testing                | Integration tests do not compile and use unreliable migration paths         | Open — compile fixed; runtime execution and path/logger cleanup pending |
+| BACKEND-015 | High     | Architecture           | Handlers access stores directly and stores contain substantial raw SQL      | Open                                                                    |
+| BACKEND-016 | High     | Input/resource control | Validation tags, body limits, timeouts, and pagination are not enforced     | Open                                                                    |
+| BACKEND-017 | Medium   | Error contract         | Error responses are inconsistent and bypass the central error handler       | Open                                                                    |
+| BACKEND-018 | Medium   | API inventory          | OpenAPI school paths do not match the registered routes                     | Open                                                                    |
+| BACKEND-019 | Medium   | Privacy                | Emails and OTP-related identifiers are written to logs and Redis keys       | Open                                                                    |
+| BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Open                                                                    |
+| BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Open                                                                    |
+| BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Open                                                                    |
+| BACKEND-023 | Medium   | Input identity         | Authentication and rate-limit email normalization disagree                  | Open                                                                    |
+| BACKEND-024 | Medium   | Code quality           | Thirty-three backend Go files are not gofmt-formatted                       | Open — 25 files remain                                                  |
 
 ---
 
@@ -193,13 +193,22 @@ RETURNING email_normalized;
 
 Increment `attempt_count` atomically on each incorrect attempt and enforce all configured verification limits.
 
-**Regression tests required**
+**Status**: Addressed — PR #243
 
-- A superseded challenge is rejected.
-- An invalidated challenge is rejected.
-- The configured database attempt limit is enforced.
-- Two concurrent valid verification requests create at most one session.
-- Email/day and IP/minute verification limits are enforced.
+All required fixes are implemented in the current codebase:
+
+1.  checks and rejects superseded challenges.
+2.  is called atomically on incorrect codes; check enforces the database limit.
+3.  uses a conditional with check for concurrency safety.
+4.  Email/day and IP/minute verification rate limits are enforced in .
+
+**Regression tests** (all pass):
+
+- — superseded/invalidated challenge rejected
+- — database attempt limit enforced
+- — concurrent claims create at most one session
+- — email/day limit enforced (new)
+- — IP/minute limit enforced (new)
 
 ---
 
@@ -863,18 +872,18 @@ Run `gofmt` across the backend and add formatting to the pre-commit/pre-push qua
 
 # OWASP API Security mapping
 
-| OWASP API category | Relevant findings | Current assessment |
-|---|---|---|
-| API1 — Broken Object Level Authorization | BACKEND-012, BACKEND-021 | Session-derived school IDs reduce direct ID substitution, but membership/status revocation is not enforced promptly |
-| API2 — Broken Authentication | BACKEND-001, BACKEND-005, BACKEND-009 | OTP replay, onboarding, and logout behavior are release blockers |
-| API3 — Broken Object Property Level Authorization | BACKEND-012 | Explicit DTOs are used in most places; role-level property/action authorization is deferred |
-| API4 — Unrestricted Resource Consumption | BACKEND-002, BACKEND-016 | OTP budget abuse, missing explicit limits/timeouts, and limited pagination controls |
-| API5 — Broken Function Level Authorization | BACKEND-012 | RBAC is intentionally deferred by ADR-0019; production use requires a new decision |
-| API6 — Unrestricted Sensitive Business Flows | BACKEND-002, BACKEND-010 | OTP flow can be starved and delivery is not durable |
-| API7 — Server-Side Request Forgery | Not currently exposed | No user-controlled outbound URL was found |
-| API8 — Security Misconfiguration | BACKEND-013, BACKEND-017 | Configuration can fail open; error and readiness responses are inconsistent |
-| API9 — Improper Inventory Management | BACKEND-018 | OpenAPI paths do not match runtime routes |
-| API10 — Unsafe Consumption of Third-Party APIs | BACKEND-010 | Brevo delivery is not durable/idempotent; upstream response bodies are read without a size cap |
+| OWASP API category                                | Relevant findings                     | Current assessment                                                                                                  |
+| ------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| API1 — Broken Object Level Authorization          | BACKEND-012, BACKEND-021              | Session-derived school IDs reduce direct ID substitution, but membership/status revocation is not enforced promptly |
+| API2 — Broken Authentication                      | BACKEND-001, BACKEND-005, BACKEND-009 | OTP replay, onboarding, and logout behavior are release blockers                                                    |
+| API3 — Broken Object Property Level Authorization | BACKEND-012                           | Explicit DTOs are used in most places; role-level property/action authorization is deferred                         |
+| API4 — Unrestricted Resource Consumption          | BACKEND-002, BACKEND-016              | OTP budget abuse, missing explicit limits/timeouts, and limited pagination controls                                 |
+| API5 — Broken Function Level Authorization        | BACKEND-012                           | RBAC is intentionally deferred by ADR-0019; production use requires a new decision                                  |
+| API6 — Unrestricted Sensitive Business Flows      | BACKEND-002, BACKEND-010              | OTP flow can be starved and delivery is not durable                                                                 |
+| API7 — Server-Side Request Forgery                | Not currently exposed                 | No user-controlled outbound URL was found                                                                           |
+| API8 — Security Misconfiguration                  | BACKEND-013, BACKEND-017              | Configuration can fail open; error and readiness responses are inconsistent                                         |
+| API9 — Improper Inventory Management              | BACKEND-018                           | OpenAPI paths do not match runtime routes                                                                           |
+| API10 — Unsafe Consumption of Third-Party APIs    | BACKEND-010                           | Brevo delivery is not durable/idempotent; upstream response bodies are read without a size cap                      |
 
 ---
 
@@ -882,7 +891,7 @@ Run `gofmt` across the backend and add formatting to the pre-commit/pre-push qua
 
 ## P0 — required before merge or release
 
-- [x] **BACKEND-001** — Correct OTP challenge claiming, invalidation, attempt counting, and replay handling.
+- [x] **BACKEND-001** — Correct OTP challenge claiming, invalidation, attempt counting, and replay handling. (PR #243 — open, mergeable)
 - [x] **BACKEND-002** — Verify Turnstile and validate input before consuming the OTP-send budget.
 - [x] **BACKEND-003** — Inject Redis correctly into bot defense.
 - [ ] **BACKEND-004** — Make production startup assets complete.

@@ -255,6 +255,10 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		err := tx.QueryRowContext(ctx,
 			`INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
 			 VALUES ($1, $2, $3, $4, $5)
+			 ON CONFLICT (school_id, name) DO UPDATE SET
+				education_system_id = EXCLUDED.education_system_id,
+				is_default = EXCLUDED.is_default,
+				is_active = EXCLUDED.is_active
 			 RETURNING id`,
 			schoolID, educationSystemID, "School Default Grading Scale", true, true,
 		).Scan(&schoolScaleID)

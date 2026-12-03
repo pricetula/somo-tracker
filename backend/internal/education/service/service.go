@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/education/store"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
@@ -22,10 +23,6 @@ type Service struct {
 // New creates an education service.
 func New(s store.StoreInterface, cfg *config.Config, log *logger.Logger) *Service {
 	return &Service{store: s, cfg: cfg, log: log}
-}
-
-func (s *Service) Store() store.StoreInterface {
-	return s.store
 }
 
 // CountryResponse represents a country in the API response.
@@ -555,4 +552,61 @@ func nullUUIDString(n uuid.NullUUID) string {
 		return n.UUID.String()
 	}
 	return ""
+}
+
+// GetSchoolByID returns a school by ID.
+func (s *Service) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storegen.GetSchoolByIDRow, error) {
+	return s.store.GetSchoolByID(ctx, schoolID)
+}
+
+// GetSchoolSubjects returns all active subjects for a school.
+func (s *Service) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolSubject, error) {
+	return s.store.GetSchoolSubjects(ctx, schoolID)
+}
+
+// CheckSchoolAccess verifies the authenticated user has an active membership on the active school.
+func (s *Service) CheckSchoolAccess(ctx context.Context, userID, schoolID uuid.UUID) error {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return apperr.New(apperr.FORBIDDEN, "no access to this school")
+	}
+	if us.Status != "ACTIVE" {
+		return apperr.New(apperr.FORBIDDEN, "school access is not active")
+	}
+	return nil
+}
+
+// ListAcademicYears returns all academic years for a school.
+func (s *Service) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error) {
+	return s.store.ListAcademicYears(ctx, schoolID)
+}
+
+// CreateAcademicYear creates a new academic year for a school.
+func (s *Service) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.AcademicYear, error) {
+	return s.store.CreateAcademicYear(ctx, schoolID, yearLabel, startDate, endDate, isActive)
+}
+
+// UpdateAcademicYear updates an academic year, scoped to the given school.
+func (s *Service) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
+	return s.store.UpdateAcademicYear(ctx, yearID, schoolID, yearLabel, startDate, endDate, isActive)
+}
+
+// GetAcademicYearByID returns an academic year by ID.
+func (s *Service) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.AcademicYear, error) {
+	return s.store.GetAcademicYearByID(ctx, yearID)
+}
+
+// CreateAcademicTerm creates a new academic term for a school.
+func (s *Service) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) (*storegen.AcademicTerm, error) {
+	return s.store.CreateAcademicTerm(ctx, schoolID, academicYearID, termName, startDate, endDate, sortOrder)
+}
+
+// ListAcademicTerms returns all academic terms for a school and year.
+func (s *Service) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID) ([]storegen.AcademicTerm, error) {
+	return s.store.ListAcademicTerms(ctx, schoolID, academicYearID)
+}
+
+// UpdateAcademicTerm updates an academic term, scoped to the given school and year.
+func (s *Service) UpdateAcademicTerm(ctx context.Context, termID, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
+	return s.store.UpdateAcademicTerm(ctx, termID, schoolID, academicYearID, termName, startDate, endDate, sortOrder)
 }

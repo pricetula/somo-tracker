@@ -578,7 +578,7 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 	// Hash the token to look up the session
 	tokenHash := service.HashToken(sessionToken)
 
-	session, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash)
+	session, err := h.svc.GetSessionByTokenHash(c.Context(), tokenHash)
 	if err != nil {
 		return apperr.New(apperr.UNAUTHENTICATED, "invalid session")
 	}
@@ -672,7 +672,7 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	// Rate limit per user or IP (session polling doesn't consume global budget).
 	if h.rateLimiter != nil && sessionToken != "" {
 		tokenHash := service.HashToken(sessionToken)
-		if sess, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash); err == nil {
+		if sess, err := h.svc.GetSessionByTokenHash(c.Context(), tokenHash); err == nil {
 			userKey := ratelimit.BuildKey("session", "user", sess.UserID.String())
 			decision, err := h.rateLimiter.Allow(c.Context(), userKey, h.cfg.RateLimitSessionUserPerMin, time.Minute)
 			decision = ratelimit.ApplyShadowMode(h.cfg, "session", decision)
@@ -715,7 +715,7 @@ func (h *Handler) Session(c fiber.Ctx) error {
 
 	tokenHash := service.HashToken(sessionToken)
 
-	session, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash)
+	session, err := h.svc.GetSessionByTokenHash(c.Context(), tokenHash)
 	if err != nil {
 		return c.Status(http.StatusOK).JSON(SessionResponse{
 			OK:            true,
@@ -744,7 +744,7 @@ func (h *Handler) Logout(c fiber.Ctx) error {
 	sessionToken := c.Cookies(h.sessionCookieName)
 	if sessionToken != "" {
 		tokenHash := service.HashToken(sessionToken)
-		if err := h.svc.Store().RevokeSession(c.Context(), tokenHash, "logout"); err != nil {
+		if err := h.svc.RevokeSession(c.Context(), tokenHash, "logout"); err != nil {
 			h.log.Error(c.Context(), err, "failed to revoke session on logout")
 		}
 	}

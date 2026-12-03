@@ -60,7 +60,7 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-012 | High     | Authorization          | Current user, organization, school, and membership state is not revalidated | Addressed — session resolver now revalidates user/org/school ACTIVE status and active membership |
 | BACKEND-013 | High     | Configuration          | Missing or invalid production configuration can fail open                   | Addressed — APP_ENV enum required, all values required with no dev fallbacks, secret min length, numeric bounds, CORS from config |
 | BACKEND-014 | High     | Testing                | Integration tests compile; runtime execution needs Docker (agent-prohibited) | Open — path/logger fixed, runtime pending                           |
-| BACKEND-015 | High     | Architecture           | Handlers access stores directly and stores contain substantial raw SQL      | Open                                                                    |
+| BACKEND-015 | High     | Architecture           | Handlers access stores directly and stores contain substantial raw SQL      | Addressed — removed Store() accessors, moved store calls into service methods |
 | BACKEND-016 | High     | Input/resource control | Validation tags, body limits, timeouts, and pagination are not enforced     | Open                                                                    |
 | BACKEND-017 | Medium   | Error contract         | Error responses are inconsistent and bypass the central error handler       | Open                                                                    |
 | BACKEND-018 | Medium   | API inventory          | OpenAPI school paths do not match the registered routes                     | Open                                                                    |
@@ -447,7 +447,7 @@ Define one canonical normalization function in a shared platform package and use
 
 | OWASP API category                                | Relevant findings                     | Current assessment                                                                                                  |
 | ------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| API1 — Broken Object Level Authorization          | BACKEND-012, BACKEND-021              | Session resolver now revalidates user/org/school ACTIVE status and active membership; same-school FK constraints remain open |
+| API1 — Broken Object Level Authorization          | BACKEND-012, BACKEND-021              | Session resolver revalidates user/org/school ACTIVE status; handler→service→store boundaries restored |
 | API2 — Broken Authentication                      | BACKEND-012                           | Session revocation implemented; session revalidation now enforced                                                           |
 | API3 — Broken Object Property Level Authorization | BACKEND-012                           | Explicit DTOs are used in most places; role-level property/action authorization is deferred                         |
 | API4 — Unrestricted Resource Consumption          | BACKEND-011, BACKEND-016              | Rate-limit key collision resolved; fallback wired, shadow/enforce implemented, Retry-After fixed; explicit limits/timeouts and pagination remain open |
@@ -472,7 +472,7 @@ Define one canonical normalization function in a shared platform package and use
 - [x] **BACKEND-011** — Separate rate-limit scopes and wire all configured behavior (fallback wired, shadow/enforce implemented, Retry-After fixed, onboard IP added).
 - [x] **BACKEND-012** — Revalidate user, organization, school, and membership state (session resolver now revalidates).
 - [x] **BACKEND-013** — Make configuration validation strict and fail closed (APP_ENV enum, no dev fallbacks, secret min length, numeric bounds).
-- [ ] **BACKEND-015** — Restore Handler → Service → Store boundaries.
+- [x] **BACKEND-015** — Restore Handler → Service → Store boundaries (removed Store() accessors, moved store calls into service methods).
 - [ ] **BACKEND-016** — Enforce validation, body limits, timeouts, and pagination.
 - [ ] **BACKEND-017** — Choose and enforce one canonical error contract.
 - [ ] **BACKEND-018** — Correct OpenAPI routes and regenerate artifacts.

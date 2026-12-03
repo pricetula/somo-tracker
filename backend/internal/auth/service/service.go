@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"somotracker/internal/auth/store"
+	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
@@ -37,11 +38,6 @@ type Service struct {
 // New creates an auth service.
 func New(s store.StoreInterface, cs brevo.CodeSender, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, cfg *config.Config, log *logger.Logger) *Service {
 	return &Service{store: s, codeSender: cs, rateLimiter: rateLimiter, keyBuilder: keyBuilder, cfg: cfg, log: log}
-}
-
-// Store returns the underlying store interface.
-func (s *Service) Store() store.StoreInterface {
-	return s.store
 }
 
 // RequestOTPRequest is the input for requesting an OTP.
@@ -456,4 +452,14 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 	}
 
 	return rawToken, nil
+}
+
+// GetSessionByTokenHash retrieves a session by its token hash.
+func (s *Service) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (storegen.Session, error) {
+	return s.store.GetSessionByTokenHash(ctx, tokenHash)
+}
+
+// RevokeSession marks a session as revoked by token hash.
+func (s *Service) RevokeSession(ctx context.Context, tokenHash []byte, reason string) error {
+	return s.store.RevokeSession(ctx, tokenHash, reason)
 }

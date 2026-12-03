@@ -129,7 +129,7 @@ func New(cfg *config.Config) (*App, error) {
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
 	// Session resolution middleware
-	sessionResolver := middleware.NewSessionResolver(authSvc.Store(), cfg)
+	sessionResolver := middleware.NewSessionResolver(authStore, cfg)
 
 	return &App{
 		cfg:               cfg,

@@ -199,6 +199,10 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 
 	normalizedEmail := ratelimit.NormalizeEmail(req.Email)
 
+	if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid email address")
+	}
+
 	// Rate limit per email (before any OTP generation or DB access).
 	if h.rateLimiter != nil {
 		emailKey := h.keyBuilder.EmailKey(normalizedEmail)
@@ -249,27 +253,6 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			return apperr.New(apperr.RATE_LIMITED, "too many requests from this IP")
 		}
 		metrics.RecordRateLimitDecision("otp_request_ip", "allowed")
-		h.setRateLimitHeaders(c, decision)
-	}
-
-	// Global OTP send budget check (250/day with 40% reserved for returning users)
-	if h.rateLimiter != nil {
-		globalKey := h.keyBuilder.GlobalKey()
-		start := time.Now()
-		decision, err := h.rateLimiter.Allow(c.Context(), globalKey, h.cfg.RateLimitOTPSendBudgetPerDay, 24*time.Hour)
-		metrics.RecordRateLimitCheckDuration("otp_request_global", time.Since(start).Seconds())
-		if err != nil {
-			h.log.Error(c.Context(), err, "global OTP budget check failed")
-			metrics.RecordRateLimitFailOpen("otp_request_global")
-			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
-		}
-		if !decision.Allowed {
-			metrics.RecordRateLimitDecision("otp_request_global", "denied")
-			metrics.RecordRateLimit429("otp_request_global")
-			h.setRateLimitHeaders(c, decision)
-			return apperr.New(apperr.RATE_LIMITED, "daily OTP limit exceeded")
-		}
-		metrics.RecordRateLimitDecision("otp_request_global", "allowed")
 		h.setRateLimitHeaders(c, decision)
 	}
 
@@ -366,6 +349,27 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			)
 			return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
 		}
+	}
+
+	// Global OTP send budget check (250/day with 40% reserved for returning users)
+	if h.rateLimiter != nil {
+		globalKey := h.keyBuilder.GlobalKey()
+		start := time.Now()
+		decision, err := h.rateLimiter.Allow(c.Context(), globalKey, h.cfg.RateLimitOTPSendBudgetPerDay, 24*time.Hour)
+		metrics.RecordRateLimitCheckDuration("otp_request_global", time.Since(start).Seconds())
+		if err != nil {
+			h.log.Error(c.Context(), err, "global OTP budget check failed")
+			metrics.RecordRateLimitFailOpen("otp_request_global")
+			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
+		}
+		if !decision.Allowed {
+			metrics.RecordRateLimitDecision("otp_request_global", "denied")
+			metrics.RecordRateLimit429("otp_request_global")
+			h.setRateLimitHeaders(c, decision)
+			return apperr.New(apperr.RATE_LIMITED, "daily OTP limit exceeded")
+		}
+		metrics.RecordRateLimitDecision("otp_request_global", "allowed")
+		h.setRateLimitHeaders(c, decision)
 	}
 
 	// PoW verification if provided

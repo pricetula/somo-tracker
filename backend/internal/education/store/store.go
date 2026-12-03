@@ -95,9 +95,6 @@ func (s *Store) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, scho
 func (s *Store) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID) (*storegen.SchoolGradingScale, error) {
 	scale, err := s.q.GetSchoolGradingScale(ctx, schoolID)
 	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
 		return nil, err
 	}
 	return &scale, nil

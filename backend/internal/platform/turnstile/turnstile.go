@@ -28,11 +28,11 @@ var ErrVerificationFailed = errors.New("turnstile verification failed")
 
 // Result is the parsed JSON response from Cloudflare's siteverify endpoint.
 type Result struct {
-	Success     bool      `json:"success"`
-	ChallengeTS string    `json:"challenge_ts"`
-	Hostname    string    `json:"hostname"`
-	ErrorCodes  []string  `json:"error-codes"`
-	Action      string    `json:"action"`
+	Success     bool     `json:"success"`
+	ChallengeTS string   `json:"challenge_ts"`
+	Hostname    string   `json:"hostname"`
+	ErrorCodes  []string `json:"error-codes"`
+	Action      string   `json:"action"`
 }
 
 // Verifier verifies Turnstile tokens with Cloudflare.

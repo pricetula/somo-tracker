@@ -3,7 +3,6 @@ package metrics
 import (
 	"testing"
 	"time"
-
 )
 
 func TestMetricsRegistration(t *testing.T) {

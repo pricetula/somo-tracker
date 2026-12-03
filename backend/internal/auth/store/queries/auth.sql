@@ -226,10 +226,10 @@ RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort
 SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
        at.end_date, at.sort_order, at.created_at
 FROM academic_terms at
-WHERE at.school_id = $1
+WHERE at.school_id = $1 AND at.academic_year_id = $2
 ORDER BY at.sort_order;
 
--- name: UpdateAcademicTerm :exec
+-- name: UpdateAcademicTerm :execresult
 UPDATE academic_terms
-SET term_name = $3, start_date = $4, end_date = $5, sort_order = $6
-WHERE id = $1 AND school_id = $2;
+SET term_name = $4, start_date = $5, end_date = $6, sort_order = $7
+WHERE id = $1 AND school_id = $2 AND academic_year_id = $3;

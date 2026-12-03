@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -721,8 +720,10 @@ func (h *Handler) Session(c fiber.Ctx) error {
 func (h *Handler) Logout(c fiber.Ctx) error {
 	sessionToken := c.Cookies(h.sessionCookieName)
 	if sessionToken != "" {
-		tokenHash := sha256.Sum256([]byte(sessionToken))
-		_ = tokenHash // TODO: revoke session in service
+		tokenHash := service.HashToken(sessionToken)
+		if err := h.svc.Store().RevokeSession(c.Context(), tokenHash, "logout"); err != nil {
+			h.log.Error(c.Context(), err, "failed to revoke session on logout")
+		}
 	}
 	h.clearSessionCookie(c)
 	h.clearOnboardingCookie(c)

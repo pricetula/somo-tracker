@@ -44,14 +44,14 @@ type gradingBandSeed struct {
 	RubricLevel         *string `json:"rubric_level"`
 	MinScore            float64 `json:"min_score"`
 	MaxScore            float64 `json:"max_score"`
-	SortOrder           int    `json:"sort_order"`
+	SortOrder           int     `json:"sort_order"`
 }
 
 type subjectSeed struct {
-	EducationLevelName     string `json:"education_level_name"`
-	Code                   string `json:"code"`
-	Name                   string `json:"name"`
-	IsCompulsoryDefault    bool   `json:"is_compulsory_default"`
+	EducationLevelName  string `json:"education_level_name"`
+	Code                string `json:"code"`
+	Name                string `json:"name"`
+	IsCompulsoryDefault bool   `json:"is_compulsory_default"`
 }
 
 type topicSeed struct {
@@ -68,22 +68,22 @@ type subTopicSeed struct {
 }
 
 type ids struct {
-	countryIDs     map[string]string // code -> id
-	eduSystemIDs   map[string]string // name -> id
-	eduLevelIDs    map[string]string // "systemName:levelName" -> id
+	countryIDs      map[string]string // code -> id
+	eduSystemIDs    map[string]string // name -> id
+	eduLevelIDs     map[string]string // "systemName:levelName" -> id
 	gradingScaleIDs map[string]string // "systemName:scaleName" -> id
-	subjectIDs     map[string]string // code -> id
-	topicIDs       map[string]string // "subjectCode:topicName" -> id
+	subjectIDs      map[string]string // code -> id
+	topicIDs        map[string]string // "subjectCode:topicName" -> id
 }
 
 func newIDs() *ids {
 	return &ids{
-		countryIDs:     make(map[string]string),
-		eduSystemIDs:   make(map[string]string),
-		eduLevelIDs:    make(map[string]string),
+		countryIDs:      make(map[string]string),
+		eduSystemIDs:    make(map[string]string),
+		eduLevelIDs:     make(map[string]string),
 		gradingScaleIDs: make(map[string]string),
-		subjectIDs:     make(map[string]string),
-		topicIDs:       make(map[string]string),
+		subjectIDs:      make(map[string]string),
+		topicIDs:        make(map[string]string),
 	}
 }
 

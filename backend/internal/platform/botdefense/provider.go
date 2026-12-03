@@ -29,31 +29,31 @@ type ChallengeRequest struct {
 
 // ChallengeResponse represents a newly issued challenge.
 type ChallengeResponse struct {
-	ChallengeID   string
-	Type          string // "pow" | "turnstile" | "webauthn"
-	Difficulty    int    // For PoW: leading zero bits
-	Seed          string // Base64 encoded seed for PoW
-	ExpiresAt     time.Time
-	SiteKey       string // For Turnstile
-	Action        string // For Turnstile/WebAuthn
-	RPID          string // For WebAuthn
+	ChallengeID      string
+	Type             string // "pow" | "turnstile" | "webauthn"
+	Difficulty       int    // For PoW: leading zero bits
+	Seed             string // Base64 encoded seed for PoW
+	ExpiresAt        time.Time
+	SiteKey          string               // For Turnstile
+	Action           string               // For Turnstile/WebAuthn
+	RPID             string               // For WebAuthn
 	AllowCredentials []WebAuthnCredential // For WebAuthn
 }
 
 // VerifyRequest represents a challenge verification request.
 type VerifyRequest struct {
-	ChallengeID string
-	Type        string // "pow" | "turnstile" | "webauthn"
-	Solution    interface{} // PoW: PowSolution, Turnstile: token, WebAuthn: credential
-	EmailHash   string
+	ChallengeID  string
+	Type         string      // "pow" | "turnstile" | "webauthn"
+	Solution     interface{} // PoW: PowSolution, Turnstile: token, WebAuthn: credential
+	EmailHash    string
 	ClientSubnet string
-	Action      string // "otp_request" | "onboard"
+	Action       string // "otp_request" | "onboard"
 }
 
 // VerifyResult represents the result of challenge verification.
 type VerifyResult struct {
-	Valid       bool
-	Error       string
+	Valid        bool
+	Error        string
 	NewRiskScore int
 }
 
@@ -64,23 +64,23 @@ type PowSolution struct {
 
 // BaselineSignals collected from BFF and request.
 type BaselineSignals struct {
-	TurnstileSuccess      bool    // Turnstile verification result
-	TurnstileAction       string  // "otp_request" | "onboard"
-	DwellTimeMs           int64   // From BFF pre-session cookie (X-BFF-Form-Dwell-Ms)
-	HoneypotTriggered     bool    // Hidden field non-empty
-	PoWSolved             bool    // PoW solution valid
-	PoWDifficulty         int     // Difficulty used
-	Recent429Count        int     // Recent 429s on IP/64 or email hash
-	DisposableDomain      bool    // Email domain in disposable list
-	UnseenDomain          bool    // Email domain not in allowlist
-	NoPriorSession        bool    // No device session cookie
-	IPReputationScore     float64 // Optional: external reputation (0-1)
+	TurnstileSuccess  bool    // Turnstile verification result
+	TurnstileAction   string  // "otp_request" | "onboard"
+	DwellTimeMs       int64   // From BFF pre-session cookie (X-BFF-Form-Dwell-Ms)
+	HoneypotTriggered bool    // Hidden field non-empty
+	PoWSolved         bool    // PoW solution valid
+	PoWDifficulty     int     // Difficulty used
+	Recent429Count    int     // Recent 429s on IP/64 or email hash
+	DisposableDomain  bool    // Email domain in disposable list
+	UnseenDomain      bool    // Email domain not in allowlist
+	NoPriorSession    bool    // No device session cookie
+	IPReputationScore float64 // Optional: external reputation (0-1)
 }
 
 // WebAuthnCredential represents a WebAuthn credential for allow list.
 type WebAuthnCredential struct {
-	ID        string
-	Type      string
+	ID         string
+	Type       string
 	Transports []string
 }
 
@@ -88,10 +88,10 @@ type WebAuthnCredential struct {
 type RiskLevel string
 
 const (
-	RiskLevelLow      RiskLevel = "low"       // < 50
-	RiskLevelMedium   RiskLevel = "medium"    // 50-84
-	RiskLevelHigh     RiskLevel = "high"      // 85-94
-	RiskLevelCritical RiskLevel = "critical"  // >= 95
+	RiskLevelLow      RiskLevel = "low"      // < 50
+	RiskLevelMedium   RiskLevel = "medium"   // 50-84
+	RiskLevelHigh     RiskLevel = "high"     // 85-94
+	RiskLevelCritical RiskLevel = "critical" // >= 95
 )
 
 // RiskLevelFromScore returns the risk level for a given score.
@@ -110,17 +110,17 @@ func RiskLevelFromScore(score int) RiskLevel {
 
 // ChallengeConfig holds configuration for challenge providers.
 type ChallengeConfig struct {
-	POWSecret              string
-	POWBaseDifficulty      int
-	POWChallengeTTLSeconds int
-	BotRiskStepUpThreshold int
-	BotRiskBlockThreshold  int
-	BotRiskCriticalThreshold int
-	TurnstileSecretKey     string
-	TurnstileExpectedHost  string
-	BFFDwellCookieName     string
-	BFFDwellSubHumanMS     int
-	BFFDwellStaleMS        int
-	BotHoneypotFieldPrefix string
+	POWSecret                  string
+	POWBaseDifficulty          int
+	POWChallengeTTLSeconds     int
+	BotRiskStepUpThreshold     int
+	BotRiskBlockThreshold      int
+	BotRiskCriticalThreshold   int
+	TurnstileSecretKey         string
+	TurnstileExpectedHost      string
+	BFFDwellCookieName         string
+	BFFDwellSubHumanMS         int
+	BFFDwellStaleMS            int
+	BotHoneypotFieldPrefix     string
 	RateLimitCriticalBudgetPct int
 }

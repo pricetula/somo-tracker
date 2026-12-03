@@ -9,7 +9,7 @@ Endpoint: `POST /api/v1/auth/otp/request`, `POST /api/v1/auth/otp/verify`
 | id | SPEC-012 |
 | title | Rate Limiting Phase 2 — OTP Hardening & Brevo Budget Protection |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/011-ratelimit-phase1-core-limiter.md, specs/001-auth-otp-request.md, specs/glossary.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/011-ratelimit-phase1-core-limiter.md, specs/001-auth-otp-request.md, specs/glossary.md |
 | api_endpoint | POST /api/v1/auth/otp/request, POST /api/v1/auth/otp/verify |
 | owner | backend |
 
@@ -251,7 +251,7 @@ Then step-up challenge required or rejected
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md` §4, §5, §9
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §4, §5, §9
 - Glossary: `specs/glossary.md` (entities: `otp_challenge`, `returning_user_marker`, `brevo_budget`, `domain_velocity`, `disposable_domain`)
 - Phase 1: `specs/011-ratelimit-phase1-core-limiter.md`
 - Auth Specs: `specs/001-auth-otp-request.md`, `specs/002-auth-otp-verify.md`

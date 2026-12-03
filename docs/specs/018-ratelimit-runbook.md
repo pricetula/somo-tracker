@@ -7,7 +7,7 @@
 | id | SPEC-018 |
 | title | Rate Limiting Runbook — Operations & Incident Response |
 | status | draft |
-| depends_on | docs/adr/0002-rate-limiting-strategy.md, specs/014-ratelimit-phase4-global-middleware-observability.md, specs/016-ratelimit-config-reference.md, specs/017-ratelimit-test-plan.md |
+| depends_on | docs/adr/0029-rate-limiting-and-abuse-resistance.md, docs/specs/019-backend-production-contract.md, specs/014-ratelimit-phase4-global-middleware-observability.md, specs/016-ratelimit-config-reference.md, specs/017-ratelimit-test-plan.md |
 | owner | backend / on-call |
 
 ## Summary
@@ -317,7 +317,7 @@ curl -I -H "X-BFF-Service-Secret: $SECRET" -H "X-Client-IP: 1.2.3.4" \
 
 ## Links
 
-- ADR: `docs/adr/0002-rate-limiting-strategy.md` §8, §11
+- ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §8, §11
 - Phase 4: `specs/014-ratelimit-phase4-global-middleware-observability.md`
 - Config Reference: `specs/016-ratelimit-config-reference.md`
 - Test Plan: `specs/017-ratelimit-test-plan.md`

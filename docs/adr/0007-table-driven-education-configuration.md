@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | engineering |
 | deciders | backend, product |
-| relates_to | SPEC-002, ADR-0008, ADR-0009, ADR-0010, ADR-0011 |
+| relates_to | SPEC-006, ADR-0008, ADR-0009, ADR-0010, ADR-0011 |
 
 ## Status
 
@@ -58,7 +58,7 @@ Adopt a **table-driven configuration model** where everything that varies by cou
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Per-school overrides: `docs/adr/0008-per-school-configuration-overrides.md`
 - No JSONB: `docs/adr/0009-normalized-relational-configuration.md`
 - Teacher qualifications: `docs/adr/0014-teacher-qualification-subject-assignment.md`

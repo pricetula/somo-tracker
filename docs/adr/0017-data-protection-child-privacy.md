@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | backend, product |
 | deciders | backend, product |
-| relates_to | SPEC-002, ADR-0013, ADR-0001, ADR-0002 |
+| relates_to | SPEC-006, ADR-0013, ADR-0001, ADR-0002 |
 
 ## Status
 
@@ -73,7 +73,7 @@ Adopt a **consent-first, minimal-data, retention-limited model**:
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Guardians: `docs/adr/0013-guardian-management.md`
 - Multi-tenancy: `docs/adr/0002-multi-tenancy-model.md`
 - Session management: `docs/adr/0003-session-management.md`

@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | product |
 | deciders | product, backend |
-| relates_to | SPEC-002, ADR-0013, ADR-0007 |
+| relates_to | SPEC-006, ADR-0013, ADR-0007 |
 
 ## Status
 
@@ -53,9 +53,9 @@ When revisited, the following should be considered:
 
 ### Neutral / Risks
 
-- Future fee module will need to integrate with students (ADR-0002/SPEC-002), guardians (ADR-0013), and academic terms (SPEC-002).
+- Future fee module will need to integrate with students (ADR-0002/SPEC-006), guardians (ADR-0013), and academic terms (SPEC-006).
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
+- Spec: `docs/specs/006-education-system-configuration.md`
 - Guardians: `docs/adr/0013-guardian-management.md`

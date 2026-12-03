@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | backend, product |
 | deciders | backend, product |
-| relates_to | SPEC-002, ADR-0007, ADR-0008 |
+| relates_to | SPEC-006, ADR-0007, ADR-0008 |
 
 ## Status
 
@@ -18,7 +18,7 @@ proposed
 
 ## Context
 
-Education regulators across Kenya (TSC), Uganda, Tanzania, and Rwanda require teachers to be registered and assigned only to subjects they are qualified to teach. The current `teachers` table (SPEC-002) stores `employee_number` and `full_name` but has no link to subjects the teacher is authorized to teach.
+Education regulators across Kenya (TSC), Uganda, Tanzania, and Rwanda require teachers to be registered and assigned only to subjects they are qualified to teach. The current `teachers` table (SPEC-006) stores `employee_number` and `full_name` but has no link to subjects the teacher is authorized to teach.
 
 For MVP, we record qualifications as a data field without enforcing assignment restrictions in code. Enforcement can be added later.
 
@@ -66,7 +66,7 @@ Adopt a **lightweight teacher-subject qualification model**:
 
 ## Links
 
-- Spec: `docs/specs/002-education-system-configuration.md`
-- Teachers: `docs/specs/002-education-system-configuration.md` (`teachers` table)
-- Subjects: `docs/specs/002-education-system-configuration.md` (`school_subjects`, `education_system_subjects`)
+- Spec: `docs/specs/006-education-system-configuration.md`
+- Teachers: `docs/specs/006-education-system-configuration.md` (`teachers` table)
+- Subjects: `docs/specs/006-education-system-configuration.md` (`school_subjects`, `education_system_subjects`)
 - RBAC gap: `docs/adr/0002-multi-tenancy-model.md` (role field not yet interpreted)

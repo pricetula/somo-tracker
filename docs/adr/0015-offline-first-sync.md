@@ -10,7 +10,7 @@
 | date | 2026-11-25 |
 | author | frontend, backend |
 | deciders | frontend, backend |
-| relates_to | ADR-0010, ADR-0006, SPEC-002 |
+| relates_to | ADR-0010, ADR-0006, SPEC-006 |
 
 ## Status
 

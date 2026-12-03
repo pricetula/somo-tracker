@@ -52,19 +52,13 @@ Cookie: (none)
 
 **Backend Processing** (`POST /api/v1/auth/otp/request`):
 
-1. Normalize email (lowercase)
-2. Validate email format
-3. If `TURNSTILE_ENABLED=true`, verify Turnstile token with Cloudflare
-4. Generate 6-digit OTP code
-5. Create `login_challenges` record:
-   - `challenge_id` (UUID v7)
-   - `email_normalized`
-   - `code_mac` = HMAC-SHA256(secret, challenge_id || code)
-   - `expires_at` = now + 10 minutes
-   - `max_attempts` = 5
-6. Create `email_outbox` record (for async email sending)
-7. Fire-and-forget: Send OTP via Brevo (goroutine)
-8. Return challenge ID
+1. Parse and validate the request body.
+2. Normalize and validate the email (lowercase + trim).
+3. Require and verify Turnstile. Cloudflare upstream failure returns `bad_gateway`; verification failure returns `forbidden`.
+4. Apply separate request-abuse counters (not provider-send budget).
+5. Apply the provider-send budget only after request, email, and bot verification succeed.
+6. In one database transaction, invalidate prior active challenges for the email, create the `login_challenge`, and create the encrypted `email_outbox` row.
+7. Enqueue the outbox delivery work and return the generic response.
 
 **Backend Response:**
 
@@ -99,20 +93,14 @@ Cookie: (none)
 
 **Backend Processing** (`POST /api/v1/auth/otp/verify`):
 
-1. Look up challenge by `challenge_id`
-2. Validate:
-   - Not expired (`expires_at > now`)
-   - Not used (`used_at IS NULL`)
-   - Attempts < max_attempts
-3. Compute expected HMAC: `HMAC(secret, challenge_id || provided_code)`
-4. Constant-time compare with stored `code_mac`
-5. If invalid: increment `attempt_count`, return error
-6. If valid: mark challenge `used_at = now`
-7. Look up user by `normalized_email`
+1. Look up challenge by `challenge_id`.
+2. Atomically claim the challenge: it is usable only when not expired, not used, not invalidated, and below its attempt limit. A conditional update ensures at most one concurrent request can claim a challenge.
+3. Compute expected HMAC: `HMAC(EMAIL_HMAC_KEY, challenge_id || provided_code)`.
+4. Constant-time compare with stored `code_mac`.
+5. If invalid: atomically increment `attempt_count`, return `invalid_token`.
+6. If valid: mark challenge `used_at = now`.
+7. Look up user by `normalized_email`.
 8. **If user NOT found (new user):**
-   - Create Organization: `org-{challenge_id[:8]}`
-   - Create School: "School" (placeholder)
-   - Create User: email verified, no name
    - `justCreated = true`
    - `sessionType = "temporary"` (30 min TTL)
    - `needsOnboarding = true`
@@ -120,8 +108,8 @@ Cookie: (none)
    - `justCreated = false`
    - `sessionType = "full"` (30 day TTL)
    - `needsOnboarding = false`
-10. Generate session token (32 bytes hex)
-11. Hash token: `SHA256(token)`
+10. Generate session token (32 bytes hex).
+11. Hash token: `SHA256(token)`.
 12. Create `sessions` record:
     - `token_hash`
     - `user_id`, `organization_id`
@@ -175,12 +163,17 @@ Cookie: session=<token>; needs_onboarding=true
 **Backend Processing** (`POST /api/v1/auth/onboard`):
 
 1. Read `session` cookie → hash → lookup session
-2. Validate: session exists, type = "temporary"
-3. Update organization: name + `onboarding_completed_at = now()`
-4. Update user: name = provided user_name
-5. Create school with provided name
-6. Upgrade all temporary sessions for user: `session_type = 'full'`
-7. Clear `needs_onboarding` cookie (MaxAge=-1)
+2. Validate: session exists, type = "temporary", user/organization/school/membership all active
+3. In one transaction:
+   - Update organization: name + `onboarding_completed_at = now()`
+   - Update user: name = provided user_name
+   - Create school with provided name and owner membership
+   - Set the session's `active_school_id` to the new school
+   - Revoke the temporary session being upgraded
+   - Create a replacement full session with a 30-day expiry and rotated token
+   - Revoke other temporary sessions for the same user (onboarding cannot be bypassed through a parallel browser session)
+4. Deliver the replacement full-session token in the session cookie
+5. Clear `needs_onboarding` cookie (MaxAge=-1)
 
 **Backend Response:**
 
@@ -334,14 +327,14 @@ All errors follow standard format:
 
 | Code                 | HTTP | Scenario                       |
 | -------------------- | ---- | ------------------------------ |
-| `INVALID_EMAIL`      | 400  | Malformed email                |
-| `INVALID_REQUEST`    | 400  | Missing Turnstile token        |
-| `FORBIDDEN`          | 403  | Turnstile verification failed  |
-| `BAD_GATEWAY`        | 502  | Turnstile upstream unavailable |
-| `INVALID_TOKEN`      | 401  | Wrong/expired/used OTP code    |
-| `RATE_LIMITED`       | 429  | Too many requests              |
-| `UNAUTHENTICATED`    | 401  | No/missing session             |
-| `INVALID_REQUEST`    | 400  | Malformed request body         |
+| `invalid_email`      | 400  | Malformed email                |
+| `invalid_request`    | 400  | Missing Turnstile token        |
+| `forbidden`          | 403  | Turnstile verification failed  |
+| `bad_gateway`        | 502  | Turnstile upstream unavailable |
+| `invalid_token`      | 401  | Wrong/expired/used OTP code    |
+| `rate_limited`       | 429  | Too many requests              |
+| `unauthenticated`    | 401  | No/missing session             |
+| `invalid_request`    | 400  | Malformed request body         |
 
 ---
 
@@ -353,7 +346,7 @@ All errors follow standard format:
 4. **Session token hashing** - SHA256 stored, raw token only in cookie
 5. **HttpOnly cookies** - XSS cannot steal session
 6. **Secure cookies in prod** - `__Host-` prefix enforces HTTPS
-7. **Turnstile bot protection** — `turnstile_token` required in OTP request body (400 if missing). Verified server-side via Cloudflare siteverify when `TURNSTILE_SECRET_KEY` is set. Upstream failure → 502 `BAD_GATEWAY`; failed verification → 403 `FORBIDDEN`.
+7. **Turnstile bot protection** — `turnstile_token` required in OTP request body (400 if missing). Verified server-side via Cloudflare siteverify before any provider-send budget is consumed. Upstream failure → 502 `bad_gateway`; failed verification → 403 `forbidden`.
 8. **Challenge expiration** - 10 min default
 9. **Max attempts** - 5 default per challenge
 10. **One-time use** - challenge marked used after verify

@@ -124,7 +124,7 @@ The integration-tag compile command is important because it catches integration 
 | BACKEND-001 | Critical | Authentication         | OTP challenge invalidation, attempts, and replay handling are incorrect     | Addressed — PR #243                                                     |
 | BACKEND-002 | Critical | Abuse prevention       | Invalid requests can exhaust the global OTP-send budget                     | Addressed — PR #244                                                     |
 | BACKEND-003 | Critical | Bot defense            | `/auth/challenge` panics because bot defense receives a nil Redis client    | Addressed — PR #244                                                     |
-| BACKEND-004 | Critical | Deployment             | The production image does not contain startup seed assets                   | Open                                                                    |
+| BACKEND-004 | Critical | Deployment             | The production image does not contain startup seed assets                   | Addressed — PR #246                                                     |
 | BACKEND-005 | Critical | Onboarding             | New users receive an unusable session after onboarding                      | Addressed — PR #245                                                     |
 | BACKEND-006 | High     | Seeding                | `SeedSchoolConfig` and global grading-scale seeding are not idempotent      | Open                                                                    |
 | BACKEND-007 | High     | School configuration   | Missing grading scales cause nil-pointer panics                             | Open                                                                    |
@@ -894,7 +894,7 @@ Run `gofmt` across the backend and add formatting to the pre-commit/pre-push qua
 - [x] **BACKEND-001** — Correct OTP challenge claiming, invalidation, attempt counting, and replay handling. (PR #243 — open, mergeable)
 - [x] **BACKEND-002** — Verify Turnstile and validate input before consuming the OTP-send budget.
 - [x] **BACKEND-003** — Inject Redis correctly into bot defense.
-- [ ] **BACKEND-004** — Make production startup assets complete.
+- [x] **BACKEND-004** — Make production startup assets complete.
 - [x] **BACKEND-005** — Make onboarding transactional and set active school plus the correct expiry.
 - [ ] **BACKEND-006** — Make global and per-school seeding genuinely idempotent.
 - [ ] **BACKEND-007** — Eliminate grading-scale nil-pointer panics.

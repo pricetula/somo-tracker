@@ -605,3 +605,34 @@ func TestOnboard_StoreError(t *testing.T) {
 
 	store.AssertExpectations(t)
 }
+
+func TestOnboard_SeedSchoolConfigError(t *testing.T) {
+	ctx := context.Background()
+	userID := uuid.New()
+	orgID := uuid.New()
+	countryID := uuid.New()
+	eduSystemID := uuid.New()
+	schoolID := uuid.New()
+
+	store := &mockStore{}
+	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(nil).Once()
+	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
+	store.On("CreateSchool", ctx, orgID, "My School", uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true}).Return(storegen.School{ID: schoolID}, nil).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
+	store.On("SeedSchoolConfig", ctx, schoolID, eduSystemID).Return(errors.New("duplicate school grading scale")).Once()
+
+	svc := newTestService(store, &mockBrevoSender{}, testConfig())
+
+	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
+	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}
+
+	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", countryNullUUID, eduSystemNullUUID)
+
+	require.Error(t, err)
+	appErr, ok := err.(*apperr.Error)
+	require.True(t, ok, "expected *apperr.Error")
+	assert.Equal(t, apperr.INTERNAL_ERROR, appErr.Code)
+	assert.Equal(t, "seed school config", appErr.Message)
+
+	store.AssertExpectations(t)
+}

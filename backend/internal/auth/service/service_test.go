@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
+	"somotracker/internal/platform/ratelimit"
 )
 
 // mockBrevoSender implements brevo.CodeSender for testing.
@@ -132,13 +134,54 @@ func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, ed
 	return args.Error(0)
 }
 
-func newTestService(s store.StoreInterface, cs *mockBrevoSender, cfg *config.Config) *Service {
-	return &Service{store: s, codeSender: cs, cfg: cfg, log: logger.Default()}
+// mockLimiter implements ratelimit.Limiter for service tests.
+type mockLimiter struct {
+	allowFunc func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error)
+}
+
+func (m *mockLimiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error) {
+	if m.allowFunc != nil {
+		return m.allowFunc(ctx, key, limit, window)
+	}
+	return ratelimit.Decision{Allowed: true, Remaining: 10, Limit: 10}, nil
+}
+
+// mockKeyBuilder implements ratelimit.KeyBuilder for service tests.
+type mockKeyBuilder struct {
+	emailKeyFunc func(string) string
+	ipKeyFunc    func(string) string
+}
+
+func (m *mockKeyBuilder) EmailKey(email string) string {
+	if m.emailKeyFunc != nil {
+		return m.emailKeyFunc(email)
+	}
+	return "rl:otp_verify:email:test"
+}
+func (m *mockKeyBuilder) IPKey(ip string) string {
+	if m.ipKeyFunc != nil {
+		return m.ipKeyFunc(ip)
+	}
+	return "rl:otp_verify:ip:test"
+}
+func (m *mockKeyBuilder) UserKey(userID string) string { return "rl:otp_verify:user:test" }
+func (m *mockKeyBuilder) ChallengeKey(challengeID string) string {
+	return "rl:otp_verify:challenge:" + challengeID
+}
+func (m *mockKeyBuilder) GlobalKey() string              { return "rl:otp_verify:global:test" }
+func (m *mockKeyBuilder) DomainKey(domain string) string { return "rl:otp_verify:domain:" + domain }
+func (m *mockKeyBuilder) TierPrefix(tier string) string  { return "rl:" + tier }
+
+func newTestService(s store.StoreInterface, cs *mockBrevoSender, cfg *config.Config, rl ratelimit.Limiter, kb ratelimit.KeyBuilder) *Service {
+	return &Service{store: s, codeSender: cs, rateLimiter: rl, keyBuilder: kb, cfg: cfg, log: logger.Default()}
 }
 
 func testConfig() *config.Config {
 	return &config.Config{
-		EmailHMACKey: "test-hmac-key-32-bytes-long!!",
+		EmailHMACKey:                     "test-hmac-key-32-bytes-long!!",
+		RateLimitOTPVerifyEmailPerDay:    20,
+		RateLimitOTPVerifyIPPerMin:       50,
+		OTPVerifyMaxAttemptsPerChallenge: 5,
 	}
 }
 
@@ -173,7 +216,7 @@ func TestRequestOTP_Success(t *testing.T) {
 	sender := &mockBrevoSender{}
 	sender.On("SendCode", mock.Anything, email, mock.Anything).Return(nil).Once()
 
-	svc := newTestService(store, sender, testConfig())
+	svc := newTestService(store, sender, testConfig(), nil, nil)
 
 	resp, err := svc.RequestOTP(ctx, RequestOTPRequest{Email: email})
 
@@ -192,7 +235,7 @@ func TestRequestOTP_InvalidEmail(t *testing.T) {
 
 	store := &mockStore{}
 	sender := &mockBrevoSender{}
-	svc := newTestService(store, sender, testConfig())
+	svc := newTestService(store, sender, testConfig(), nil, nil)
 
 	_, err := svc.RequestOTP(ctx, RequestOTPRequest{Email: "not-an-email"})
 
@@ -216,7 +259,7 @@ func TestRequestOTP_StoreError(t *testing.T) {
 		Once()
 
 	sender := &mockBrevoSender{}
-	svc := newTestService(store, sender, testConfig())
+	svc := newTestService(store, sender, testConfig(), nil, nil)
 
 	_, err := svc.RequestOTP(ctx, RequestOTPRequest{Email: email})
 
@@ -266,7 +309,7 @@ func TestVerifyOTP_Success(t *testing.T) {
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, mock.Anything, mock.Anything, mock.Anything).
 		Return(storegen.Session{}, nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc := newTestService(store, &mockBrevoSender{}, cfg, nil, nil)
 
 	resp, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
@@ -300,7 +343,7 @@ func TestVerifyOTP_InvalidCode(t *testing.T) {
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
 	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc := newTestService(store, &mockBrevoSender{}, cfg, nil, nil)
 
 	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: wrongCode})
 
@@ -332,7 +375,7 @@ func TestVerifyOTP_ExpiredChallenge(t *testing.T) {
 	store := &mockStore{}
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc := newTestService(store, &mockBrevoSender{}, cfg, nil, nil)
 
 	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
@@ -364,7 +407,7 @@ func TestVerifyOTP_MaxAttemptsExceeded(t *testing.T) {
 	store := &mockStore{}
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc := newTestService(store, &mockBrevoSender{}, cfg, nil, nil)
 
 	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
@@ -396,7 +439,7 @@ func TestVerifyOTP_AlreadyUsed(t *testing.T) {
 	store := &mockStore{}
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc := newTestService(store, &mockBrevoSender{}, cfg, nil, nil)
 
 	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
@@ -430,7 +473,7 @@ func TestVerifyOTP_InvalidatedChallenge(t *testing.T) {
 	store := &mockStore{}
 	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc := newTestService(store, &mockBrevoSender{}, cfg, nil, nil)
 
 	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
@@ -466,13 +509,101 @@ func TestVerifyOTP_ConcurrentClaimSafety(t *testing.T) {
 	zeroResult := mockResult{Rows: 0}
 	store.On("MarkChallengeUsed", ctx, challengeID).Return(zeroResult, nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, cfg)
+	svc := newTestService(store, &mockBrevoSender{}, cfg, nil, nil)
 
 	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INVALID_TOKEN, err.(*apperr.Error).Code)
 	assert.Equal(t, "challenge already claimed", err.(*apperr.Error).Message)
+
+	store.AssertExpectations(t)
+}
+
+func TestVerifyOTP_EmailRateLimitExceeded(t *testing.T) {
+	ctx := context.Background()
+	challengeID := uuid.New()
+	code := "123456"
+
+	cfg := testConfig()
+	codeMac := computeHMAC(cfg.EmailHMACKey, challengeID, code)
+
+	challenge := storegen.LoginChallenge{
+		ID:              challengeID,
+		EmailNormalized: "user@example.com",
+		CodeMac:         codeMac,
+		ExpiresAt:       time.Now().Add(10 * time.Minute),
+		AttemptCount:    0,
+		MaxAttempts:     5,
+		UsedAt:          sql.NullTime{},
+	}
+
+	rateLimitDenied := ratelimit.Decision{Allowed: false, Remaining: 0, Limit: 20, RetryAfter: time.Hour}
+	rl := &mockLimiter{
+		allowFunc: func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error) {
+			return rateLimitDenied, nil
+		},
+	}
+	kb := &mockKeyBuilder{
+		emailKeyFunc: func(email string) string { return "rl:otp_verify:email:user@example.com" },
+	}
+
+	store := &mockStore{}
+	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
+
+	svc := newTestService(store, &mockBrevoSender{}, cfg, rl, kb)
+
+	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code, ClientIP: "1.2.3.4"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.RATE_LIMITED, err.(*apperr.Error).Code)
+	assert.Equal(t, "too many verification attempts for this email", err.(*apperr.Error).Message)
+
+	store.AssertExpectations(t)
+}
+
+func TestVerifyOTP_IPRateLimitExceeded(t *testing.T) {
+	ctx := context.Background()
+	challengeID := uuid.New()
+	code := "123456"
+
+	cfg := testConfig()
+	codeMac := computeHMAC(cfg.EmailHMACKey, challengeID, code)
+
+	challenge := storegen.LoginChallenge{
+		ID:              challengeID,
+		EmailNormalized: "user@example.com",
+		CodeMac:         codeMac,
+		ExpiresAt:       time.Now().Add(10 * time.Minute),
+		AttemptCount:    0,
+		MaxAttempts:     5,
+		UsedAt:          sql.NullTime{},
+	}
+
+	rateLimitDenied := ratelimit.Decision{Allowed: false, Remaining: 0, Limit: 50, RetryAfter: time.Minute}
+	rl := &mockLimiter{
+		allowFunc: func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error) {
+			if strings.Contains(key, "email") {
+				return ratelimit.Decision{Allowed: true, Remaining: 10, Limit: 20}, nil
+			}
+			return rateLimitDenied, nil
+		},
+	}
+	kb := &mockKeyBuilder{
+		emailKeyFunc: func(email string) string { return "rl:otp_verify:email:user@example.com" },
+		ipKeyFunc:    func(ip string) string { return "rl:otp_verify:ip:1.2.3.4" },
+	}
+
+	store := &mockStore{}
+	store.On("GetLoginChallengeByID", ctx, challengeID).Return(challenge, nil).Once()
+
+	svc := newTestService(store, &mockBrevoSender{}, cfg, rl, kb)
+
+	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code, ClientIP: "1.2.3.4"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.RATE_LIMITED, err.(*apperr.Error).Code)
+	assert.Equal(t, "too many verification attempts from this IP", err.(*apperr.Error).Message)
 
 	store.AssertExpectations(t)
 }
@@ -528,7 +659,7 @@ func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {
 		Return(storegen.Session{}, nil).Once()
 
 	sender := &mockBrevoSender{}
-	svc := newTestService(store, sender, cfg)
+	svc := newTestService(store, sender, cfg, nil, nil)
 
 	resp, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
@@ -550,7 +681,7 @@ func TestVerifyOTP_StoreError(t *testing.T) {
 	store.On("GetLoginChallengeByID", ctx, challengeID).
 		Return(storegen.LoginChallenge{}, errors.New("db down")).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, testConfig())
+	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
 	_, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
@@ -611,7 +742,7 @@ func TestVerifyOTP_CreatesNewUser(t *testing.T) {
 		Return(storegen.Session{}, nil).Once()
 
 	sender := &mockBrevoSender{}
-	svc := newTestService(store, sender, cfg)
+	svc := newTestService(store, sender, cfg, nil, nil)
 
 	resp, err := svc.VerifyOTP(ctx, VerifyOTPRequest{ChallengeID: challengeID, Code: code})
 
@@ -638,7 +769,7 @@ func TestOnboard_Success(t *testing.T) {
 	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
 	store.On("UpdateSessionType", ctx, userID).Return(nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, testConfig())
+	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
 	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
 	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}
@@ -664,7 +795,7 @@ func TestOnboard_WithCountryAndEducationSystem(t *testing.T) {
 	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
 	store.On("UpdateSessionType", ctx, userID).Return(nil).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, testConfig())
+	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
 	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
 	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}
@@ -683,7 +814,7 @@ func TestOnboard_StoreError(t *testing.T) {
 	store := &mockStore{}
 	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(errors.New("db down")).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, testConfig())
+	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
 	err := svc.Onboard(ctx, userID, orgID, "My Org", "My School", "John Doe", uuid.NullUUID{}, uuid.NullUUID{})
 
@@ -708,7 +839,7 @@ func TestOnboard_SeedSchoolConfigError(t *testing.T) {
 	store.On("CreateUserSchool", ctx, orgID, userID, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil })).Return(storegen.UserSchool{}, nil).Once()
 	store.On("SeedSchoolConfig", ctx, schoolID, eduSystemID).Return(errors.New("duplicate school grading scale")).Once()
 
-	svc := newTestService(store, &mockBrevoSender{}, testConfig())
+	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
 	countryNullUUID := uuid.NullUUID{UUID: countryID, Valid: true}
 	eduSystemNullUUID := uuid.NullUUID{UUID: eduSystemID, Valid: true}

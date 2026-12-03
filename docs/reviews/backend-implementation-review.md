@@ -126,7 +126,7 @@ The integration-tag compile command is important because it catches integration 
 | BACKEND-003 | Critical | Bot defense            | `/auth/challenge` panics because bot defense receives a nil Redis client    | Addressed — PR #244                                                     |
 | BACKEND-004 | Critical | Deployment             | The production image does not contain startup seed assets                   | Open                                                                    |
 | BACKEND-005 | Critical | Onboarding             | New users receive an unusable session after onboarding                      | Addressed — PR #245                                                     |
-| BACKEND-006 | High     | Seeding                | `SeedSchoolConfig` and global grading-scale seeding are not idempotent      | Open                                                                    |
+| BACKEND-006 | High     | Seeding                | `SeedSchoolConfig` and global grading-scale seeding are not idempotent      | Addressed — PR #247                                                     |
 | BACKEND-007 | High     | School configuration   | Missing grading scales cause nil-pointer panics                             | Open                                                                    |
 | BACKEND-008 | High     | School configuration   | Academic-term list/update operations are incorrectly scoped                 | Open                                                                    |
 | BACKEND-009 | High     | Session security       | Logout does not revoke the database session                                 | Open                                                                    |
@@ -896,7 +896,7 @@ Run `gofmt` across the backend and add formatting to the pre-commit/pre-push qua
 - [x] **BACKEND-003** — Inject Redis correctly into bot defense.
 - [ ] **BACKEND-004** — Make production startup assets complete.
 - [x] **BACKEND-005** — Make onboarding transactional and set active school plus the correct expiry.
-- [ ] **BACKEND-006** — Make global and per-school seeding genuinely idempotent.
+- [x] **BACKEND-006** — Make global and per-school seeding genuinely idempotent.
 - [ ] **BACKEND-007** — Eliminate grading-scale nil-pointer panics.
 - [ ] **BACKEND-008** — Correct academic-term scoping.
 - [ ] **BACKEND-009** — Revoke sessions on logout.

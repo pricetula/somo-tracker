@@ -133,18 +133,18 @@ func NormalizeEmail(email string) string {
 // isSafePlusTagProvider returns true for providers known to support +tag addressing.
 func isSafePlusTagProvider(domain string) bool {
 	safeProviders := map[string]bool{
-		"gmail.com":       true,
-		"googlemail.com":  true,
-		"outlook.com":     true,
-		"hotmail.com":     true,
-		"live.com":        true,
-		"yahoo.com":       true,
-		"ymail.com":       true,
-		"icloud.com":      true,
-		"me.com":          true,
-		"mac.com":         true,
-		"protonmail.com":  true,
-		"proton.me":       true,
+		"gmail.com":      true,
+		"googlemail.com": true,
+		"outlook.com":    true,
+		"hotmail.com":    true,
+		"live.com":       true,
+		"yahoo.com":      true,
+		"ymail.com":      true,
+		"icloud.com":     true,
+		"me.com":         true,
+		"mac.com":        true,
+		"protonmail.com": true,
+		"proton.me":      true,
 	}
 	return safeProviders[domain]
 }

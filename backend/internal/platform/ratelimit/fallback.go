@@ -10,12 +10,12 @@ import (
 // TokenBucket is an in-process token bucket for fail-closed fallback.
 // Used when Redis is unavailable for critical tiers (OTP request, verify, onboard).
 type TokenBucket struct {
-	mu       sync.Mutex
-	capacity int
-	tokens   float64
+	mu         sync.Mutex
+	capacity   int
+	tokens     float64
 	refillRate float64 // tokens per second
 	lastRefill time.Time
-	key      string
+	key        string
 }
 
 // NewTokenBucket creates a new token bucket.
@@ -60,11 +60,11 @@ func (tb *TokenBucket) Remaining() int {
 // FallbackLimiter provides in-process rate limiting for fail-closed tiers.
 // It uses a sharded map of token buckets keyed by rate limit key.
 type FallbackLimiter struct {
-	mu      sync.RWMutex
-	buckets map[string]*TokenBucket
-	capacity int
+	mu         sync.RWMutex
+	buckets    map[string]*TokenBucket
+	capacity   int
 	refillRate float64
-	shards int
+	shards     int
 }
 
 // NewFallbackLimiter creates a new fallback limiter.

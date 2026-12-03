@@ -18,10 +18,10 @@ import (
 
 // DwellValidator validates BFF pre-session timing cookie.
 type DwellValidator struct {
-	cookieName    string
-	secret        []byte
-	subHumanMS    int
-	staleMS       int
+	cookieName string
+	secret     []byte
+	subHumanMS int
+	staleMS    int
 }
 
 // NewDwellValidator creates a new dwell time validator.
@@ -113,8 +113,8 @@ func (h *HoneypotValidator) GenerateFieldName() string {
 
 // RiskScorer computes risk score from baseline signals.
 type RiskScorer struct {
-	stepUpThreshold  int
-	blockThreshold   int
+	stepUpThreshold   int
+	blockThreshold    int
 	criticalThreshold int
 }
 
@@ -218,13 +218,13 @@ func (r *RiskScorer) EscalationLevel(score int) RiskLevel {
 
 // BotDefenseManager orchestrates all bot defense providers.
 type BotDefenseManager struct {
-	providers      map[string]ChallengeProvider
-	powProvider    *PoWProvider
-	turnstileProv  *TurnstileProvider
-	dwellValidator *DwellValidator
-	honeypotVal    *HoneypotValidator
-	riskScorer     *RiskScorer
-	redis          *redis.Client
+	providers         map[string]ChallengeProvider
+	powProvider       *PoWProvider
+	turnstileProv     *TurnstileProvider
+	dwellValidator    *DwellValidator
+	honeypotVal       *HoneypotValidator
+	riskScorer        *RiskScorer
+	redis             *redis.Client
 	criticalBudgetPct int
 }
 
@@ -253,7 +253,7 @@ func NewBotDefenseManager(
 
 	m := &BotDefenseManager{
 		providers: map[string]ChallengeProvider{
-			"pow":      powProv,
+			"pow":       powProv,
 			"turnstile": tsProv,
 		},
 		powProvider:       powProv,
@@ -294,7 +294,7 @@ func NewBotDefenseManagerWithSiteKey(
 
 	m := &BotDefenseManager{
 		providers: map[string]ChallengeProvider{
-			"pow":      powProv,
+			"pow":       powProv,
 			"turnstile": tsProv,
 		},
 		powProvider:       powProv,

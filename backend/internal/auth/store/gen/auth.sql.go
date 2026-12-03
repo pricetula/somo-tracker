@@ -804,12 +804,17 @@ const listAcademicTerms = `-- name: ListAcademicTerms :many
 SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
        at.end_date, at.sort_order, at.created_at
 FROM academic_terms at
-WHERE at.school_id = $1
+WHERE at.school_id = $1 AND at.academic_year_id = $2
 ORDER BY at.sort_order
 `
 
-func (q *Queries) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]AcademicTerm, error) {
-	rows, err := q.db.QueryContext(ctx, listAcademicTerms, schoolID)
+type ListAcademicTermsParams struct {
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsParams) ([]AcademicTerm, error) {
+	rows, err := q.db.QueryContext(ctx, listAcademicTerms, arg.SchoolID, arg.AcademicYearID)
 	if err != nil {
 		return nil, err
 	}
@@ -954,31 +959,32 @@ func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) er
 	return err
 }
 
-const updateAcademicTerm = `-- name: UpdateAcademicTerm :exec
+const updateAcademicTerm = `-- name: UpdateAcademicTerm :execresult
 UPDATE academic_terms
-SET term_name = $3, start_date = $4, end_date = $5, sort_order = $6
-WHERE id = $1 AND school_id = $2
+SET term_name = $4, start_date = $5, end_date = $6, sort_order = $7
+WHERE id = $1 AND school_id = $2 AND academic_year_id = $3
 `
 
 type UpdateAcademicTermParams struct {
-	ID        uuid.UUID
-	SchoolID  uuid.UUID
-	TermName  string
-	StartDate time.Time
-	EndDate   time.Time
-	SortOrder int32
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
 }
 
-func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTermParams) error {
-	_, err := q.db.ExecContext(ctx, updateAcademicTerm,
+func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTermParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, updateAcademicTerm,
 		arg.ID,
 		arg.SchoolID,
+		arg.AcademicYearID,
 		arg.TermName,
 		arg.StartDate,
 		arg.EndDate,
 		arg.SortOrder,
 	)
-	return err
 }
 
 const updateAcademicYear = `-- name: UpdateAcademicYear :exec

@@ -27,10 +27,10 @@ var ErrBFFCIDRMismatch = errors.New("client IP not in trusted BFF CIDRs")
 
 // BFFAuthConfig holds configuration for BFF authentication middleware.
 type BFFAuthConfig struct {
-	ServiceSecret    string
-	TrustedCIDRs     []*net.IPNet
-	ExemptPaths      map[string]bool
-	ClientIPHeader   string
+	ServiceSecret       string
+	TrustedCIDRs        []*net.IPNet
+	ExemptPaths         map[string]bool
+	ClientIPHeader      string
 	ServiceSecretHeader string
 }
 

@@ -149,13 +149,13 @@ func (m *mockEduStore) CreateAcademicTerm(ctx context.Context, schoolID, academi
 	return args.Get(0).(*storegen.AcademicTerm), args.Error(1)
 }
 
-func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicTerm, error) {
-	args := m.Called(ctx, schoolID)
+func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID) ([]storegen.AcademicTerm, error) {
+	args := m.Called(ctx, schoolID, academicYearID)
 	return args.Get(0).([]storegen.AcademicTerm), args.Error(1)
 }
 
-func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID, schoolID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
-	args := m.Called(ctx, termID, schoolID, termName, startDate, endDate, sortOrder)
+func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
+	args := m.Called(ctx, termID, schoolID, academicYearID, termName, startDate, endDate, sortOrder)
 	return args.Error(0)
 }
 
@@ -284,28 +284,28 @@ func TestService_GetEducationSystem_Success(t *testing.T) {
 
 	bands := []storegen.ListEducationSystemGradingBandsRow{
 		{
-			ID:             uuid.New(),
-			Grade:          "EE1",
-			ScaleType:      "rubric",
-			RubricLevel:    sqlNullString("EE1"),
-			MinScore:       "80",
-			MaxScore:       "100",
-			SortOrder:      1,
-			ScaleName:      "CBC Scale",
-			IsDefault:      true,
-			CreatedAt:      time.Now(),
+			ID:          uuid.New(),
+			Grade:       "EE1",
+			ScaleType:   "rubric",
+			RubricLevel: sqlNullString("EE1"),
+			MinScore:    "80",
+			MaxScore:    "100",
+			SortOrder:   1,
+			ScaleName:   "CBC Scale",
+			IsDefault:   true,
+			CreatedAt:   time.Now(),
 		},
 		{
-			ID:             uuid.New(),
-			Grade:          "ME1",
-			ScaleType:      "rubric",
-			RubricLevel:    sqlNullString("ME1"),
-			MinScore:       "65",
-			MaxScore:       "79",
-			SortOrder:      2,
-			ScaleName:      "CBC Scale",
-			IsDefault:      true,
-			CreatedAt:      time.Now(),
+			ID:          uuid.New(),
+			Grade:       "ME1",
+			ScaleType:   "rubric",
+			RubricLevel: sqlNullString("ME1"),
+			MinScore:    "65",
+			MaxScore:    "79",
+			SortOrder:   2,
+			ScaleName:   "CBC Scale",
+			IsDefault:   true,
+			CreatedAt:   time.Now(),
 		},
 	}
 
@@ -422,16 +422,16 @@ func TestService_GetSchoolConfig_NoGradingScale(t *testing.T) {
 	orgID := uuid.New()
 
 	school := storegen.GetSchoolByIDRow{
-		ID:                   schoolID,
-		OrganizationID:       orgID,
-		Name:                 "Test School",
-		CountryID:            uuid.NullUUID{},
-		EducationSystemID:    uuid.NullUUID{},
-		SchoolType:           sql.NullString{},
+		ID:                    schoolID,
+		OrganizationID:        orgID,
+		Name:                  "Test School",
+		CountryID:             uuid.NullUUID{},
+		EducationSystemID:     uuid.NullUUID{},
+		SchoolType:            sql.NullString{},
 		LanguageOfInstruction: sql.NullString{},
-		Status:               "ACTIVE",
-		CreatedAt:            time.Now(),
-		UpdatedAt:            time.Now(),
+		Status:                "ACTIVE",
+		CreatedAt:             time.Now(),
+		UpdatedAt:             time.Now(),
 	}
 
 	mockStore := new(mockEduStore)
@@ -462,16 +462,16 @@ func TestService_GetSchoolConfig_WithGradingScale(t *testing.T) {
 	scaleID := uuid.New()
 
 	school := storegen.GetSchoolByIDRow{
-		ID:                   schoolID,
-		OrganizationID:       orgID,
-		Name:                 "Test School",
-		CountryID:            uuid.NullUUID{},
-		EducationSystemID:    uuid.NullUUID{},
-		SchoolType:           sql.NullString{},
+		ID:                    schoolID,
+		OrganizationID:        orgID,
+		Name:                  "Test School",
+		CountryID:             uuid.NullUUID{},
+		EducationSystemID:     uuid.NullUUID{},
+		SchoolType:            sql.NullString{},
 		LanguageOfInstruction: sql.NullString{},
-		Status:               "ACTIVE",
-		CreatedAt:            time.Now(),
-		UpdatedAt:            time.Now(),
+		Status:                "ACTIVE",
+		CreatedAt:             time.Now(),
+		UpdatedAt:             time.Now(),
 	}
 
 	scale := storegen.SchoolGradingScale{

@@ -183,12 +183,12 @@ func DecisionToHeaders(d Decision) map[string]string {
 	}
 
 	return map[string]string{
-		"RateLimit-Limit":     strconv.Itoa(d.Limit),
-		"RateLimit-Remaining": strconv.FormatInt(d.Remaining, 10),
-		"RateLimit-Reset":     strconv.Itoa(resetSec),
-		"X-RateLimit-Limit":   strconv.Itoa(d.Limit),
+		"RateLimit-Limit":       strconv.Itoa(d.Limit),
+		"RateLimit-Remaining":   strconv.FormatInt(d.Remaining, 10),
+		"RateLimit-Reset":       strconv.Itoa(resetSec),
+		"X-RateLimit-Limit":     strconv.Itoa(d.Limit),
 		"X-RateLimit-Remaining": strconv.FormatInt(d.Remaining, 10),
-		"X-RateLimit-Reset":   strconv.FormatInt(time.Now().Add(d.ResetAfter).Unix(), 10),
+		"X-RateLimit-Reset":     strconv.FormatInt(time.Now().Add(d.ResetAfter).Unix(), 10),
 	}
 }
 

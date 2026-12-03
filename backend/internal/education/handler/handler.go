@@ -1,24 +1,26 @@
 package handler
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 
-	"somotracker/internal/platform/apperr"
-	"somotracker/internal/platform/config"
 	"somotracker/internal/education/service"
 	"somotracker/internal/education/store"
+	"somotracker/internal/platform/apperr"
+	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
 )
 
 // Handler is the HTTP handler for the education domain.
 type Handler struct {
-	svc  *service.Service
-	cfg  *config.Config
-	log  *logger.Logger
+	svc *service.Service
+	cfg *config.Config
+	log *logger.Logger
 }
 
 // New creates an education handler.
@@ -192,8 +194,8 @@ func (h *Handler) UpdateSchool(c fiber.Ctx) error {
 	}
 
 	type UpdateSchoolRequest struct {
-		Name                 string `json:"name"`
-		SchoolType           string `json:"school_type,omitempty"`
+		Name                  string `json:"name"`
+		SchoolType            string `json:"school_type,omitempty"`
 		LanguageOfInstruction string `json:"language_of_instruction,omitempty"`
 	}
 	var req UpdateSchoolRequest
@@ -327,10 +329,10 @@ func (h *Handler) CreateAcademicYear(c fiber.Ctx) error {
 	}
 
 	type CreateAcademicYearRequest struct {
-		YearLabel  string `json:"year_label"`
-		StartDate  string `json:"start_date"`
-		EndDate    string `json:"end_date"`
-		IsActive   bool   `json:"is_active"`
+		YearLabel string `json:"year_label"`
+		StartDate string `json:"start_date"`
+		EndDate   string `json:"end_date"`
+		IsActive  bool   `json:"is_active"`
 	}
 	var req CreateAcademicYearRequest
 	if err := c.Bind().Body(&req); err != nil {
@@ -449,10 +451,10 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 	}
 
 	type CreateAcademicTermRequest struct {
-		TermName   string `json:"term_name"`
-		StartDate  string `json:"start_date"`
-		EndDate    string `json:"end_date"`
-		SortOrder  int32  `json:"sort_order"`
+		TermName  string `json:"term_name"`
+		StartDate string `json:"start_date"`
+		EndDate   string `json:"end_date"`
+		SortOrder int32  `json:"sort_order"`
 	}
 	var req CreateAcademicTermRequest
 	if err := c.Bind().Body(&req); err != nil {
@@ -509,7 +511,7 @@ func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "academic year does not belong to this school")
 	}
 
-	terms, err := h.svc.Store().ListAcademicTerms(c.Context(), schoolID)
+	terms, err := h.svc.Store().ListAcademicTerms(c.Context(), schoolID, parsedYearID)
 	if err != nil {
 		return err
 	}
@@ -542,7 +544,10 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "academic year ID required")
 	}
 
-	_ = uuid.MustParse(yearID)
+	parsedYearID, err := uuid.Parse(yearID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid academic year ID")
+	}
 
 	termID := c.Params("termId")
 	if termID == "" {
@@ -574,7 +579,10 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid end_date")
 	}
 
-	if err := h.svc.Store().UpdateAcademicTerm(c.Context(), parsedTermID, schoolID, req.TermName, startDate, endDate, req.SortOrder); err != nil {
+	if err := h.svc.Store().UpdateAcademicTerm(c.Context(), parsedTermID, schoolID, parsedYearID, req.TermName, startDate, endDate, req.SortOrder); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apperr.New(apperr.NOT_FOUND, "academic term not found")
+		}
 		return err
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})

@@ -319,12 +319,13 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 	}
 }
 
-// setupApp creates a fiber app with only the otp/request route mounted.
+// setupApp creates a fiber app with auth routes mounted for testing.
 func setupApp(t *testing.T, h *Handler) *fiber.App {
 	t.Helper()
 	app := httpserver.New("development").App()
 	app.Post("/api/v1/auth/otp/request", h.RequestOTP)
 	app.Post("/api/v1/auth/onboard", h.Onboard)
+	app.Post("/api/v1/auth/logout", h.Logout)
 	return app
 }
 
@@ -660,6 +661,57 @@ func TestOnboard_Success(t *testing.T) {
 	assert.Equal(t, true, m["ok"])
 	assert.Equal(t, "Onboarding complete", m["message"])
 	assert.Equal(t, false, m["needs_onboarding"])
+}
+
+func TestLogout_RevokesSession(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	// Logout with a session cookie
+	req, err := http.NewRequest(http.MethodPost, "/api/v1/auth/logout", strings.NewReader("{}"))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "session", Value: "valid-session-token"})
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	m := parseBody(t, resp)
+	assert.Equal(t, true, m["ok"])
+	assert.Equal(t, "logged out", m["message"])
+}
+
+func TestLogout_NoSessionCookie(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	// Logout without a session cookie should still succeed
+	req, err := http.NewRequest(http.MethodPost, "/api/v1/auth/logout", strings.NewReader("{}"))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	m := parseBody(t, resp)
+	assert.Equal(t, true, m["ok"])
+	assert.Equal(t, "logged out", m["message"])
 }
 
 // postJSONWithCookie is like postJSON but adds a cookie header.

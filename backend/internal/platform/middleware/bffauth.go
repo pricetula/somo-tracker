@@ -39,6 +39,7 @@ func DefaultBFFAuthConfig(cfg *config.Config) *BFFAuthConfig {
 	exempt := map[string]bool{
 		"/healthz": true,
 		"/readyz":  true,
+		"/metrics": true,
 		// Add webhook paths here if needed
 	}
 

@@ -369,6 +369,7 @@ func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "forbidden", m["code"])
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "failed Turnstile verification must not consume the send budget")
 }
 
 func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
@@ -390,6 +391,7 @@ func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
 	assert.Equal(t, http.StatusBadGateway, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "bad_gateway", m["code"])
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "Turnstile upstream failure must not consume the send budget")
 }
 
 func TestRequestOTP_Success(t *testing.T) {

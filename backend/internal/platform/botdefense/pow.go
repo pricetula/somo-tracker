@@ -12,22 +12,28 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"somotracker/internal/platform/redis"
 )
+
+// ChallengeStore is the subset of Redis operations needed for PoW challenges.
+type ChallengeStore interface {
+	SetString(ctx context.Context, key, value string, ttl time.Duration) error
+	GetString(ctx context.Context, key string) (string, error)
+	SetNX(ctx context.Context, key string, value interface{}, ttl time.Duration) (bool, error)
+	Del(ctx context.Context, keys ...string) (int64, error)
+}
 
 // PoWProvider implements Proof-of-Work challenge provider.
 type PoWProvider struct {
-	redis       *redis.Client
-	secret      []byte
-	baseDiff    int
+	redis        ChallengeStore
+	secret       []byte
+	baseDiff     int
 	challengeTTL time.Duration
 }
 
 // NewPoWProvider creates a new PoW provider.
-func NewPoWProvider(redisClient *redis.Client, secret string, baseDifficulty int, ttlSeconds int) *PoWProvider {
+func NewPoWProvider(store ChallengeStore, secret string, baseDifficulty int, ttlSeconds int) *PoWProvider {
 	return &PoWProvider{
-		redis:        redisClient,
+		redis:        store,
 		secret:       []byte(secret),
 		baseDiff:     baseDifficulty,
 		challengeTTL: time.Duration(ttlSeconds) * time.Second,
@@ -61,6 +67,11 @@ func (p *PoWProvider) IssueChallenge(ctx context.Context, req ChallengeRequest) 
 	mac.Write([]byte(challengeData))
 	signature := hex.EncodeToString(mac.Sum(nil))
 
+	// Guard against nil Redis client
+	if p.redis == nil {
+		return ChallengeResponse{}, fmt.Errorf("redis client not available")
+	}
+
 	// Store challenge in Redis with TTL
 	challengeKey := fmt.Sprintf("rl:pow:challenge:%s", challengeID)
 	challengeValue := fmt.Sprintf("%d|%s|%d|%s", difficulty, seed, expiresAt.Unix(), signature)
@@ -82,6 +93,11 @@ func (p *PoWProvider) VerifyChallenge(ctx context.Context, req VerifyRequest) (V
 	solution, ok := req.Solution.(PowSolution)
 	if !ok {
 		return VerifyResult{Valid: false, Error: "invalid solution format"}, nil
+	}
+
+	// Guard against nil Redis client
+	if p.redis == nil {
+		return VerifyResult{Valid: false, Error: "redis client not available"}, nil
 	}
 
 	// Retrieve challenge from Redis
@@ -117,6 +133,9 @@ func (p *PoWProvider) VerifyChallenge(ctx context.Context, req VerifyRequest) (V
 	}
 
 	// Check nonce hasn't been used (single-use)
+	if p.redis == nil {
+		return VerifyResult{Valid: false, Error: "redis client not available"}, nil
+	}
 	nonceKey := fmt.Sprintf("rl:pow:nonce:%s:%s", req.ChallengeID, solution.Nonce)
 	used, err := p.redis.SetNX(ctx, nonceKey, "1", p.challengeTTL)
 	if err != nil {
@@ -135,6 +154,9 @@ func (p *PoWProvider) VerifyChallenge(ctx context.Context, req VerifyRequest) (V
 	}
 
 	// Clean up challenge after successful verification
+	if p.redis != nil {
+		_, _ = p.redis.Del(ctx, challengeKey)
+	}
 	_, _ = p.redis.Del(ctx, challengeKey)
 
 	return VerifyResult{Valid: true}, nil

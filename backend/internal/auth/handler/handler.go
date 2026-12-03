@@ -20,6 +20,7 @@ import (
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/ratelimit"
+	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/turnstile"
 )
 
@@ -37,7 +38,7 @@ type Handler struct {
 }
 
 // New creates an auth handler.
-func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder) *Handler {
+func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, redisClient *redis.Client) *Handler {
 	sessionCookieName := cfg.SessionCookieName
 	// Derive onboarding cookie name from session cookie name
 	onboardingCookieName := deriveOnboardingCookieName(sessionCookieName)
@@ -52,9 +53,9 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		})
 	}
 
-	// Bot defense manager (redisClient will be nil initially, set via app if needed)
+	// Bot defense manager with Redis-backed PoW challenges
 	botDefense := botdefense.NewBotDefenseManagerWithSiteKey(
-		nil, // redisClient - set by app if needed
+		redisClient,
 		cfg.POWSecret,
 		cfg.POWBaseDifficulty,
 		cfg.POWChallengeTTLSeconds,
@@ -92,11 +93,6 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		sessionCookieName:    sessionCookieName,
 		onboardingCookieName: onboardingCookieName,
 	}
-}
-
-// SetRedis sets the Redis client for bot defense (called from app initialization).
-func (h *Handler) SetRedis(redisClient interface{}) {
-	_ = redisClient
 }
 
 // deriveOnboardingCookieName derives the onboarding cookie name from session cookie name.

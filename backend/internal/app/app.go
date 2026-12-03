@@ -104,7 +104,7 @@ func New(cfg *config.Config) (*App, error) {
 	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, log)
 
 	// Auth handler
-	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder)
+	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient)
 
 	// Education store, service, handler
 	eduStoreInst := eduStore.New(queries)

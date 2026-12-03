@@ -37,13 +37,14 @@ type gradingScaleSeed struct {
 }
 
 type gradingBandSeed struct {
-	GradingScaleName string  `json:"grading_scale_name"`
-	Grade            string  `json:"grade"`
-	ScaleType        string  `json:"scale_type"`
-	RubricLevel      *string `json:"rubric_level"`
-	MinScore         float64 `json:"min_score"`
-	MaxScore         float64 `json:"max_score"`
-	SortOrder        int    `json:"sort_order"`
+	EducationSystemName string  `json:"education_system_name"`
+	GradingScaleName    string  `json:"grading_scale_name"`
+	Grade               string  `json:"grade"`
+	ScaleType           string  `json:"scale_type"`
+	RubricLevel         *string `json:"rubric_level"`
+	MinScore            float64 `json:"min_score"`
+	MaxScore            float64 `json:"max_score"`
+	SortOrder           int    `json:"sort_order"`
 }
 
 type subjectSeed struct {
@@ -239,9 +240,10 @@ func seedGradingBands(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logge
 		return err
 	}
 	for _, item := range items {
-		scaleID, ok := ids.gradingScaleIDs[item.GradingScaleName]
+		scaleKey := item.EducationSystemName + ":" + item.GradingScaleName
+		scaleID, ok := ids.gradingScaleIDs[scaleKey]
 		if !ok {
-			return fmt.Errorf("grading scale %s not found", item.GradingScaleName)
+			return fmt.Errorf("grading scale %s not found for education system %s", item.GradingScaleName, item.EducationSystemName)
 		}
 		var rubricLevel interface{}
 		if item.RubricLevel != nil {

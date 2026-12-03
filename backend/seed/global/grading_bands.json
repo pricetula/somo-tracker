@@ -1,5 +1,6 @@
 [
   {
+    "education_system_name": "Competency Based Curriculum (CBC)",
     "grading_scale_name": "CBC Default Grading Scale",
     "grade": "A",
     "scale_type": "percentage",
@@ -9,6 +10,7 @@
     "sort_order": 1
   },
   {
+    "education_system_name": "Competency Based Curriculum (CBC)",
     "grading_scale_name": "CBC Default Grading Scale",
     "grade": "B",
     "scale_type": "percentage",
@@ -18,6 +20,7 @@
     "sort_order": 2
   },
   {
+    "education_system_name": "Competency Based Curriculum (CBC)",
     "grading_scale_name": "CBC Default Grading Scale",
     "grade": "C",
     "scale_type": "percentage",
@@ -27,6 +30,7 @@
     "sort_order": 3
   },
   {
+    "education_system_name": "Competency Based Curriculum (CBC)",
     "grading_scale_name": "CBC Default Grading Scale",
     "grade": "D",
     "scale_type": "percentage",
@@ -36,6 +40,7 @@
     "sort_order": 4
   },
   {
+    "education_system_name": "Competency Based Curriculum (CBC)",
     "grading_scale_name": "CBC Default Grading Scale",
     "grade": "E",
     "scale_type": "percentage",

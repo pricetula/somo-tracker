@@ -221,6 +221,8 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	}
 
 	// Rate limit per IP (from BFF via X-Client-IP header).
+	// Use a dedicated otp_request:ip key so it doesn't share the global:ip
+	// key with the global middleware (which has a different limit/window).
 	if h.rateLimiter != nil {
 		clientIP := middleware.ClientIPFromContext(c)
 		if clientIP == "" {
@@ -231,7 +233,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			}
 			clientIP = ratelimit.NormalizeIP(remoteIP)
 		}
-		ipKey := h.keyBuilder.IPKey(clientIP)
+		ipKey := ratelimit.BuildKey("otp_request", "ip", clientIP)
 		start := time.Now()
 		decision, err := h.rateLimiter.Allow(c.Context(), ipKey, h.cfg.RateLimitOTPRequestIP, 15*time.Minute)
 		metrics.RecordRateLimitCheckDuration("otp_request_ip", time.Since(start).Seconds())
@@ -579,9 +581,12 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "session is not temporary")
 	}
 
-	// Rate limit per user (onboard is expensive)
+	// Rate limit per user (onboard is expensive).
+	// Use a dedicated onboard:user key so it doesn't share the global:user
+	// key with the global middleware and session handler (which have much
+	// higher limits and would otherwise consume the onboard budget).
 	if h.rateLimiter != nil {
-		userKey := h.keyBuilder.UserKey(session.UserID.String())
+		userKey := ratelimit.BuildKey("onboard", "user", session.UserID.String())
 		decision, err := h.rateLimiter.Allow(c.Context(), userKey, h.cfg.RateLimitOnboardUserPerMin, time.Minute)
 		if err != nil {
 			h.log.Error(c.Context(), err, "onboard rate limit check failed", "user_id", session.UserID)
@@ -638,19 +643,22 @@ func (h *Handler) Session(c fiber.Ctx) error {
 		var decision ratelimit.Decision
 		var err error
 
-		// Try userID first (from session), fallback to IP
+		// Try userID first (from session), fallback to IP.
+		// Use dedicated session:user / session:ip keys so session polling
+		// doesn't consume the global:user / global:ip budget shared with
+		// the global middleware and onboard handler.
 		sessionToken := c.Cookies(h.sessionCookieName)
 		if sessionToken != "" {
 			tokenHash := service.HashToken(sessionToken)
 			if sess, err := h.svc.Store().GetSessionByTokenHash(c.Context(), tokenHash); err == nil {
-				userKey := h.keyBuilder.UserKey(sess.UserID.String())
+				userKey := ratelimit.BuildKey("session", "user", sess.UserID.String())
 				_, _ = h.rateLimiter.Allow(c.Context(), userKey, h.cfg.RateLimitSessionUserPerMin, time.Minute)
 			}
 		}
 
 		// Fallback to IP
 		if decision.Limit == 0 {
-			ipKey := h.keyBuilder.IPKey(clientIP)
+			ipKey := ratelimit.BuildKey("session", "ip", clientIP)
 			decision, err = h.rateLimiter.Allow(c.Context(), ipKey, h.cfg.RateLimitSessionIPPerMin, time.Minute)
 		}
 

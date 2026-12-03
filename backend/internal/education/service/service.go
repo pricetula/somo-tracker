@@ -381,10 +381,14 @@ func (s *Service) GetSchoolConfig(ctx context.Context, schoolID uuid.UUID) (Scho
 	}
 
 	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)
-	if err != nil && err != sql.ErrNoRows {
-		return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
+	if err != nil {
+		if err == sql.ErrNoRows {
+			// No grading scale for this school — not an error, just skip populating it.
+		} else {
+			return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
+		}
 	}
-	if err == nil {
+	if scale != nil {
 		resp.GradingScale = &GradingScaleResponse{
 			ID:                scale.ID.String(),
 			SchoolID:          scale.SchoolID.String(),
@@ -469,11 +473,11 @@ func (s *Service) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, sc
 // UpdateSchoolGradingBands updates grading bands for a school's active scale.
 func (s *Service) UpdateSchoolGradingBands(ctx context.Context, schoolID uuid.UUID, bands []GradingBandInput) error {
 	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)
-	if err != nil && err != sql.ErrNoRows {
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "grading scale not found")
+		}
 		return apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
-	}
-	if err == sql.ErrNoRows {
-		return apperr.New(apperr.NOT_FOUND, "grading scale not found")
 	}
 
 	for _, b := range bands {

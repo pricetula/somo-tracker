@@ -938,6 +938,22 @@ func (q *Queries) MarkChallengeUsed(ctx context.Context, id uuid.UUID) (sql.Resu
 	return q.db.ExecContext(ctx, markChallengeUsed, id)
 }
 
+const revokeSession = `-- name: RevokeSession :exec
+UPDATE sessions
+SET revoked_at = NOW(), revocation_reason = $1
+WHERE token_hash = $2 AND revoked_at IS NULL
+`
+
+type RevokeSessionParams struct {
+	RevocationReason sql.NullString
+	TokenHash        []byte
+}
+
+func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) error {
+	_, err := q.db.ExecContext(ctx, revokeSession, arg.RevocationReason, arg.TokenHash)
+	return err
+}
+
 const updateAcademicTerm = `-- name: UpdateAcademicTerm :exec
 UPDATE academic_terms
 SET term_name = $3, start_date = $4, end_date = $5, sort_order = $6
@@ -1030,6 +1046,31 @@ func (q *Queries) UpdateSchool(ctx context.Context, arg UpdateSchoolParams) erro
 		arg.Name,
 		arg.SchoolType,
 		arg.LanguageOfInstruction,
+	)
+	return err
+}
+
+const updateSession = `-- name: UpdateSession :exec
+UPDATE sessions
+SET active_school_id = $1,
+    session_type = $2,
+    expires_at = $3
+WHERE user_id = $4 AND session_type = 'temporary'
+`
+
+type UpdateSessionParams struct {
+	ActiveSchoolID uuid.NullUUID
+	SessionType    string
+	ExpiresAt      time.Time
+	UserID         uuid.UUID
+}
+
+func (q *Queries) UpdateSession(ctx context.Context, arg UpdateSessionParams) error {
+	_, err := q.db.ExecContext(ctx, updateSession,
+		arg.ActiveSchoolID,
+		arg.SessionType,
+		arg.ExpiresAt,
+		arg.UserID,
 	)
 	return err
 }

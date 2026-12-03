@@ -22,6 +22,17 @@ func New(q *storegen.Queries, pool *db.Pool) *Store {
 	return &Store{q: q, pool: pool}
 }
 
+// WithTx returns a Store bound to the given transaction, so that multiple
+// store operations run atomically within the transaction.
+func (s *Store) WithTx(tx *sql.Tx) StoreInterface {
+	return &Store{q: s.q.WithTx(tx), pool: s.pool}
+}
+
+// BeginTx starts a new transaction on the store's connection pool.
+func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	return s.pool.StdlibDB.BeginTx(ctx, nil)
+}
+
 // GetUserByNormalizedEmail retrieves a user by normalized email.
 func (s *Store) GetUserByNormalizedEmail(ctx context.Context, email string) (storegen.User, error) {
 	row, err := s.q.GetUserByNormalizedEmail(ctx, email)
@@ -358,6 +369,25 @@ func (s *Store) UpdateUser(ctx context.Context, userID uuid.UUID, name string) e
 // UpdateSessionType upgrades all temporary sessions for a user to full.
 func (s *Store) UpdateSessionType(ctx context.Context, userID uuid.UUID) error {
 	return s.q.UpdateSessionType(ctx, userID)
+}
+
+// UpdateSession updates all temporary sessions for a user: active school,
+// session type, and expiry.
+func (s *Store) UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error {
+	return s.q.UpdateSession(ctx, storegen.UpdateSessionParams{
+		ActiveSchoolID: activeSchoolID,
+		SessionType:    sessionType,
+		ExpiresAt:      expiresAt,
+		UserID:         userID,
+	})
+}
+
+// RevokeSession marks a session as revoked by token hash.
+func (s *Store) RevokeSession(ctx context.Context, tokenHash []byte, reason string) error {
+	return s.q.RevokeSession(ctx, storegen.RevokeSessionParams{
+		RevocationReason: sql.NullString{String: reason, Valid: true},
+		TokenHash:        tokenHash,
+	})
 }
 
 // GetSessionByTokenHash retrieves a session by its token hash.

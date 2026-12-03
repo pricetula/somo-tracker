@@ -27,9 +27,19 @@ type StoreInterface interface {
 	UpdateOrganization(ctx context.Context, orgID uuid.UUID, name string) error
 	UpdateUser(ctx context.Context, userID uuid.UUID, name string) error
 	UpdateSessionType(ctx context.Context, userID uuid.UUID) error
+	// UpdateSession updates all temporary sessions for a user: active school,
+	// session type, and expiry.
+	UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error
+	// RevokeSession marks a session as revoked by token hash.
+	RevokeSession(ctx context.Context, tokenHash []byte, reason string) error
 	GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (storegen.Session, error)
 	GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.School, error)
 	CreateSession(ctx context.Context, tokenHash []byte, userID, orgID uuid.UUID, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time) (storegen.Session, error)
+	// WithTx returns a StoreInterface bound to the given transaction, so that
+	// multiple store operations can run atomically.
+	WithTx(tx *sql.Tx) StoreInterface
+	// BeginTx starts a new transaction on the store's connection pool.
+	BeginTx(ctx context.Context) (*sql.Tx, error)
 	// InvalidateChallengesByEmail marks all unused challenges for an email as used.
 	InvalidateChallengesByEmail(ctx context.Context, emailNormalized string) error
 	// IncrementChallengeAttempt atomically increments the attempt counter.

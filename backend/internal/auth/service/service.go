@@ -353,39 +353,82 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 // Onboard completes organization onboarding: sets org name, school name,
 // user name, marks onboarding complete, and upgrades the session from
 // temporary to full.
-func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, orgName, schoolName, userName string, countryID, educationSystemID uuid.NullUUID) error {
+// Onboard completes organization onboarding: sets org name, school name,
+// user name, marks onboarding complete, and upgrades the session from
+// temporary to full. All mutations run in a single transaction; the old
+// temporary session is revoked and a new full session is created with the
+// active school set and an extended expiry (session token rotation on
+// privilege elevation).
+func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldTokenHash []byte, orgName, schoolName, userName string, countryID, educationSystemID uuid.NullUUID) (string, error) {
+	// Begin a transaction so all onboarding mutations are atomic.
+	tx, err := s.store.BeginTx(ctx)
+	if err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", err)
+	}
+	// Rollback returns an error if the transaction was already committed,
+	// which is safe to ignore. Guard against nil tx (e.g. in tests).
+	if tx != nil {
+		defer func() { _ = tx.Rollback() }()
+	}
+
+	// All subsequent store operations run within the transaction.
+	txStore := s.store.WithTx(tx)
+
 	// Update organization name and mark onboarding complete
-	if err := s.store.UpdateOrganization(ctx, orgID, orgName); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "update organization", err)
+	if err := txStore.UpdateOrganization(ctx, orgID, orgName); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "update organization", err)
 	}
 
 	// Update user name
-	if err := s.store.UpdateUser(ctx, userID, userName); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "update user", err)
+	if err := txStore.UpdateUser(ctx, userID, userName); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "update user", err)
 	}
 
 	// Create school
-	school, err := s.store.CreateSchool(ctx, orgID, schoolName, countryID, educationSystemID)
+	school, err := txStore.CreateSchool(ctx, orgID, schoolName, countryID, educationSystemID)
 	if err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "create school", err)
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "create school", err)
 	}
 
 	// Add the user as an owner of the new school
-	if _, err := s.store.CreateUserSchool(ctx, orgID, userID, school.ID); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "add user to school", err)
+	if _, err := txStore.CreateUserSchool(ctx, orgID, userID, school.ID); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "add user to school", err)
 	}
 
-	// Seed per-school configuration if education system is specified
-	if educationSystemID.Valid {
-		if err := s.store.SeedSchoolConfig(ctx, school.ID, educationSystemID.UUID); err != nil {
-			return apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
+	// Revoke the old temporary session (token rotation on privilege elevation)
+	if err := txStore.RevokeSession(ctx, oldTokenHash, "onboarded"); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "revoke old session", err)
+	}
+
+	// Generate a new session token for the upgraded full session
+	rawToken, err := generateSessionToken()
+	if err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "generate session token", err)
+	}
+	tokenHash := HashToken(rawToken)
+
+	// Extended expiry for full session
+	sessionTTL := s.cfg.SessionAbsoluteTimeout()
+	expiresAt := time.Now().Add(sessionTTL)
+
+	// Create new full session with active school set
+	if _, err := txStore.CreateSession(ctx, tokenHash, userID, orgID, uuid.NullUUID{UUID: school.ID, Valid: true}, "full", expiresAt); err != nil {
+		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "create session", err)
+	}
+
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
 		}
 	}
 
-	// Upgrade all temporary sessions for this user to full
-	if err := s.store.UpdateSessionType(ctx, userID); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "upgrade session", err)
+	// Seed per-school configuration if education system is specified.
+	// Idempotent: safe to re-run; uses its own transaction.
+	if educationSystemID.Valid {
+		if err := s.store.SeedSchoolConfig(ctx, school.ID, educationSystemID.UUID); err != nil {
+			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
+		}
 	}
 
-	return nil
+	return rawToken, nil
 }

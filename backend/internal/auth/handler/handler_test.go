@@ -156,13 +156,27 @@ func (m *mockCodeSender) SendCode(ctx context.Context, email, code string) error
 // mockLimiter implements ratelimit.Limiter for testing.
 type mockLimiter struct {
 	allowFunc func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error)
+	calls     []string // keys passed to Allow, in order
 }
 
 func (m *mockLimiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error) {
+	m.calls = append(m.calls, key)
 	if m.allowFunc != nil {
 		return m.allowFunc(ctx, key, limit, window)
 	}
 	return ratelimit.Decision{Allowed: true, Remaining: 10, Limit: 10}, nil
+}
+
+// globalBudgetCalls returns the number of times Allow was invoked with the
+// global OTP send-budget key.
+func (m *mockLimiter) globalBudgetCalls() int {
+	n := 0
+	for _, k := range m.calls {
+		if strings.Contains(k, "send_budget") {
+			n++
+		}
+	}
+	return n
 }
 
 // Ensure mockLimiter satisfies ratelimit.Limiter.
@@ -488,6 +502,73 @@ func TestRequestOTP_RateLimitIP(t *testing.T) {
 	assert.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "rate_limited", m["code"])
+}
+
+// TestRequestOTP_MissingTurnstile_DoesNotConsumeSendBudget verifies that a
+// request without a Turnstile token is rejected before the global send
+// budget is consumed (BACKEND-002).
+func TestRequestOTP_MissingTurnstile_DoesNotConsumeSendBudget(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	body := `{"email":"user@example.com"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "global send budget must not be consumed without a Turnstile token")
+}
+
+// TestRequestOTP_InvalidEmail_DoesNotConsumeSendBudget verifies that an
+// invalid email is rejected before the global send budget is consumed.
+func TestRequestOTP_InvalidEmail_DoesNotConsumeSendBudget(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	body := `{"email":"not-an-email","turnstile_token":"valid-token"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Equal(t, 0, rl.globalBudgetCalls(), "global send budget must not be consumed for an invalid email")
+}
+
+// TestRequestOTP_ValidRequest_ConsumesSendBudgetOnce verifies that a valid
+// request consumes the global send budget exactly once.
+func TestRequestOTP_ValidRequest_ConsumesSendBudgetOnce(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+	h := newTestHandler(ts, rl, kb)
+	app := setupApp(t, h)
+
+	body := `{"email":"user@example.com","turnstile_token":"valid-token"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, 1, rl.globalBudgetCalls(), "global send budget must be consumed exactly once for a valid request")
 }
 
 // TestOnboard_MissingSession tests that onboarding requires a session cookie.

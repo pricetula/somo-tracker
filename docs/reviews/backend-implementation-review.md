@@ -6,8 +6,8 @@
 |---|---|
 | Review ID | BACKEND-REVIEW-2026-12-03 |
 | Date | 2026-12-03 |
-| Reviewed branch | `fix/seed-school-config-idempotent` |
-| Reviewed commit | `a155d788` |
+| Reviewed branch | `fix/auth-otp-turnstile-before-budget` (PR #242, merged into develop pending) |
+| Reviewed commit | `80e4798b` (merge of `develop` + BACKEND-002 fix) |
 | Scope | `backend/`, PostgreSQL migrations, OpenAPI output, backend-related ADRs/specs |
 | Reviewer | pi-agent |
 | Status | **Open — release-blocking findings remain** |
@@ -77,7 +77,7 @@ The integration-tag compile command is important because it catches integration 
 | ID | Severity | Area | Finding | Status |
 |---|---|---|---|---|
 | BACKEND-001 | Critical | Authentication | OTP challenge invalidation, attempts, and replay handling are incorrect | Open |
-| BACKEND-002 | Critical | Abuse prevention | Invalid requests can exhaust the global OTP-send budget | Open |
+| BACKEND-002 | Critical | Abuse prevention | Invalid requests can exhaust the global OTP-send budget | Addressed — PR #242 |
 | BACKEND-003 | Critical | Bot defense | `/auth/challenge` panics because bot defense receives a nil Redis client | Open |
 | BACKEND-004 | Critical | Deployment | The production image does not contain startup seed assets | Open |
 | BACKEND-005 | Critical | Onboarding | New users receive an unusable session after onboarding | Open |
@@ -172,17 +172,19 @@ The global budget is only 250 requests per day. An unauthenticated caller can se
 
 A trivial denial-of-service against the authentication flow and Brevo send budget.
 
-**Required fix**
+**Status**: Addressed — PR #242
 
-- Validate the request and verify Turnstile before consuming the OTP-send budget.
-- Use separate request-abuse counters from the provider-send budget.
-- Count a request against the send budget only after successful bot verification and email validation.
+**Fix**
 
-**Regression tests required**
+`RequestOTP` now validates the Turnstile token presence, verifies Turnstile, and validates the email **before** consuming the global OTP-send budget. Per-email and per-IP rate limits remain as separate request-abuse counters.
 
-- Missing/invalid Turnstile tokens do not consume the send budget.
-- Invalid emails do not consume the send budget.
-- Valid requests consume the budget exactly once.
+**Regression tests added**
+
+- `TestRequestOTP_MissingTurnstile_DoesNotConsumeSendBudget` — 400, budget not consumed without a Turnstile token
+- `TestRequestOTP_InvalidEmail_DoesNotConsumeSendBudget` — 400, budget not consumed for invalid email
+- `TestRequestOTP_ValidRequest_ConsumesSendBudgetOnce` — 200, budget consumed exactly once
+
+All three tests pass; verified via `go test ./...` and the pre-push hook.
 
 ---
 
@@ -812,7 +814,7 @@ Run `gofmt` across the backend and add formatting to the pre-commit/pre-push qua
 ## P0 — required before merge or release
 
 - [ ] **BACKEND-001** — Correct OTP challenge claiming, invalidation, attempt counting, and replay handling.
-- [ ] **BACKEND-002** — Verify Turnstile and validate input before consuming the OTP-send budget.
+- [x] **BACKEND-002** — Verify Turnstile and validate input before consuming the OTP-send budget. (PR #242 — open, mergeable)
 - [ ] **BACKEND-003** — Inject Redis correctly into bot defense.
 - [ ] **BACKEND-004** — Make production startup assets complete.
 - [ ] **BACKEND-005** — Make onboarding transactional and set active school plus the correct expiry.

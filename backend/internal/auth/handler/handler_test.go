@@ -352,7 +352,7 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 // setupApp creates a fiber app with auth routes mounted for testing.
 func setupApp(t *testing.T, h *Handler) *fiber.App {
 	t.Helper()
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	app.Post("/api/v1/auth/otp/request", h.RequestOTP)
 	app.Post("/api/v1/auth/otp/verify", h.VerifyOTP)
 	app.Post("/api/v1/auth/challenge", h.IssueChallenge)

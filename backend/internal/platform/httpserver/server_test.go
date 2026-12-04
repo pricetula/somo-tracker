@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/logger"
 )
 
 func TestNew_ConfiguresResourceLimits(t *testing.T) {
@@ -24,7 +25,7 @@ func TestNew_ConfiguresResourceLimits(t *testing.T) {
 		IdleTimeoutSeconds:  13,
 	}
 
-	app := New(cfg).App()
+	app := New(cfg, logger.Default()).App()
 	appConfig := app.Config()
 
 	assert.Equal(t, 2*1024*1024, appConfig.BodyLimit)
@@ -42,7 +43,7 @@ func TestNew_RejectsOversizedBody(t *testing.T) {
 		IdleTimeoutSeconds:  60,
 	}
 
-	app := New(cfg).App()
+	app := New(cfg, logger.Default()).App()
 	app.Post("/", func(c fiber.Ctx) error {
 		return c.SendStatus(fiber.StatusNoContent)
 	})
@@ -64,7 +65,7 @@ func TestNew_BodyLimitErrorUsesCanonicalEnvelope(t *testing.T) {
 		IdleTimeoutSeconds:  60,
 	}
 
-	app := New(cfg).App()
+	app := New(cfg, logger.Default()).App()
 	app.Get("/", func(c fiber.Ctx) error {
 		return fiber.ErrRequestEntityTooLarge
 	})

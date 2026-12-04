@@ -299,7 +299,7 @@ func TestHandler_GetEducationSystem_NotFound(t *testing.T) {
 }
 
 func TestHandler_ListCountries_RejectsLimitAboveMaximum(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	mockStore := new(mockEduStore)
 	h := newTestHandlerWithStore(mockStore)
 	app.Get("/api/v1/education/countries", h.ListCountries)
@@ -311,7 +311,7 @@ func TestHandler_ListCountries_RejectsLimitAboveMaximum(t *testing.T) {
 }
 
 func TestHandler_ListCountries_ForwardsPagination(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	mockStore := new(mockEduStore)
 	mockStore.On("ListCountries", mock.Anything, int32(5), int32(10)).Return([]storegen.Country{}, nil).Once()
 	h := newTestHandlerWithStore(mockStore)
@@ -324,7 +324,7 @@ func TestHandler_ListCountries_ForwardsPagination(t *testing.T) {
 }
 
 func TestHandler_UpdateSchool_RejectsMissingName(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	schoolID := uuid.New()
 	userID := uuid.New()
 
@@ -352,7 +352,7 @@ func TestHandler_UpdateSchool_RejectsMissingName(t *testing.T) {
 }
 
 func TestHandler_GetEducationSystem_RejectsInvalidUUID(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	mockStore := new(mockEduStore)
 	h := newTestHandlerWithStore(mockStore)
 	app.Get("/api/v1/education/systems/:id", h.GetEducationSystem)
@@ -379,7 +379,7 @@ func TestHandler_ListEducationSystems_ServiceError(t *testing.T) {
 }
 
 func TestHandler_ListAcademicTerms_ScopedByYear(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 
 	schoolID := uuid.New()
 	yearID := uuid.New()
@@ -414,7 +414,7 @@ func TestHandler_ListAcademicTerms_ScopedByYear(t *testing.T) {
 }
 
 func TestHandler_ListAcademicTerms_InvalidYearID(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 
 	schoolID := uuid.New()
 
@@ -435,7 +435,7 @@ func TestHandler_ListAcademicTerms_InvalidYearID(t *testing.T) {
 }
 
 func TestHandler_UpdateAcademicTerm_WrongYear(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 
 	schoolID := uuid.New()
 	userID := uuid.New()
@@ -472,7 +472,7 @@ func TestHandler_UpdateAcademicTerm_WrongYear(t *testing.T) {
 }
 
 func TestHandler_UpdateAcademicTerm_InvalidYearID(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 
 	schoolID := uuid.New()
 	userID := uuid.New()

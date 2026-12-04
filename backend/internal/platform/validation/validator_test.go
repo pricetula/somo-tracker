@@ -15,6 +15,7 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/httpserver"
+	"somotracker/internal/platform/logger"
 )
 
 func TestValidator_ValidateStruct_ReturnsFieldErrors(t *testing.T) {
@@ -56,7 +57,7 @@ func TestValidator_ValidateStruct_ValidatesNestedStruct(t *testing.T) {
 }
 
 func TestValidator_BindAndValidate_RejectsMalformedBody(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	validator := New()
 
 	app.Post("/", func(c fiber.Ctx) error {
@@ -77,7 +78,7 @@ func TestValidator_BindAndValidate_RejectsMalformedBody(t *testing.T) {
 }
 
 func TestValidator_BindAndValidate_RejectsNonJSONContentType(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	validator := New()
 
 	app.Post("/", func(c fiber.Ctx) error {
@@ -98,7 +99,7 @@ func TestValidator_BindAndValidate_RejectsNonJSONContentType(t *testing.T) {
 }
 
 func TestValidator_BindAndValidateList_EnforcesItemCaps(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	validator := New()
 
 	app.Post("/", func(c fiber.Ctx) error {
@@ -140,7 +141,7 @@ func TestValidator_ValidateStruct_NumberTag(t *testing.T) {
 }
 
 func TestValidator_Pagination(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	validator := New()
 
 	app.Get("/", func(c fiber.Ctx) error {
@@ -173,7 +174,7 @@ func TestValidator_Pagination(t *testing.T) {
 }
 
 func TestValidator_UUIDParam(t *testing.T) {
-	app := httpserver.New(&config.Config{CORSOrigins: "*"}).App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	validator := New()
 
 	app.Get("/:id", func(c fiber.Ctx) error {

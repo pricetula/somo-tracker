@@ -394,13 +394,9 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		case botdefense.RiskLevelHigh:
 			// Require WebAuthn or defer - for now return challenge required
 			h.log.Warn("high risk level - step-up required", "score", riskScore)
-			return c.Status(http.StatusPreconditionRequired).JSON(fiber.Map{
-				"code":    "challenge_required",
-				"message": "Additional verification required",
-				"challenge": fiber.Map{
-					"type":    "webauthn",
-					"message": "Please use your passkey to continue",
-				},
+			return apperr.New(apperr.CHALLENGE_REQUIRED, "additional verification required").WithDetails(fiber.Map{
+				"type":    "webauthn",
+				"message": "Please use your passkey to continue",
 			})
 		case botdefense.RiskLevelMedium:
 			// Increase PoW difficulty or require interactive challenge

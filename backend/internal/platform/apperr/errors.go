@@ -9,17 +9,18 @@ import (
 type Code string
 
 const (
-	INVALID_REQUEST   Code = "invalid_request"
-	INVALID_EMAIL     Code = "invalid_email"
-	INVALID_TOKEN     Code = "invalid_token"
-	INTERNAL_ERROR    Code = "internal_error"
-	BAD_GATEWAY       Code = "bad_gateway"
-	RATE_LIMITED      Code = "rate_limited"
-	UNAUTHENTICATED   Code = "unauthenticated"
-	FORBIDDEN         Code = "forbidden"
-	NOT_FOUND         Code = "not_found"
-	CONFLICT          Code = "conflict"
-	VALIDATION_FAILED Code = "validation_failed"
+	INVALID_REQUEST    Code = "invalid_request"
+	INVALID_EMAIL      Code = "invalid_email"
+	INVALID_TOKEN      Code = "invalid_token"
+	INTERNAL_ERROR     Code = "internal_error"
+	BAD_GATEWAY        Code = "bad_gateway"
+	RATE_LIMITED       Code = "rate_limited"
+	CHALLENGE_REQUIRED Code = "challenge_required"
+	UNAUTHENTICATED    Code = "unauthenticated"
+	FORBIDDEN          Code = "forbidden"
+	NOT_FOUND          Code = "not_found"
+	CONFLICT           Code = "conflict"
+	VALIDATION_FAILED  Code = "validation_failed"
 )
 
 // Error is a typed application error with a stable code.
@@ -29,11 +30,19 @@ type Error struct {
 	Err     error // wrapped cause
 	// Errors carries field-level validation errors (field -> messages).
 	Errors map[string][]string
+	// Details carries endpoint-specific structured data, such as a proof-of-work challenge.
+	Details any
 }
 
 // WithErrors attaches field-level validation errors to the error.
 func (e *Error) WithErrors(errors map[string][]string) *Error {
 	e.Errors = errors
+	return e
+}
+
+// WithDetails attaches endpoint-specific structured data to the error.
+func (e *Error) WithDetails(details any) *Error {
+	e.Details = details
 	return e
 }
 

@@ -2,7 +2,7 @@ package httpserver
 
 import (
 	"context"
-	"log/slog"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +14,7 @@ import (
 
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
 )
 
@@ -21,11 +22,12 @@ import (
 type Server struct {
 	app *fiber.App
 	cfg *config.Config
+	log *logger.Logger
 }
 
 // New creates a Fiber server with default middleware.
 // Uses the validated config for CORS origins instead of reading env directly.
-func New(cfg *config.Config) *Server {
+func New(cfg *config.Config, log *logger.Logger) *Server {
 	app := fiber.New(fiber.Config{
 		BodyLimit:    cfg.BodyLimitMB * 1024 * 1024,
 		ReadTimeout:  time.Duration(cfg.ReadTimeoutSeconds) * time.Second,
@@ -35,7 +37,8 @@ func New(cfg *config.Config) *Server {
 			code := http.StatusInternalServerError
 			appCode := apperr.INTERNAL_ERROR
 			message := "internal error"
-			fieldErrors := map[string][]string(nil)
+			fieldErrors := map[string][]string{}
+			var appErr *apperr.Error
 
 			if e, ok := err.(*fiber.Error); ok {
 				code = e.Code
@@ -47,12 +50,14 @@ func New(cfg *config.Config) *Server {
 						"body": {"must not exceed the configured size limit"},
 					}
 				}
-			} else if appErr, ok := err.(*apperr.Error); ok {
+			} else if errors.As(err, &appErr) {
 				switch appErr.Code {
 				case apperr.INVALID_REQUEST, apperr.INVALID_EMAIL:
 					code = http.StatusBadRequest
 				case apperr.RATE_LIMITED:
 					code = http.StatusTooManyRequests
+				case apperr.CHALLENGE_REQUIRED:
+					code = http.StatusPreconditionRequired
 				case apperr.UNAUTHENTICATED:
 					code = http.StatusUnauthorized
 				case apperr.FORBIDDEN:
@@ -72,7 +77,9 @@ func New(cfg *config.Config) *Server {
 				}
 				appCode = appErr.Code
 				message = appErr.Message
-				fieldErrors = appErr.Errors
+				if appErr.Errors != nil {
+					fieldErrors = appErr.Errors
+				}
 			}
 
 			requestID := ""
@@ -85,19 +92,20 @@ func New(cfg *config.Config) *Server {
 			response := fiber.Map{
 				"code":    appCode,
 				"message": message,
+				"errors":  fieldErrors,
+			}
+			if appErr != nil && appErr.Details != nil {
+				response["details"] = appErr.Details
 			}
 			if requestID != "" {
 				response["request_id"] = requestID
-			}
-			if len(fieldErrors) > 0 {
-				response["errors"] = fieldErrors
 			}
 
 			statusStr := strconv.Itoa(code)
 			metrics.RecordHTTPError(c.Method(), c.Path(), statusStr, string(appCode))
 			metrics.RecordHTTPRequest(c.Method(), c.Path(), statusStr, string(appCode))
 
-			slog.Error("request failed", "err", err, "path", c.Path(), "status", code, "request_id", requestID)
+			log.Error(c.Context(), err, "request failed", "path", c.Path(), "status", code, "request_id", requestID)
 
 			return c.Status(code).JSON(response)
 		},
@@ -111,7 +119,7 @@ func New(cfg *config.Config) *Server {
 		AllowCredentials: cfg.CORSOrigins != "" && cfg.CORSOrigins != "*",
 	}))
 
-	return &Server{app: app, cfg: cfg}
+	return &Server{app: app, cfg: cfg, log: log}
 }
 
 // App returns the underlying Fiber app.

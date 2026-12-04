@@ -85,7 +85,7 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	// HTTP server
-	server := httpserver.New(cfg)
+	server := httpserver.New(cfg, log)
 
 	// Brevo email sender
 	codeSender := brevo.New(cfg.BrevoAPIKey, cfg.BrevoSenderEmail, cfg.BrevoSenderName)
@@ -207,21 +207,46 @@ func (a *App) Start(ctx context.Context) error {
 	edu := api.Group("/education")
 	a.eduHdl.RegisterRoutes(edu)
 
+	// /livez reports process liveness.
+	app.Get("/livez", func(c fiber.Ctx) error {
+		return c.Status(http.StatusOK).JSON(fiber.Map{
+			"code":    "ok",
+			"message": "live",
+			"errors":  map[string][]string{},
+		})
+	})
+
 	// Health check (exempt from auth)
 	app.Get("/healthz", func(c fiber.Ctx) error {
-		return c.SendString("OK")
+		return c.Status(http.StatusOK).JSON(fiber.Map{
+			"code":    "ok",
+			"message": "healthy",
+			"errors":  map[string][]string{},
+		})
 	})
 
 	app.Get("/readyz", func(c fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		if err := a.dbPool.Ping(ctx); err != nil {
-			return c.Status(http.StatusServiceUnavailable).SendString("DB not ready")
+			return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{
+				"code":    "service_unavailable",
+				"message": "database not ready",
+				"errors":  map[string][]string{},
+			})
 		}
 		if err := a.redis.Client.Ping(ctx).Err(); err != nil {
-			return c.Status(http.StatusServiceUnavailable).SendString("Redis not ready")
+			return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{
+				"code":    "service_unavailable",
+				"message": "redis not ready",
+				"errors":  map[string][]string{},
+			})
 		}
-		return c.SendString("Ready")
+		return c.Status(http.StatusOK).JSON(fiber.Map{
+			"code":    "ok",
+			"message": "ready",
+			"errors":  map[string][]string{},
+		})
 	})
 
 	// Prometheus metrics endpoint

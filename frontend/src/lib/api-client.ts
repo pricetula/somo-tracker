@@ -27,8 +27,7 @@ export async function apiRequest(
   path: string,
   init: RequestInit = {},
   req?: Request,
-): Promise<Response> {
-  const apiUrl = process.env.API_URL;
+): Promise<Response> {  const apiUrl = process.env.API_URL;
   if (!apiUrl) {
     throw new Error("API_URL is not configured");
   }
@@ -60,6 +59,15 @@ export async function apiRequest(
   if (cookieParts.length) {
     headers["Cookie"] =
       `${headers["Cookie"] ?? ""} ${cookieParts.join("; ")}`.trim();
+  }
+
+  // The API rejects requests that lack the BFF service credential. The secret
+  // stays server-side: this module is only imported by route handlers.
+  // It is omitted when unset so operational endpoints that the API exempts
+  // from the check (such as /readyz) still work locally.
+  const bffServiceSecret = process.env.BFF_SERVICE_SECRET;
+  if (bffServiceSecret) {
+    headers["X-BFF-Service-Secret"] = bffServiceSecret;
   }
 
   const method = init.method ?? "GET";
@@ -99,4 +107,22 @@ export async function apiRequest(
     statusText: res.statusText,
     headers: responseHeaders,
   });
+}
+
+/**
+ * proxyBodyInit builds the RequestInit for a mutating proxy request, forwarding
+ * the incoming body and content type unchanged to the backend.
+ */
+export async function proxyBodyInit(
+  req: Request,
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+): Promise<RequestInit> {
+  return {
+    method,
+    body: await req.arrayBuffer(),
+    headers: {
+      "Content-Type":
+        req.headers.get("content-type") ?? "application/json",
+    },
+  };
 }

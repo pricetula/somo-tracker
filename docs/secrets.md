@@ -37,6 +37,7 @@ All configuration is injected by **Doppler** at runtime. Nothing is read from th
 | `TURNSTILE_SITE_KEY`  | Yes (if enabled) | `0x...`                 | Turnstile site key for client-side widget |
 | `NODE_ENV`            | Yes              | `development`           | Node environment                          |
 | `SESSION_COOKIE_NAME` | Yes              | `session`               | Must match backend                        |
+| `BFF_SERVICE_SECRET` | Yes              | `local-dev-secret`      | BFF→API credential; must match backend    |
 | `APP_ENV`             | Yes              | `development`           | Must match backend                        |
 | `HOSTNAME`            | Yes              | `0.0.0.0`               | Hostname for Next.js                      |
 | `PORT`                | Yes              | `3000`                  | Frontend port                             |

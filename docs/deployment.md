@@ -18,6 +18,7 @@
   - `API_URL` → `https://api.somotracker.com`
   - `APP_URL` → `https://app.somotracker.com`
   - `SESSION_COOKIE_NAME` → `__Host-session`
+  - `BFF_SERVICE_SECRET` → must match the backend value
   - `APP_ENV` → `production`
   - `NODE_ENV` → `production`
   - `PORT` → `3000`
@@ -35,6 +36,7 @@
   - `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`
   - `EMAIL_HMAC_KEY`
   - `SESSION_COOKIE_NAME` → `__Host-session`
+  - `BFF_SERVICE_SECRET` → must match the frontend value
   - `TURNSTILE_SECRET_KEY`
   - `TURNSTILE_EXPECTED_HOST` → `api.somotracker.com`
   - `CORS_ORIGINS` → `https://app.somotracker.com`

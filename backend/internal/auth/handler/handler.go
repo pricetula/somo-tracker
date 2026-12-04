@@ -21,6 +21,7 @@ import (
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/turnstile"
+	"somotracker/internal/platform/validation"
 )
 
 // Handler is the HTTP handler for the auth domain.
@@ -32,6 +33,7 @@ type Handler struct {
 	rateLimiter          ratelimit.Limiter
 	keyBuilder           ratelimit.KeyBuilder
 	botDefense           *botdefense.BotDefenseManager
+	validator            *validation.Validator
 	sessionCookieName    string
 	onboardingCookieName string
 }
@@ -71,6 +73,9 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		cfg.RateLimitCriticalBudgetPct,
 	)
 
+	// Shared request validator.
+	val := validation.New()
+
 	log.Info(context.Background(), "auth handler initialized",
 		"session_cookie", sessionCookieName,
 		"onboarding_cookie", onboardingCookieName,
@@ -89,6 +94,7 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		rateLimiter:          rateLimiter,
 		keyBuilder:           keyBuilder,
 		botDefense:           botDefense,
+		validator:            val,
 		sessionCookieName:    sessionCookieName,
 		onboardingCookieName: onboardingCookieName,
 	}
@@ -105,16 +111,16 @@ func deriveOnboardingCookieName(sessionCookieName string) string {
 
 // RequestOTPRequest is the request body for POST /api/v1/auth/otp/request.
 type RequestOTPRequest struct {
-	Email          string       `json:"email" validate:"required,email"`
-	TurnstileToken string       `json:"turnstile_token" validate:"required"`
-	PowSolution    *PowSolution `json:"pow_solution,omitempty"`
+	Email          string       `json:"email" validate:"required,email,max=254"`
+	TurnstileToken string       `json:"turnstile_token" validate:"required,max=2048"`
+	PowSolution    *PowSolution `json:"pow_solution,omitempty" validate:"omitempty"`
 	HoneypotField  string       `json:"-"` // Hidden field, not in JSON
 }
 
 // PowSolution represents a Proof-of-Work solution.
 type PowSolution struct {
-	ChallengeID string `json:"challenge_id"`
-	Nonce       string `json:"nonce"`
+	ChallengeID string `json:"challenge_id" validate:"required,uuid"`
+	Nonce       string `json:"nonce" validate:"required,max=128"`
 }
 
 // RequestOTPResponse is the response body.
@@ -127,7 +133,7 @@ type RequestOTPResponse struct {
 // VerifyOTPRequest is the request body for POST /api/v1/auth/otp/verify.
 type VerifyOTPRequest struct {
 	ChallengeID string `json:"challenge_id" validate:"required,uuid"`
-	Code        string `json:"code" validate:"required,len=6"`
+	Code        string `json:"code" validate:"required,len=6,numeric"`
 }
 
 // VerifyOTPResponse is the response body.
@@ -141,8 +147,8 @@ type VerifyOTPResponse struct {
 // ChallengeRequest is the request body for POST /api/v1/auth/challenge.
 type ChallengeRequest struct {
 	Action       string `json:"action" validate:"required,oneof=otp_request onboard"`
-	EmailHash    string `json:"email_hash" validate:"required"`
-	ClientSubnet string `json:"client_subnet" validate:"required"`
+	EmailHash    string `json:"email_hash" validate:"required,max=128"`
+	ClientSubnet string `json:"client_subnet" validate:"required,max=64"`
 }
 
 // ChallengeResponse is the response body for challenge issuance.
@@ -158,12 +164,12 @@ type ChallengeResponse struct {
 
 // OnboardRequest is the request body for POST /api/v1/auth/onboard.
 type OnboardRequest struct {
-	OrganizationName  string       `json:"organization_name" validate:"required"`
-	SchoolName        string       `json:"school_name" validate:"required"`
-	UserName          string       `json:"user_name" validate:"required"`
+	OrganizationName  string       `json:"organization_name" validate:"required,max=255"`
+	SchoolName        string       `json:"school_name" validate:"required,max=255"`
+	UserName          string       `json:"user_name" validate:"required,max=255"`
 	CountryID         string       `json:"country_id,omitempty" validate:"omitempty,uuid"`
 	EducationSystemID string       `json:"education_system_id,omitempty" validate:"omitempty,uuid"`
-	PowSolution       *PowSolution `json:"pow_solution,omitempty"`
+	PowSolution       *PowSolution `json:"pow_solution,omitempty" validate:"omitempty"`
 	HoneypotField     string       `json:"-"`
 }
 
@@ -188,8 +194,8 @@ type SessionResponse struct {
 // @Router       /api/v1/auth/otp/request [post]
 func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	var req RequestOTPRequest
-	if err := c.Bind().Body(&req); err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid request body")
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
+		return err
 	}
 
 	normalizedEmail := ratelimit.NormalizeEmail(req.Email)
@@ -452,8 +458,8 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 // @Router       /api/v1/auth/challenge [post]
 func (h *Handler) IssueChallenge(c fiber.Ctx) error {
 	var req ChallengeRequest
-	if err := c.Bind().Body(&req); err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid request body")
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
+		return err
 	}
 
 	if h.botDefense == nil {
@@ -497,8 +503,8 @@ func (h *Handler) IssueChallenge(c fiber.Ctx) error {
 // @Router       /api/v1/auth/otp/verify [post]
 func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 	var req VerifyOTPRequest
-	if err := c.Bind().Body(&req); err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid request body")
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
+		return err
 	}
 
 	challengeID, err := uuid.Parse(req.ChallengeID)
@@ -565,8 +571,8 @@ func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 // @Router       /api/v1/auth/onboard [post]
 func (h *Handler) Onboard(c fiber.Ctx) error {
 	var req OnboardRequest
-	if err := c.Bind().Body(&req); err != nil {
-		return apperr.New(apperr.INVALID_REQUEST, "invalid request body")
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
+		return err
 	}
 
 	// Read session token from cookie

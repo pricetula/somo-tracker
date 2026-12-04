@@ -103,9 +103,9 @@ type EducationSystemListItemResponse struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-// ListCountries returns all countries.
-func (s *Service) ListCountries(ctx context.Context) (CountryListResponse, error) {
-	countries, err := s.store.ListCountries(ctx)
+// ListCountries returns a page of countries.
+func (s *Service) ListCountries(ctx context.Context, limit, offset int32) (CountryListResponse, error) {
+	countries, err := s.store.ListCountries(ctx, limit, offset)
 	if err != nil {
 		s.log.Error(ctx, err, "list countries failed")
 		return CountryListResponse{}, apperr.New(apperr.INTERNAL_ERROR, "list countries failed")
@@ -127,33 +127,28 @@ func (s *Service) ListCountries(ctx context.Context) (CountryListResponse, error
 }
 
 // GetEducationSystem returns a single education system with all its details.
-func (s *Service) GetEducationSystem(ctx context.Context, id string) (EducationSystemResponse, error) {
-	systemID, err := uuid.Parse(id)
-	if err != nil {
-		return EducationSystemResponse{}, apperr.New(apperr.INVALID_REQUEST, "invalid education system ID")
-	}
-
+func (s *Service) GetEducationSystem(ctx context.Context, systemID uuid.UUID) (EducationSystemResponse, error) {
 	system, err := s.store.GetEducationSystem(ctx, systemID)
 	if err != nil {
-		s.log.Error(ctx, err, "get education system failed", "id", id)
+		s.log.Error(ctx, err, "get education system failed", "id", systemID)
 		return EducationSystemResponse{}, apperr.New(apperr.NOT_FOUND, "education system not found")
 	}
 
 	levels, err := s.store.ListEducationSystemLevels(ctx, systemID)
 	if err != nil {
-		s.log.Error(ctx, err, "list education system levels failed", "id", id)
+		s.log.Error(ctx, err, "list education system levels failed", "id", systemID)
 		return EducationSystemResponse{}, apperr.New(apperr.INTERNAL_ERROR, "list levels failed")
 	}
 
 	bands, err := s.store.ListEducationSystemGradingBands(ctx, systemID)
 	if err != nil {
-		s.log.Error(ctx, err, "list grading bands failed", "id", id)
+		s.log.Error(ctx, err, "list grading bands failed", "id", systemID)
 		return EducationSystemResponse{}, apperr.New(apperr.INTERNAL_ERROR, "list grading bands failed")
 	}
 
 	subjects, err := s.store.ListEducationSystemSubjects(ctx, systemID)
 	if err != nil {
-		s.log.Error(ctx, err, "list subjects failed", "id", id)
+		s.log.Error(ctx, err, "list subjects failed", "id", systemID)
 		return EducationSystemResponse{}, apperr.New(apperr.INTERNAL_ERROR, "list subjects failed")
 	}
 
@@ -215,9 +210,9 @@ func (s *Service) GetEducationSystem(ctx context.Context, id string) (EducationS
 	return resp, nil
 }
 
-// ListEducationSystems returns all education systems.
-func (s *Service) ListEducationSystems(ctx context.Context) (EducationSystemListResponse, error) {
-	systems, err := s.store.ListEducationSystems(ctx)
+// ListEducationSystems returns a page of education systems.
+func (s *Service) ListEducationSystems(ctx context.Context, limit, offset int32) (EducationSystemListResponse, error) {
+	systems, err := s.store.ListEducationSystems(ctx, limit, offset)
 	if err != nil {
 		s.log.Error(ctx, err, "list education systems failed")
 		return EducationSystemListResponse{}, apperr.New(apperr.INTERNAL_ERROR, "list education systems failed")
@@ -331,9 +326,9 @@ type AcademicTermResponse struct {
 	CreatedAt      time.Time `json:"created_at"`
 }
 
-// GetSchools returns all schools for the current user.
-func (s *Service) GetSchools(ctx context.Context, userID uuid.UUID) (SchoolListResponse, error) {
-	schools, err := s.store.GetSchoolsByUser(ctx, userID)
+// GetSchools returns a page of schools for the current user.
+func (s *Service) GetSchools(ctx context.Context, userID uuid.UUID, limit, offset int32) (SchoolListResponse, error) {
+	schools, err := s.store.ListSchoolsByUser(ctx, userID, limit, offset)
 	if err != nil {
 		s.log.Error(ctx, err, "get schools by user failed")
 		return SchoolListResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get schools failed")
@@ -423,7 +418,11 @@ func (s *Service) GetSchoolConfig(ctx context.Context, schoolID uuid.UUID) (Scho
 		}
 	}
 
-	subjects, err := s.store.GetSchoolSubjects(ctx, schoolID)
+	// The composite school-config response is capped by the configured maximum
+	// page size so a school with an unbounded number of subjects cannot blow up
+	// the response payload.
+	configLimit := int32(s.cfg.MaxPageSize)
+	subjects, err := s.store.ListSchoolSubjects(ctx, schoolID, configLimit, 0)
 	if err != nil {
 		return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get subjects failed")
 	}
@@ -441,7 +440,7 @@ func (s *Service) GetSchoolConfig(ctx context.Context, schoolID uuid.UUID) (Scho
 		}
 	}
 
-	years, err := s.store.ListAcademicYears(ctx, schoolID)
+	years, err := s.store.ListAcademicYearsPage(ctx, schoolID, configLimit, 0)
 	if err != nil {
 		return SchoolConfigResponse{}, apperr.New(apperr.INTERNAL_ERROR, "get academic years failed")
 	}
@@ -511,38 +510,38 @@ func (s *Service) UpdateSchoolSubjects(ctx context.Context, schoolID uuid.UUID, 
 
 // GradingBandInput represents input for creating/updating a grading band.
 type GradingBandInput struct {
-	ID          string  `json:"id"`
-	Grade       string  `json:"grade"`
-	ScaleType   string  `json:"scale_type"`
-	RubricLevel *string `json:"rubric_level,omitempty"`
-	MinScore    string  `json:"min_score"`
-	MaxScore    string  `json:"max_score"`
-	SortOrder   int32   `json:"sort_order"`
+	ID          string  `json:"id" validate:"omitempty,uuid"`
+	Grade       string  `json:"grade" validate:"required,max=64"`
+	ScaleType   string  `json:"scale_type" validate:"required,oneof=percentage rubric,max=64"`
+	RubricLevel *string `json:"rubric_level,omitempty" validate:"omitempty,max=128"`
+	MinScore    string  `json:"min_score" validate:"required,number,max=32"`
+	MaxScore    string  `json:"max_score" validate:"required,number,max=32"`
+	SortOrder   int32   `json:"sort_order" validate:"gte=0,lte=1000"`
 }
 
 // SchoolSubjectInput represents input for creating/updating a school subject.
 type SchoolSubjectInput struct {
-	ID               string `json:"id"`
-	EducationLevelID string `json:"education_level_id"`
-	Code             string `json:"code"`
-	Name             string `json:"name"`
+	ID               string `json:"id" validate:"omitempty,uuid"`
+	EducationLevelID string `json:"education_level_id" validate:"required,uuid"`
+	Code             string `json:"code" validate:"required,max=64"`
+	Name             string `json:"name" validate:"required,max=255"`
 	IsCompulsory     bool   `json:"is_compulsory"`
 	IsActive         bool   `json:"is_active"`
 }
 
 // AcademicYearInput represents input for creating/updating an academic year.
 type AcademicYearInput struct {
-	YearLabel string `json:"year_label"`
-	StartDate string `json:"start_date"`
-	EndDate   string `json:"end_date"`
+	YearLabel string `json:"year_label" validate:"required"`
+	StartDate string `json:"start_date" validate:"required"`
+	EndDate   string `json:"end_date" validate:"required"`
 	IsActive  bool   `json:"is_active"`
 }
 
 // AcademicTermInput represents input for creating/updating an academic term.
 type AcademicTermInput struct {
-	TermName  string `json:"term_name"`
-	StartDate string `json:"start_date"`
-	EndDate   string `json:"end_date"`
+	TermName  string `json:"term_name" validate:"required"`
+	StartDate string `json:"start_date" validate:"required"`
+	EndDate   string `json:"end_date" validate:"required"`
 	SortOrder int32  `json:"sort_order"`
 }
 
@@ -559,9 +558,9 @@ func (s *Service) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*store
 	return s.store.GetSchoolByID(ctx, schoolID)
 }
 
-// GetSchoolSubjects returns all active subjects for a school.
-func (s *Service) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolSubject, error) {
-	return s.store.GetSchoolSubjects(ctx, schoolID)
+// GetSchoolSubjects returns a page of active subjects for a school.
+func (s *Service) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error) {
+	return s.store.ListSchoolSubjects(ctx, schoolID, limit, offset)
 }
 
 // CheckSchoolAccess verifies the authenticated user has an active membership on the active school.
@@ -576,9 +575,9 @@ func (s *Service) CheckSchoolAccess(ctx context.Context, userID, schoolID uuid.U
 	return nil
 }
 
-// ListAcademicYears returns all academic years for a school.
-func (s *Service) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error) {
-	return s.store.ListAcademicYears(ctx, schoolID)
+// ListAcademicYears returns a page of academic years for a school.
+func (s *Service) ListAcademicYears(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.AcademicYear, error) {
+	return s.store.ListAcademicYearsPage(ctx, schoolID, limit, offset)
 }
 
 // CreateAcademicYear creates a new academic year for a school.
@@ -601,9 +600,9 @@ func (s *Service) CreateAcademicTerm(ctx context.Context, schoolID, academicYear
 	return s.store.CreateAcademicTerm(ctx, schoolID, academicYearID, termName, startDate, endDate, sortOrder)
 }
 
-// ListAcademicTerms returns all academic terms for a school and year.
-func (s *Service) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID) ([]storegen.AcademicTerm, error) {
-	return s.store.ListAcademicTerms(ctx, schoolID, academicYearID)
+// ListAcademicTerms returns a page of academic terms for a school and year.
+func (s *Service) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID, limit, offset int32) ([]storegen.AcademicTerm, error) {
+	return s.store.ListAcademicTerms(ctx, schoolID, academicYearID, limit, offset)
 }
 
 // UpdateAcademicTerm updates an academic term, scoped to the given school and year.

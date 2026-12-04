@@ -280,6 +280,20 @@ const docTemplate = `{
                     "education"
                 ],
                 "summary": "List countries",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -300,6 +314,20 @@ const docTemplate = `{
                     "education"
                 ],
                 "summary": "List education systems",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -363,6 +391,20 @@ const docTemplate = `{
                     "schools"
                 ],
                 "summary": "List schools",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -383,6 +425,20 @@ const docTemplate = `{
                     "schools"
                 ],
                 "summary": "List academic years",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -508,6 +564,18 @@ const docTemplate = `{
                         "name": "yearId",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -768,6 +836,20 @@ const docTemplate = `{
                     "schools"
                 ],
                 "summary": "Get school subjects",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -846,10 +928,12 @@ const docTemplate = `{
                     ]
                 },
                 "client_subnet": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "email_hash": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 }
             }
         },
@@ -895,27 +979,35 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "organization_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "pow_solution": {
                     "$ref": "#/definitions/handler.PowSolution"
                 },
                 "school_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "user_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 }
             }
         },
         "handler.PowSolution": {
             "type": "object",
+            "required": [
+                "challenge_id",
+                "nonce"
+            ],
             "properties": {
                 "challenge_id": {
                     "type": "string"
                 },
                 "nonce": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 }
             }
         },
@@ -927,13 +1019,15 @@ const docTemplate = `{
             ],
             "properties": {
                 "email": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 254
                 },
                 "pow_solution": {
                     "$ref": "#/definitions/handler.PowSolution"
                 },
                 "turnstile_token": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 2048
                 }
             }
         },
@@ -1250,27 +1344,44 @@ const docTemplate = `{
         },
         "service.GradingBandInput": {
             "type": "object",
+            "required": [
+                "grade",
+                "max_score",
+                "min_score",
+                "scale_type"
+            ],
             "properties": {
                 "grade": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "id": {
                     "type": "string"
                 },
                 "max_score": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 32
                 },
                 "min_score": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 32
                 },
                 "rubric_level": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 },
                 "scale_type": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64,
+                    "enum": [
+                        "percentage",
+                        "rubric"
+                    ]
                 },
                 "sort_order": {
-                    "type": "integer"
+                    "type": "integer",
+                    "maximum": 1000,
+                    "minimum": 0
                 }
             }
         },
@@ -1418,9 +1529,15 @@ const docTemplate = `{
         },
         "service.SchoolSubjectInput": {
             "type": "object",
+            "required": [
+                "code",
+                "education_level_id",
+                "name"
+            ],
             "properties": {
                 "code": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "education_level_id": {
                     "type": "string"
@@ -1435,7 +1552,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 }
             }
         },

@@ -7,8 +7,10 @@ definitions:
         - onboard
         type: string
       client_subnet:
+        maxLength: 64
         type: string
       email_hash:
+        maxLength: 128
         type: string
     required:
     - action
@@ -40,12 +42,15 @@ definitions:
       education_system_id:
         type: string
       organization_name:
+        maxLength: 255
         type: string
       pow_solution:
         $ref: '#/definitions/handler.PowSolution'
       school_name:
+        maxLength: 255
         type: string
       user_name:
+        maxLength: 255
         type: string
     required:
     - organization_name
@@ -57,15 +62,21 @@ definitions:
       challenge_id:
         type: string
       nonce:
+        maxLength: 128
         type: string
+    required:
+    - challenge_id
+    - nonce
     type: object
   handler.RequestOTPRequest:
     properties:
       email:
+        maxLength: 254
         type: string
       pow_solution:
         $ref: '#/definitions/handler.PowSolution'
       turnstile_token:
+        maxLength: 2048
         type: string
     required:
     - email
@@ -277,19 +288,34 @@ definitions:
   service.GradingBandInput:
     properties:
       grade:
+        maxLength: 64
         type: string
       id:
         type: string
       max_score:
+        maxLength: 32
         type: string
       min_score:
+        maxLength: 32
         type: string
       rubric_level:
+        maxLength: 128
         type: string
       scale_type:
+        enum:
+        - percentage
+        - rubric
+        maxLength: 64
         type: string
       sort_order:
+        maximum: 1000
+        minimum: 0
         type: integer
+    required:
+    - grade
+    - max_score
+    - min_score
+    - scale_type
     type: object
   service.GradingBandResponse:
     properties:
@@ -387,6 +413,7 @@ definitions:
   service.SchoolSubjectInput:
     properties:
       code:
+        maxLength: 64
         type: string
       education_level_id:
         type: string
@@ -397,7 +424,12 @@ definitions:
       is_compulsory:
         type: boolean
       name:
+        maxLength: 255
         type: string
+    required:
+    - code
+    - education_level_id
+    - name
     type: object
   service.SchoolSubjectResponse:
     properties:
@@ -595,6 +627,15 @@ paths:
   /api/v1/education/countries:
     get:
       description: Get all countries ordered by name
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -608,6 +649,15 @@ paths:
   /api/v1/education/systems:
     get:
       description: Get all education systems with country info
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -651,6 +701,15 @@ paths:
   /api/v1/schools:
     get:
       description: Get all schools for the current user
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -664,6 +723,15 @@ paths:
   /api/v1/schools/academic-years:
     get:
       description: Get all academic years for the active school
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -749,6 +817,14 @@ paths:
         name: yearId
         required: true
         type: string
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -923,6 +999,15 @@ paths:
   /api/v1/schools/subjects:
     get:
       description: Get all active subjects for the active school
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:

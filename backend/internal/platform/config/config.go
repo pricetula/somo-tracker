@@ -89,6 +89,22 @@ type Config struct {
 	RateLimitMetricsEnabled    bool
 	RateLimitAlertsEnabled     bool
 
+	// ============ PHASE 5: Request Resource Controls ============
+	// BodyLimitMB is the maximum request body size in megabytes.
+	BodyLimitMB int
+	// ReadTimeoutSeconds is the maximum duration for reading the entire request.
+	ReadTimeoutSeconds int
+	// WriteTimeoutSeconds is the maximum duration before timing out writes of the response.
+	WriteTimeoutSeconds int
+	// IdleTimeoutSeconds is the maximum duration for keeping an idle keep-alive connection open.
+	IdleTimeoutSeconds int
+	// DefaultPageSize is the default number of items per page for list endpoints.
+	DefaultPageSize int
+	// MaxPageSize is the maximum number of items per page allowed for list endpoints.
+	MaxPageSize int
+	// MaxBatchSize is the maximum number of items accepted in a bulk request.
+	MaxBatchSize int
+
 	// Session cookie name (REQUIRED, no default). Must be "session" in dev, "__Host-session" in prod.
 	SessionCookieName string
 }
@@ -197,6 +213,15 @@ func Load() (*Config, error) {
 		RateLimitGlobalIPPerMin:    firstNonEmptyInt("RATE_LIMIT_GLOBAL_IP_PER_MIN", 0),
 		RateLimitMetricsEnabled:    firstNonEmptyBool("RATE_LIMIT_METRICS_ENABLED", true),
 		RateLimitAlertsEnabled:     firstNonEmptyBool("RATE_LIMIT_ALERTS_ENABLED", true),
+
+		// Phase 5
+		BodyLimitMB:         firstNonEmptyInt("BODY_LIMIT_MB", 0),
+		ReadTimeoutSeconds:  firstNonEmptyInt("READ_TIMEOUT_SECONDS", 0),
+		WriteTimeoutSeconds: firstNonEmptyInt("WRITE_TIMEOUT_SECONDS", 0),
+		IdleTimeoutSeconds:  firstNonEmptyInt("IDLE_TIMEOUT_SECONDS", 0),
+		DefaultPageSize:     firstNonEmptyInt("DEFAULT_PAGE_SIZE", 0),
+		MaxPageSize:         firstNonEmptyInt("MAX_PAGE_SIZE", 0),
+		MaxBatchSize:        firstNonEmptyInt("MAX_BATCH_SIZE", 0),
 
 		// REQUIRED - no default. Must be set via Doppler.
 		SessionCookieName: firstNonEmpty("SESSION_COOKIE_NAME"),
@@ -422,6 +447,33 @@ func (c *Config) validate() error {
 		if !validModes[m] {
 			missing = append(missing, fmt.Sprintf("Invalid rate limit mode: %s (must be shadow|enforce)", m))
 		}
+	}
+
+	// Request resource controls. These values are required and bounded so a
+	// malformed deployment configuration cannot disable the safeguards.
+	if c.BodyLimitMB < 1 || c.BodyLimitMB > 100 {
+		missing = append(missing, "BODY_LIMIT_MB must be 1-100")
+	}
+	if c.ReadTimeoutSeconds < 1 || c.ReadTimeoutSeconds > 300 {
+		missing = append(missing, "READ_TIMEOUT_SECONDS must be 1-300")
+	}
+	if c.WriteTimeoutSeconds < 1 || c.WriteTimeoutSeconds > 300 {
+		missing = append(missing, "WRITE_TIMEOUT_SECONDS must be 1-300")
+	}
+	if c.IdleTimeoutSeconds < 1 || c.IdleTimeoutSeconds > 600 {
+		missing = append(missing, "IDLE_TIMEOUT_SECONDS must be 1-600")
+	}
+	if c.DefaultPageSize < 1 || c.DefaultPageSize > 1000 {
+		missing = append(missing, "DEFAULT_PAGE_SIZE must be 1-1000")
+	}
+	if c.MaxPageSize < 1 || c.MaxPageSize > 1000 {
+		missing = append(missing, "MAX_PAGE_SIZE must be 1-1000")
+	}
+	if c.MaxPageSize < c.DefaultPageSize {
+		missing = append(missing, "MAX_PAGE_SIZE must be >= DEFAULT_PAGE_SIZE")
+	}
+	if c.MaxBatchSize < 1 || c.MaxBatchSize > 1000 {
+		missing = append(missing, "MAX_BATCH_SIZE must be 1-1000")
 	}
 
 	// Validate port is a valid TCP port

@@ -543,11 +543,6 @@ func (s *Store) CreateSession(ctx context.Context, tokenHash []byte, userID, org
 	}, nil
 }
 
-// GetOrganizationsByUser lists organizations a user belongs to.
-func (s *Store) GetOrganizationsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.Organization, error) {
-	return s.q.GetOrganizationsByUser(ctx, userID)
-}
-
 // GetSchoolsByUser lists schools a user has access to.
 func (s *Store) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.School, error) {
 	rows, err := s.q.GetSchoolsByUser(ctx, userID)

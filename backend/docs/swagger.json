@@ -269,6 +269,20 @@
                     "education"
                 ],
                 "summary": "List countries",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -289,6 +303,20 @@
                     "education"
                 ],
                 "summary": "List education systems",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -352,6 +380,20 @@
                     "schools"
                 ],
                 "summary": "List schools",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -372,6 +414,20 @@
                     "schools"
                 ],
                 "summary": "List academic years",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -497,6 +553,18 @@
                         "name": "yearId",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -757,6 +825,20 @@
                     "schools"
                 ],
                 "summary": "Get school subjects",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -835,10 +917,12 @@
                     ]
                 },
                 "client_subnet": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "email_hash": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 }
             }
         },
@@ -884,27 +968,35 @@
                     "type": "string"
                 },
                 "organization_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "pow_solution": {
                     "$ref": "#/definitions/handler.PowSolution"
                 },
                 "school_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "user_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 }
             }
         },
         "handler.PowSolution": {
             "type": "object",
+            "required": [
+                "challenge_id",
+                "nonce"
+            ],
             "properties": {
                 "challenge_id": {
                     "type": "string"
                 },
                 "nonce": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 }
             }
         },
@@ -916,13 +1008,15 @@
             ],
             "properties": {
                 "email": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 254
                 },
                 "pow_solution": {
                     "$ref": "#/definitions/handler.PowSolution"
                 },
                 "turnstile_token": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 2048
                 }
             }
         },
@@ -1239,27 +1333,44 @@
         },
         "service.GradingBandInput": {
             "type": "object",
+            "required": [
+                "grade",
+                "max_score",
+                "min_score",
+                "scale_type"
+            ],
             "properties": {
                 "grade": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "id": {
                     "type": "string"
                 },
                 "max_score": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 32
                 },
                 "min_score": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 32
                 },
                 "rubric_level": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 },
                 "scale_type": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64,
+                    "enum": [
+                        "percentage",
+                        "rubric"
+                    ]
                 },
                 "sort_order": {
-                    "type": "integer"
+                    "type": "integer",
+                    "maximum": 1000,
+                    "minimum": 0
                 }
             }
         },
@@ -1407,9 +1518,15 @@
         },
         "service.SchoolSubjectInput": {
             "type": "object",
+            "required": [
+                "code",
+                "education_level_id",
+                "name"
+            ],
             "properties": {
                 "code": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "education_level_id": {
                     "type": "string"
@@ -1424,7 +1541,8 @@
                     "type": "boolean"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 }
             }
         },

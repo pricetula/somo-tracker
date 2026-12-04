@@ -506,44 +506,6 @@ func (q *Queries) GetOrCreateUser(ctx context.Context, arg GetOrCreateUserParams
 	return i, err
 }
 
-const getOrganizationsByUser = `-- name: GetOrganizationsByUser :many
-SELECT o.id, o.name, o.status, o.created_at, o.updated_at, o.deleted_at, o.onboarding_completed_at
-FROM organizations o
-JOIN users u ON u.organization_id = o.id
-WHERE u.id = $1 AND u.deleted_at IS NULL AND o.deleted_at IS NULL
-`
-
-func (q *Queries) GetOrganizationsByUser(ctx context.Context, id uuid.UUID) ([]Organization, error) {
-	rows, err := q.db.QueryContext(ctx, getOrganizationsByUser, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Organization
-	for rows.Next() {
-		var i Organization
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Status,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.DeletedAt,
-			&i.OnboardingCompletedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getSchoolByID = `-- name: GetSchoolByID :one
 SELECT s.id, s.organization_id, s.name, s.country_id, s.education_system_id,
        s.school_type, s.language_of_instruction, s.registration_number,
@@ -611,51 +573,13 @@ func (q *Queries) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID)
 	return i, err
 }
 
-const getSchoolSubjects = `-- name: GetSchoolSubjects :many
-SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
-       ss.is_compulsory, ss.is_active, ss.created_at
-FROM school_subjects ss
-WHERE ss.school_id = $1 AND ss.is_active = TRUE
-ORDER BY ss.code
-`
-
-func (q *Queries) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]SchoolSubject, error) {
-	rows, err := q.db.QueryContext(ctx, getSchoolSubjects, schoolID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SchoolSubject
-	for rows.Next() {
-		var i SchoolSubject
-		if err := rows.Scan(
-			&i.ID,
-			&i.SchoolID,
-			&i.EducationLevelID,
-			&i.Code,
-			&i.Name,
-			&i.IsCompulsory,
-			&i.IsActive,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getSchoolsByUser = `-- name: GetSchoolsByUser :many
 SELECT s.id, s.organization_id, s.name, s.status, s.created_at, s.updated_at, s.deleted_at
 FROM schools s
 JOIN user_schools us ON us.school_id = s.id AND us.organization_id = s.organization_id
 WHERE us.user_id = $1 AND us.status = 'ACTIVE' AND s.deleted_at IS NULL
+ORDER BY s.name
+LIMIT 2
 `
 
 type GetSchoolsByUserRow struct {
@@ -668,6 +592,7 @@ type GetSchoolsByUserRow struct {
 	DeletedAt      sql.NullTime
 }
 
+// Bounded to two rows: callers only need to distinguish zero, one, or many schools.
 func (q *Queries) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]GetSchoolsByUserRow, error) {
 	rows, err := q.db.QueryContext(ctx, getSchoolsByUser, userID)
 	if err != nil {
@@ -834,15 +759,23 @@ SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
 FROM academic_terms at
 WHERE at.school_id = $1 AND at.academic_year_id = $2
 ORDER BY at.sort_order
+LIMIT $3 OFFSET $4
 `
 
 type ListAcademicTermsParams struct {
 	SchoolID       uuid.UUID
 	AcademicYearID uuid.UUID
+	Limit          int32
+	Offset         int32
 }
 
 func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsParams) ([]AcademicTerm, error) {
-	rows, err := q.db.QueryContext(ctx, listAcademicTerms, arg.SchoolID, arg.AcademicYearID)
+	rows, err := q.db.QueryContext(ctx, listAcademicTerms,
+		arg.SchoolID,
+		arg.AcademicYearID,
+		arg.Limit,
+		arg.Offset,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -873,16 +806,23 @@ func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsPa
 	return items, nil
 }
 
-const listAcademicYears = `-- name: ListAcademicYears :many
+const listAcademicYearsPage = `-- name: ListAcademicYearsPage :many
 SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
        ay.is_active, ay.created_at, ay.updated_at
 FROM academic_years ay
 WHERE ay.school_id = $1 AND ay.deleted_at IS NULL
 ORDER BY ay.start_date DESC
+LIMIT $2 OFFSET $3
 `
 
-func (q *Queries) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]AcademicYear, error) {
-	rows, err := q.db.QueryContext(ctx, listAcademicYears, schoolID)
+type ListAcademicYearsPageParams struct {
+	SchoolID uuid.UUID
+	Limit    int32
+	Offset   int32
+}
+
+func (q *Queries) ListAcademicYearsPage(ctx context.Context, arg ListAcademicYearsPageParams) ([]AcademicYear, error) {
+	rows, err := q.db.QueryContext(ctx, listAcademicYearsPage, arg.SchoolID, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -943,6 +883,109 @@ func (q *Queries) ListSchoolGradingBands(ctx context.Context, schoolID uuid.UUID
 			&i.SortOrder,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSchoolSubjects = `-- name: ListSchoolSubjects :many
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at
+FROM school_subjects ss
+WHERE ss.school_id = $1 AND ss.is_active = TRUE
+ORDER BY ss.code
+LIMIT $2 OFFSET $3
+`
+
+type ListSchoolSubjectsParams struct {
+	SchoolID uuid.UUID
+	Limit    int32
+	Offset   int32
+}
+
+func (q *Queries) ListSchoolSubjects(ctx context.Context, arg ListSchoolSubjectsParams) ([]SchoolSubject, error) {
+	rows, err := q.db.QueryContext(ctx, listSchoolSubjects, arg.SchoolID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SchoolSubject
+	for rows.Next() {
+		var i SchoolSubject
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.EducationLevelID,
+			&i.Code,
+			&i.Name,
+			&i.IsCompulsory,
+			&i.IsActive,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSchoolsByUser = `-- name: ListSchoolsByUser :many
+SELECT s.id, s.organization_id, s.name, s.status, s.created_at, s.updated_at, s.deleted_at
+FROM schools s
+JOIN user_schools us ON us.school_id = s.id AND us.organization_id = s.organization_id
+WHERE us.user_id = $1 AND us.status = 'ACTIVE' AND s.deleted_at IS NULL
+ORDER BY s.name
+LIMIT $2 OFFSET $3
+`
+
+type ListSchoolsByUserParams struct {
+	UserID uuid.UUID
+	Limit  int32
+	Offset int32
+}
+
+type ListSchoolsByUserRow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Name           string
+	Status         SchoolStatus
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      sql.NullTime
+}
+
+func (q *Queries) ListSchoolsByUser(ctx context.Context, arg ListSchoolsByUserParams) ([]ListSchoolsByUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSchoolsByUser, arg.UserID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSchoolsByUserRow
+	for rows.Next() {
+		var i ListSchoolsByUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Name,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}

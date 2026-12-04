@@ -40,6 +40,13 @@
   - `CORS_ORIGINS` → `https://app.somotracker.com`
   - `APP_ENV` → `production`
   - `PORT` → `3030`
+  - `BODY_LIMIT_MB` → `1`
+  - `READ_TIMEOUT_SECONDS` → `30`
+  - `WRITE_TIMEOUT_SECONDS` → `30`
+  - `IDLE_TIMEOUT_SECONDS` → `120`
+  - `DEFAULT_PAGE_SIZE` → `20`
+  - `MAX_PAGE_SIZE` → `100`
+  - `MAX_BATCH_SIZE` → `100`
 
 On startup, the backend runs goose migrations then seeds global/reference tables (`countries`, `education_systems`, `education_levels`, `grading_scales`, `grading_bands`, `subjects`, `topics`, `sub_topics`) idempotently. No separate seed step is required in production.
 

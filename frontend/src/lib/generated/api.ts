@@ -396,7 +396,12 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Page size */
+                    limit?: number;
+                    /** @description Page offset */
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -435,7 +440,12 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Page size */
+                    limit?: number;
+                    /** @description Page offset */
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -538,7 +548,12 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Page size */
+                    limit?: number;
+                    /** @description Page offset */
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -577,7 +592,12 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Page size */
+                    limit?: number;
+                    /** @description Page offset */
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -726,7 +746,12 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Page size */
+                    limit?: number;
+                    /** @description Page offset */
+                    offset?: number;
+                };
                 header?: never;
                 path: {
                     /** @description Academic Year ID */
@@ -1053,7 +1078,12 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Page size */
+                    limit?: number;
+                    /** @description Page offset */
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1160,8 +1190,8 @@ export interface components {
             user_name: string;
         };
         "handler.PowSolution": {
-            challenge_id?: string;
-            nonce?: string;
+            challenge_id: string;
+            nonce: string;
         };
         "handler.RequestOTPRequest": {
             email: string;
@@ -1271,12 +1301,13 @@ export interface components {
             name?: string;
         };
         "service.GradingBandInput": {
-            grade?: string;
+            grade: string;
             id?: string;
-            max_score?: string;
-            min_score?: string;
+            max_score: string;
+            min_score: string;
             rubric_level?: string;
-            scale_type?: string;
+            /** @enum {string} */
+            scale_type: "percentage" | "rubric";
             sort_order?: number;
         };
         "service.GradingBandResponse": {
@@ -1325,12 +1356,12 @@ export interface components {
             updated_at?: string;
         };
         "service.SchoolSubjectInput": {
-            code?: string;
-            education_level_id?: string;
+            code: string;
+            education_level_id: string;
             id?: string;
             is_active?: boolean;
             is_compulsory?: boolean;
-            name?: string;
+            name: string;
         };
         "service.SchoolSubjectResponse": {
             code?: string;

@@ -52,6 +52,13 @@ func baseEnv() map[string]string {
 		"RATE_LIMIT_SESSION_IP_PER_MIN":           "100",
 		"RATE_LIMIT_GLOBAL_USER_PER_MIN":          "300",
 		"RATE_LIMIT_GLOBAL_IP_PER_MIN":            "600",
+		"BODY_LIMIT_MB":                           "10",
+		"READ_TIMEOUT_SECONDS":                    "30",
+		"WRITE_TIMEOUT_SECONDS":                   "30",
+		"IDLE_TIMEOUT_SECONDS":                    "120",
+		"DEFAULT_PAGE_SIZE":                       "20",
+		"MAX_PAGE_SIZE":                           "100",
+		"MAX_BATCH_SIZE":                          "100",
 	}
 }
 
@@ -147,6 +154,60 @@ func TestConfig_Load_InvalidPort(t *testing.T) {
 	assert.Contains(t, err.Error(), "PORT")
 }
 
+func TestConfig_Load_MissingResourceControls(t *testing.T) {
+	for _, key := range []string{
+		"BODY_LIMIT_MB",
+		"READ_TIMEOUT_SECONDS",
+		"WRITE_TIMEOUT_SECONDS",
+		"IDLE_TIMEOUT_SECONDS",
+		"DEFAULT_PAGE_SIZE",
+		"MAX_PAGE_SIZE",
+		"MAX_BATCH_SIZE",
+	} {
+		t.Run(key, func(t *testing.T) {
+			env := baseEnv()
+			delete(env, key)
+			_, err := LoadWithEnvForTest(env)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), key)
+		})
+	}
+}
+
+func TestConfig_Load_InvalidResourceControls(t *testing.T) {
+	tests := []struct {
+		name  string
+		key   string
+		value string
+	}{
+		{name: "body limit too large", key: "BODY_LIMIT_MB", value: "101"},
+		{name: "negative read timeout", key: "READ_TIMEOUT_SECONDS", value: "-1"},
+		{name: "write timeout too large", key: "WRITE_TIMEOUT_SECONDS", value: "301"},
+		{name: "idle timeout too large", key: "IDLE_TIMEOUT_SECONDS", value: "601"},
+		{name: "page size too large", key: "MAX_PAGE_SIZE", value: "1001"},
+		{name: "batch size too large", key: "MAX_BATCH_SIZE", value: "1001"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := baseEnv()
+			env[tt.key] = tt.value
+			_, err := LoadWithEnvForTest(env)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.key)
+		})
+	}
+}
+
+func TestConfig_Load_MaxPageSizeBelowDefault(t *testing.T) {
+	env := baseEnv()
+	env["DEFAULT_PAGE_SIZE"] = "50"
+	env["MAX_PAGE_SIZE"] = "20"
+	_, err := LoadWithEnvForTest(env)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "MAX_PAGE_SIZE must be >= DEFAULT_PAGE_SIZE")
+}
+
 func TestConfig_Production_CorsWildcardRejected(t *testing.T) {
 	env := baseEnv()
 	env["APP_ENV"] = "production"
@@ -190,6 +251,13 @@ func LoadWithEnvForTest(env map[string]string) (*Config, error) {
 		"RATE_LIMIT_ONBOARD_IP_PER_MIN", "RATE_LIMIT_SESSION_USER_PER_MIN",
 		"RATE_LIMIT_SESSION_IP_PER_MIN", "RATE_LIMIT_GLOBAL_USER_PER_MIN",
 		"RATE_LIMIT_GLOBAL_IP_PER_MIN",
+		"BODY_LIMIT_MB",
+		"READ_TIMEOUT_SECONDS",
+		"WRITE_TIMEOUT_SECONDS",
+		"IDLE_TIMEOUT_SECONDS",
+		"DEFAULT_PAGE_SIZE",
+		"MAX_PAGE_SIZE",
+		"MAX_BATCH_SIZE",
 	}
 	for _, k := range allKeys {
 		_ = os.Unsetenv(k)

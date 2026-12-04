@@ -130,17 +130,22 @@ INSERT INTO sessions (token_hash, user_id, organization_id, active_school_id, se
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, token_hash, user_id, organization_id, active_school_id, session_type, created_at, last_seen_at, expires_at, revoked_at, revocation_reason;
 
--- name: GetOrganizationsByUser :many
-SELECT o.id, o.name, o.status, o.created_at, o.updated_at, o.deleted_at, o.onboarding_completed_at
-FROM organizations o
-JOIN users u ON u.organization_id = o.id
-WHERE u.id = $1 AND u.deleted_at IS NULL AND o.deleted_at IS NULL;
-
 -- name: GetSchoolsByUser :many
+-- Bounded to two rows: callers only need to distinguish zero, one, or many schools.
 SELECT s.id, s.organization_id, s.name, s.status, s.created_at, s.updated_at, s.deleted_at
 FROM schools s
 JOIN user_schools us ON us.school_id = s.id AND us.organization_id = s.organization_id
-WHERE us.user_id = $1 AND us.status = 'ACTIVE' AND s.deleted_at IS NULL;
+WHERE us.user_id = $1 AND us.status = 'ACTIVE' AND s.deleted_at IS NULL
+ORDER BY s.name
+LIMIT 2;
+
+-- name: ListSchoolsByUser :many
+SELECT s.id, s.organization_id, s.name, s.status, s.created_at, s.updated_at, s.deleted_at
+FROM schools s
+JOIN user_schools us ON us.school_id = s.id AND us.organization_id = s.organization_id
+WHERE us.user_id = $1 AND us.status = 'ACTIVE' AND s.deleted_at IS NULL
+ORDER BY s.name
+LIMIT $2 OFFSET $3;
 
 -- name: GetUserSchoolByID :one
 SELECT us.id, us.organization_id, us.user_id, us.school_id, us.role, us.status, us.created_at, us.revoked_at
@@ -199,12 +204,13 @@ ON CONFLICT (school_grading_scale_id, grade) DO UPDATE SET
   updated_at = NOW()
 RETURNING id, school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order, created_at, updated_at;
 
--- name: GetSchoolSubjects :many
+-- name: ListSchoolSubjects :many
 SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
        ss.is_compulsory, ss.is_active, ss.created_at
 FROM school_subjects ss
 WHERE ss.school_id = $1 AND ss.is_active = TRUE
-ORDER BY ss.code;
+ORDER BY ss.code
+LIMIT $2 OFFSET $3;
 
 -- name: UpsertSchoolSubject :one
 INSERT INTO school_subjects (school_id, education_level_id, code, name, is_compulsory, is_active)
@@ -220,12 +226,13 @@ INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_acti
 VALUES ($1, $2, $3, $4, $5)
 RETURNING id, school_id, year_label, start_date, end_date, is_active, created_at, updated_at;
 
--- name: ListAcademicYears :many
+-- name: ListAcademicYearsPage :many
 SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
        ay.is_active, ay.created_at, ay.updated_at
 FROM academic_years ay
 WHERE ay.school_id = $1 AND ay.deleted_at IS NULL
-ORDER BY ay.start_date DESC;
+ORDER BY ay.start_date DESC
+LIMIT $2 OFFSET $3;
 
 -- name: UpdateAcademicYear :exec
 UPDATE academic_years
@@ -248,7 +255,8 @@ SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
        at.end_date, at.sort_order, at.created_at
 FROM academic_terms at
 WHERE at.school_id = $1 AND at.academic_year_id = $2
-ORDER BY at.sort_order;
+ORDER BY at.sort_order
+LIMIT $3 OFFSET $4;
 
 -- name: UpdateAcademicTerm :execresult
 UPDATE academic_terms

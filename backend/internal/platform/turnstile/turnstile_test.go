@@ -161,6 +161,26 @@ func TestVerify_NoExpectedHostSkipsCheck(t *testing.T) {
 	assert.True(t, result.Success)
 }
 
+func TestVerify_NonSuccessStatusIsUpstreamFailure(t *testing.T) {
+	v := newTestVerifier("secret", "", 5*time.Second, func(req *http.Request) (*http.Response, error) {
+		return jsonResponse(http.StatusBadGateway, `{"success":false}`), nil
+	})
+
+	_, err := v.Verify(context.Background(), "token", "")
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrUpstream)
+}
+
+func TestVerify_OversizedResponseIsRejected(t *testing.T) {
+	v := newTestVerifier("secret", "", 5*time.Second, func(req *http.Request) (*http.Response, error) {
+		return jsonResponse(http.StatusOK, strings.Repeat("x", maxResponseBodyBytes+1)), nil
+	})
+
+	_, err := v.Verify(context.Background(), "token", "")
+	require.Error(t, err)
+	assert.ErrorIs(t, err, ErrUpstream)
+}
+
 func TestVerify_EmptyRemoteIPNotSent(t *testing.T) {
 	ctx := context.Background()
 

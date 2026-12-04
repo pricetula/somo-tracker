@@ -23,8 +23,8 @@ type mockEduStore struct {
 	mock.Mock
 }
 
-func (m *mockEduStore) ListCountries(ctx context.Context) ([]storegen.Country, error) {
-	args := m.Called(ctx)
+func (m *mockEduStore) ListCountries(ctx context.Context, limit, offset int32) ([]storegen.Country, error) {
+	args := m.Called(ctx, limit, offset)
 	return args.Get(0).([]storegen.Country), args.Error(1)
 }
 
@@ -33,8 +33,8 @@ func (m *mockEduStore) GetCountry(ctx context.Context, id uuid.UUID) (storegen.C
 	return args.Get(0).(storegen.Country), args.Error(1)
 }
 
-func (m *mockEduStore) ListEducationSystems(ctx context.Context) ([]storegen.ListEducationSystemsRow, error) {
-	args := m.Called(ctx)
+func (m *mockEduStore) ListEducationSystems(ctx context.Context, limit, offset int32) ([]storegen.ListEducationSystemsRow, error) {
+	args := m.Called(ctx, limit, offset)
 	return args.Get(0).([]storegen.ListEducationSystemsRow), args.Error(1)
 }
 
@@ -60,9 +60,9 @@ func (m *mockEduStore) ListEducationSystemSubjects(ctx context.Context, educatio
 
 // School configuration
 
-func (m *mockEduStore) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.GetSchoolsByUserRow, error) {
-	args := m.Called(ctx, userID)
-	return args.Get(0).([]storegen.GetSchoolsByUserRow), args.Error(1)
+func (m *mockEduStore) ListSchoolsByUser(ctx context.Context, userID uuid.UUID, limit, offset int32) ([]storegen.ListSchoolsByUserRow, error) {
+	args := m.Called(ctx, userID, limit, offset)
+	return args.Get(0).([]storegen.ListSchoolsByUserRow), args.Error(1)
 }
 
 func (m *mockEduStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
@@ -106,8 +106,8 @@ func (m *mockEduStore) UpsertSchoolGradingBand(ctx context.Context, scaleID uuid
 	return args.Get(0).(*storegen.SchoolGradingBand), args.Error(1)
 }
 
-func (m *mockEduStore) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolSubject, error) {
-	args := m.Called(ctx, schoolID)
+func (m *mockEduStore) ListSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error) {
+	args := m.Called(ctx, schoolID, limit, offset)
 	if arg := args.Get(0); arg != nil {
 		return arg.([]storegen.SchoolSubject), args.Error(1)
 	}
@@ -126,8 +126,8 @@ func (m *mockEduStore) CreateAcademicYear(ctx context.Context, schoolID uuid.UUI
 	return args.Get(0).(*storegen.AcademicYear), args.Error(1)
 }
 
-func (m *mockEduStore) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error) {
-	args := m.Called(ctx, schoolID)
+func (m *mockEduStore) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.AcademicYear, error) {
+	args := m.Called(ctx, schoolID, limit, offset)
 	if arg := args.Get(0); arg != nil {
 		return arg.([]storegen.AcademicYear), args.Error(1)
 	}
@@ -149,8 +149,8 @@ func (m *mockEduStore) CreateAcademicTerm(ctx context.Context, schoolID, academi
 	return args.Get(0).(*storegen.AcademicTerm), args.Error(1)
 }
 
-func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID) ([]storegen.AcademicTerm, error) {
-	args := m.Called(ctx, schoolID, academicYearID)
+func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID, limit, offset int32) ([]storegen.AcademicTerm, error) {
+	args := m.Called(ctx, schoolID, academicYearID, limit, offset)
 	return args.Get(0).([]storegen.AcademicTerm), args.Error(1)
 }
 
@@ -162,8 +162,11 @@ func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID, schoolID,
 func newTestService(s store.StoreInterface) *Service {
 	return &Service{
 		store: s,
-		cfg:   &config.Config{},
-		log:   logger.New("info"),
+		cfg: &config.Config{
+			DefaultPageSize: 20,
+			MaxPageSize:     100,
+		},
+		log: logger.New("info"),
 	}
 }
 
@@ -176,11 +179,11 @@ func TestService_ListCountries_Success(t *testing.T) {
 	}
 
 	mockStore := new(mockEduStore)
-	mockStore.On("ListCountries", ctx).Return(countries, nil).Once()
+	mockStore.On("ListCountries", ctx, int32(20), int32(0)).Return(countries, nil).Once()
 
 	svc := newTestService(mockStore)
 
-	resp, err := svc.ListCountries(ctx)
+	resp, err := svc.ListCountries(ctx, 20, 0)
 
 	require.NoError(t, err)
 	assert.Len(t, resp.Countries, 2)
@@ -194,11 +197,11 @@ func TestService_ListCountries_StoreError(t *testing.T) {
 	ctx := context.Background()
 
 	mockStore := new(mockEduStore)
-	mockStore.On("ListCountries", ctx).Return([]storegen.Country{}, errors.New("db connection failed")).Once()
+	mockStore.On("ListCountries", ctx, int32(20), int32(0)).Return([]storegen.Country{}, errors.New("db connection failed")).Once()
 
 	svc := newTestService(mockStore)
 
-	resp, err := svc.ListCountries(ctx)
+	resp, err := svc.ListCountries(ctx, 20, 0)
 
 	require.Error(t, err)
 	assert.True(t, apperr.IsCode(err, apperr.INTERNAL_ERROR))
@@ -222,11 +225,11 @@ func TestService_ListEducationSystems_Success(t *testing.T) {
 	}
 
 	mockStore := new(mockEduStore)
-	mockStore.On("ListEducationSystems", ctx).Return(systems, nil).Once()
+	mockStore.On("ListEducationSystems", ctx, int32(20), int32(0)).Return(systems, nil).Once()
 
 	svc := newTestService(mockStore)
 
-	resp, err := svc.ListEducationSystems(ctx)
+	resp, err := svc.ListEducationSystems(ctx, 20, 0)
 
 	require.NoError(t, err)
 	assert.Len(t, resp.Systems, 1)
@@ -240,11 +243,11 @@ func TestService_ListEducationSystems_StoreError(t *testing.T) {
 	ctx := context.Background()
 
 	mockStore := new(mockEduStore)
-	mockStore.On("ListEducationSystems", ctx).Return([]storegen.ListEducationSystemsRow{}, errors.New("query failed")).Once()
+	mockStore.On("ListEducationSystems", ctx, int32(20), int32(0)).Return([]storegen.ListEducationSystemsRow{}, errors.New("query failed")).Once()
 
 	svc := newTestService(mockStore)
 
-	_, err := svc.ListEducationSystems(ctx)
+	_, err := svc.ListEducationSystems(ctx, 20, 0)
 
 	require.Error(t, err)
 	assert.True(t, apperr.IsCode(err, apperr.INTERNAL_ERROR))
@@ -338,7 +341,7 @@ func TestService_GetEducationSystem_Success(t *testing.T) {
 
 	svc := newTestService(mockStore)
 
-	resp, err := svc.GetEducationSystem(ctx, systemID.String())
+	resp, err := svc.GetEducationSystem(ctx, systemID)
 
 	require.NoError(t, err)
 	assert.Equal(t, systemID.String(), resp.ID)
@@ -366,20 +369,6 @@ func TestService_GetEducationSystem_Success(t *testing.T) {
 	mockStore.AssertExpectations(t)
 }
 
-func TestService_GetEducationSystem_InvalidID(t *testing.T) {
-	ctx := context.Background()
-
-	mockStore := new(mockEduStore)
-	svc := newTestService(mockStore)
-
-	resp, err := svc.GetEducationSystem(ctx, "not-a-uuid")
-
-	require.Error(t, err)
-	assert.True(t, apperr.IsCode(err, apperr.INVALID_REQUEST))
-	assert.Empty(t, resp.ID)
-	mockStore.AssertNotCalled(t, "GetEducationSystem", mock.Anything, mock.Anything)
-}
-
 func TestService_GetEducationSystem_NotFound(t *testing.T) {
 	ctx := context.Background()
 	systemID := uuid.New()
@@ -389,7 +378,7 @@ func TestService_GetEducationSystem_NotFound(t *testing.T) {
 
 	svc := newTestService(mockStore)
 
-	resp, err := svc.GetEducationSystem(ctx, systemID.String())
+	resp, err := svc.GetEducationSystem(ctx, systemID)
 
 	require.Error(t, err)
 	assert.True(t, apperr.IsCode(err, apperr.NOT_FOUND))
@@ -406,7 +395,7 @@ func TestService_GetEducationSystem_StoreError(t *testing.T) {
 
 	svc := newTestService(mockStore)
 
-	_, err := svc.GetEducationSystem(ctx, systemID.String())
+	_, err := svc.GetEducationSystem(ctx, systemID)
 
 	require.Error(t, err)
 	assert.True(t, apperr.IsCode(err, apperr.NOT_FOUND))
@@ -437,8 +426,8 @@ func TestService_GetSchoolConfig_NoGradingScale(t *testing.T) {
 	mockStore := new(mockEduStore)
 	mockStore.On("GetSchoolByID", ctx, schoolID).Return(&school, nil).Once()
 	mockStore.On("GetSchoolGradingScale", ctx, schoolID).Return(nil, sql.ErrNoRows).Once()
-	mockStore.On("GetSchoolSubjects", ctx, schoolID).Return(nil, nil).Once()
-	mockStore.On("ListAcademicYears", ctx, schoolID).Return(nil, nil).Once()
+	mockStore.On("ListSchoolSubjects", ctx, schoolID, int32(100), int32(0)).Return(nil, nil).Once()
+	mockStore.On("ListAcademicYearsPage", ctx, schoolID, int32(100), int32(0)).Return(nil, nil).Once()
 
 	svc := newTestService(mockStore)
 
@@ -451,6 +440,42 @@ func TestService_GetSchoolConfig_NoGradingScale(t *testing.T) {
 	assert.Empty(t, resp.Subjects)
 	assert.Empty(t, resp.AcademicYears)
 	mockStore.AssertExpectations(t)
+}
+
+// TestService_GetSchoolConfig_CapsCollections verifies that the composite
+// school-config response bounds its subject and academic-year collections by
+// the configured maximum page size instead of loading unbounded rows.
+func TestService_GetSchoolConfig_CapsCollections(t *testing.T) {
+	ctx := context.Background()
+	schoolID := uuid.New()
+	orgID := uuid.New()
+
+	school := storegen.GetSchoolByIDRow{
+		ID:             schoolID,
+		OrganizationID: orgID,
+		Name:           "Test School",
+		Status:         "ACTIVE",
+		CreatedAt:      time.Now(),
+		UpdatedAt:      time.Now(),
+	}
+
+	const maxPageSize = 5
+
+	mockStore := new(mockEduStore)
+	mockStore.On("GetSchoolByID", ctx, schoolID).Return(&school, nil).Once()
+	mockStore.On("GetSchoolGradingScale", ctx, schoolID).Return(nil, sql.ErrNoRows).Once()
+	mockStore.On("ListSchoolSubjects", ctx, schoolID, int32(maxPageSize), int32(0)).Return(nil, nil).Once()
+	mockStore.On("ListAcademicYearsPage", ctx, schoolID, int32(maxPageSize), int32(0)).Return(nil, nil).Once()
+
+	svc := newTestService(mockStore)
+	svc.cfg.MaxPageSize = maxPageSize
+
+	_, err := svc.GetSchoolConfig(ctx, schoolID)
+
+	require.NoError(t, err)
+	mockStore.AssertExpectations(t)
+	mockStore.AssertNotCalled(t, "GetSchoolSubjects")
+	mockStore.AssertNotCalled(t, "ListAcademicYears")
 }
 
 // TestService_GetSchoolConfig_WithGradingScale verifies that GetSchoolConfig
@@ -504,8 +529,8 @@ func TestService_GetSchoolConfig_WithGradingScale(t *testing.T) {
 	mockStore.On("GetSchoolByID", ctx, schoolID).Return(&school, nil).Once()
 	mockStore.On("GetSchoolGradingScale", ctx, schoolID).Return(&scale, nil).Once()
 	mockStore.On("ListSchoolGradingBands", ctx, schoolID).Return(bands, nil).Once()
-	mockStore.On("GetSchoolSubjects", ctx, schoolID).Return(nil, nil).Once()
-	mockStore.On("ListAcademicYears", ctx, schoolID).Return(nil, nil).Once()
+	mockStore.On("ListSchoolSubjects", ctx, schoolID, int32(100), int32(0)).Return(nil, nil).Once()
+	mockStore.On("ListAcademicYearsPage", ctx, schoolID, int32(100), int32(0)).Return(nil, nil).Once()
 
 	svc := newTestService(mockStore)
 

@@ -27,14 +27,26 @@ type Server struct {
 // Uses the validated config for CORS origins instead of reading env directly.
 func New(cfg *config.Config) *Server {
 	app := fiber.New(fiber.Config{
+		BodyLimit:    cfg.BodyLimitMB * 1024 * 1024,
+		ReadTimeout:  time.Duration(cfg.ReadTimeoutSeconds) * time.Second,
+		WriteTimeout: time.Duration(cfg.WriteTimeoutSeconds) * time.Second,
+		IdleTimeout:  time.Duration(cfg.IdleTimeoutSeconds) * time.Second,
 		ErrorHandler: func(c fiber.Ctx, err error) error {
 			code := http.StatusInternalServerError
 			appCode := apperr.INTERNAL_ERROR
 			message := "internal error"
+			fieldErrors := map[string][]string(nil)
 
 			if e, ok := err.(*fiber.Error); ok {
 				code = e.Code
 				message = e.Message
+				if e.Code == http.StatusRequestEntityTooLarge {
+					appCode = apperr.INVALID_REQUEST
+					message = "request body exceeds the configured limit"
+					fieldErrors = map[string][]string{
+						"body": {"must not exceed the configured size limit"},
+					}
+				}
 			} else if appErr, ok := err.(*apperr.Error); ok {
 				switch appErr.Code {
 				case apperr.INVALID_REQUEST, apperr.INVALID_EMAIL:
@@ -60,6 +72,7 @@ func New(cfg *config.Config) *Server {
 				}
 				appCode = appErr.Code
 				message = appErr.Message
+				fieldErrors = appErr.Errors
 			}
 
 			requestID := ""
@@ -76,8 +89,8 @@ func New(cfg *config.Config) *Server {
 			if requestID != "" {
 				response["request_id"] = requestID
 			}
-			if appErr, ok := err.(*apperr.Error); ok && len(appErr.Errors) > 0 {
-				response["errors"] = appErr.Errors
+			if len(fieldErrors) > 0 {
+				response["errors"] = fieldErrors
 			}
 
 			statusStr := strconv.Itoa(code)

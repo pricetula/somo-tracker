@@ -63,8 +63,8 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-014 | High     | Testing                | Integration tests compile; runtime execution needs Docker (agent-prohibited) | Open — path/logger fixed, runtime pending                           |
 | BACKEND-015 | High     | Architecture           | Handlers access stores directly and stores contain substantial raw SQL      | Addressed — removed Store() accessors, moved store calls into service methods |
 | BACKEND-016 | High     | Input/resource control | Validation tags, body limits, timeouts, and pagination are not enforced     | Closed — shared validation layer, body/timeouts, SQL pagination, regression tests |
-| BACKEND-017 | Medium   | Error contract         | Error responses are inconsistent and bypass the central error handler       | Open                                                                    |
-| BACKEND-018 | Medium   | API inventory          | OpenAPI school paths do not match the registered routes                     | Open                                                                    |
+| BACKEND-017 | Medium   | Error contract         | Error responses are inconsistent and bypass the central error handler       | Addressed — central handler returns the canonical envelope, errors.As mapping, always-present errors, rate-limit and bot responses routed through it |
+| BACKEND-018 | Medium   | API inventory          | OpenAPI school paths do not match the registered routes                     | Closed — school paths corrected to /api/v1/education/schools/..., operational endpoints inventoried, route/spec agreement test |
 | BACKEND-019 | Medium   | Privacy                | Emails and OTP-related identifiers are written to logs and Redis keys       | Open                                                                    |
 | BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Open                                                                    |
 | BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Open                                                                    |
@@ -377,6 +377,35 @@ but the Swagger annotations and generated frontend types use:
 ```
 
 Health and metrics endpoints are also absent from the API inventory. Correct the annotations and regenerate Swagger and frontend types.
+
+**Status:** Closed — implemented on `fix/api-error-contract-openapi-backend-017-018`.
+
+**Resolution**
+
+- The education school route annotations now use `/api/v1/education/schools/...`, matching
+  the prefix that `education/handler.RegisterRoutes` registers at runtime. All 12 affected
+  `@Router` annotations were corrected and the artifacts regenerated.
+- The health, readiness, and metrics endpoints were moved out of the inline closures in
+  `app.go` into `backend/internal/platform/health`, where each endpoint carries a Swagger
+  annotation. `/livez`, `/healthz`, `/readyz`, and `/metrics` are now part of the API
+  inventory even though they are not public frontend endpoints.
+- `backend/internal/app/routes_test.go` compares the registered route table against the
+  generated `swagger.json` in both directions, so a route that is missing from either side
+  fails the test. The comparison was confirmed to fail when an annotation was reverted.
+- The spec now carries a title and version, and `@Failure` annotations reference the typed
+  `apperr.ErrorResponse` instead of an untyped map.
+
+**Verification**
+
+| Check                                                     | Result                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| `cd backend && go test ./...`                             | Pass                                                          |
+| `cd backend && go vet ./...`                             | Pass                                                          |
+| `cd backend && gofmt -l .`                                | Pass — no unformatted files                                   |
+| `cd backend && golangci-lint run ./...`                   | Pass, 0 issues                                                |
+| `cd frontend && pnpm typecheck`                           | Pass                                                          |
+| `make generate` (swag + frontend types)                   | Pass — regenerated artifacts are byte-identical on re-run     |
+| `cd backend && go test -tags=integration -run '^$' ./...` | Pass — compile-only; no containers started                    |
 
 ---
 

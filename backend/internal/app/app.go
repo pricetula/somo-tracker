@@ -9,13 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/pressly/goose/v3"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/common/expfmt"
 
 	"somotracker/internal/auth/handler"
 	"somotracker/internal/auth/service"
@@ -27,6 +24,7 @@ import (
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/db"
+	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
@@ -51,6 +49,7 @@ type App struct {
 	globalRateLimiter *ratelimit.GlobalLimiter
 	sessionResolver   *middleware.SessionResolver
 	outboxWorker      *outbox.Worker
+	healthHdl         *health.Handler
 }
 
 // New creates the API app with manual DI.
@@ -131,6 +130,9 @@ func New(cfg *config.Config) (*App, error) {
 	// Session resolution middleware
 	sessionResolver := middleware.NewSessionResolver(authStore, cfg)
 
+	// Health, readiness, and metrics endpoints
+	healthHdl := health.New(dbPool, redisPinger{client: redisClient})
+
 	return &App{
 		cfg:               cfg,
 		dbPool:            dbPool,
@@ -144,6 +146,7 @@ func New(cfg *config.Config) (*App, error) {
 		globalRateLimiter: globalRateLimiter,
 		sessionResolver:   sessionResolver,
 		outboxWorker:      outboxWorker,
+		healthHdl:         healthHdl,
 	}, nil
 }
 
@@ -168,10 +171,12 @@ func (a *App) Start(ctx context.Context) error {
 	// 0.5. Prometheus metrics middleware (records request count, duration, errors)
 	app.Use(metrics.Middleware())
 
-	// 1. Exempt paths (health, readiness, webhooks) - no auth required
+	// 1. Exempt paths (health, readiness, metrics) - no auth required
 	exemptPaths := map[string]bool{
+		"/livez":   true,
 		"/healthz": true,
 		"/readyz":  true,
+		"/metrics": true,
 	}
 	app.Use(func(c fiber.Ctx) error {
 		if exemptPaths[c.Path()] {
@@ -196,73 +201,7 @@ func (a *App) Start(ctx context.Context) error {
 	app.Use(a.globalRateLimiter.Middleware())
 
 	// ============ ROUTES ============
-	// API v1 routes
-	api := app.Group("/api/v1")
-
-	// Public auth routes
-	auth := api.Group("/auth")
-	a.authHdl.RegisterRoutes(auth)
-
-	// Education routes (public read)
-	edu := api.Group("/education")
-	a.eduHdl.RegisterRoutes(edu)
-
-	// /livez reports process liveness.
-	app.Get("/livez", func(c fiber.Ctx) error {
-		return c.Status(http.StatusOK).JSON(fiber.Map{
-			"code":    "ok",
-			"message": "live",
-			"errors":  map[string][]string{},
-		})
-	})
-
-	// Health check (exempt from auth)
-	app.Get("/healthz", func(c fiber.Ctx) error {
-		return c.Status(http.StatusOK).JSON(fiber.Map{
-			"code":    "ok",
-			"message": "healthy",
-			"errors":  map[string][]string{},
-		})
-	})
-
-	app.Get("/readyz", func(c fiber.Ctx) error {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		if err := a.dbPool.Ping(ctx); err != nil {
-			return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{
-				"code":    "service_unavailable",
-				"message": "database not ready",
-				"errors":  map[string][]string{},
-			})
-		}
-		if err := a.redis.Client.Ping(ctx).Err(); err != nil {
-			return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{
-				"code":    "service_unavailable",
-				"message": "redis not ready",
-				"errors":  map[string][]string{},
-			})
-		}
-		return c.Status(http.StatusOK).JSON(fiber.Map{
-			"code":    "ok",
-			"message": "ready",
-			"errors":  map[string][]string{},
-		})
-	})
-
-	// Prometheus metrics endpoint
-	app.Get("/metrics", func(c fiber.Ctx) error {
-		c.Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		metricFamilies, err := prometheus.DefaultGatherer.Gather()
-		if err != nil {
-			return err
-		}
-		for _, mf := range metricFamilies {
-			if _, err := expfmt.MetricFamilyToText(c.Response().BodyWriter(), mf); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	a.registerRoutes(app)
 
 	// Start the outbox worker (delivers pending email_outbox rows via Brevo).
 	go a.outboxWorker.Start(ctx)
@@ -299,6 +238,37 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.dbPool.Close()
 	slog.Info("shutdown complete")
 	return nil
+}
+
+// registerRoutes mounts every HTTP route exposed by the API.
+//
+// Route registration is kept separate from Start so the registered route table
+// can be compared against the generated OpenAPI spec in tests (BACKEND-018).
+func (a *App) registerRoutes(app *fiber.App) {
+	// API v1 routes
+	api := app.Group("/api/v1")
+
+	// Public auth routes
+	auth := api.Group("/auth")
+	a.authHdl.RegisterRoutes(auth)
+
+	// Education routes (public read)
+	edu := api.Group("/education")
+	a.eduHdl.RegisterRoutes(edu)
+
+	// Health, readiness, and metrics endpoints (exempt from auth).
+	a.healthHdl.RegisterRoutes(app)
+}
+
+// redisPinger adapts the Redis client to the health.Pinger interface.
+// go-redis exposes Ping as a command builder, so the error is unwrapped here.
+type redisPinger struct {
+	client *redis.Client
+}
+
+// Ping verifies the Redis connection is reachable.
+func (p redisPinger) Ping(ctx context.Context) error {
+	return p.client.Client.Ping(ctx).Err()
 }
 
 // LoadConfig loads configuration from environment.

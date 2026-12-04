@@ -188,9 +188,9 @@ type SessionResponse struct {
 // @Produce      json
 // @Param        request body RequestOTPRequest true "OTP request"
 // @Success      200 {object} RequestOTPResponse
-// @Failure      400 {object} map[string]interface{}
-// @Failure      403 {object} map[string]interface{}
-// @Failure      429 {object} map[string]interface{}
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Failure      429 {object} apperr.ErrorResponse
 // @Router       /api/v1/auth/otp/request [post]
 func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	var req RequestOTPRequest
@@ -449,8 +449,8 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 // @Produce      json
 // @Param        request body ChallengeRequest true "Challenge request"
 // @Success      200 {object} ChallengeResponse
-// @Failure      400 {object} map[string]interface{}
-// @Failure      500 {object} map[string]interface{}
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      500 {object} apperr.ErrorResponse
 // @Router       /api/v1/auth/challenge [post]
 func (h *Handler) IssueChallenge(c fiber.Ctx) error {
 	var req ChallengeRequest
@@ -494,8 +494,8 @@ func (h *Handler) IssueChallenge(c fiber.Ctx) error {
 // @Produce      json
 // @Param        request body VerifyOTPRequest true "OTP verification"
 // @Success      200 {object} VerifyOTPResponse
-// @Failure      400 {object} map[string]interface{}
-// @Failure      429 {object} map[string]interface{}
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      429 {object} apperr.ErrorResponse
 // @Router       /api/v1/auth/otp/verify [post]
 func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 	var req VerifyOTPRequest
@@ -561,9 +561,9 @@ func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 // @Produce      json
 // @Param        request body OnboardRequest true "Onboard request"
 // @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
-// @Failure      401 {object} map[string]interface{}
-// @Failure      429 {object} map[string]interface{}
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      401 {object} apperr.ErrorResponse
+// @Failure      429 {object} apperr.ErrorResponse
 // @Router       /api/v1/auth/onboard [post]
 func (h *Handler) Onboard(c fiber.Ctx) error {
 	var req OnboardRequest
@@ -666,7 +666,7 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 // @Tags         auth
 // @Produce      json
 // @Success      200 {object} SessionResponse
-// @Failure      429 {object} map[string]interface{}
+// @Failure      429 {object} apperr.ErrorResponse
 // @Router       /api/v1/auth/session [get]
 func (h *Handler) Session(c fiber.Ctx) error {
 	sessionToken := c.Cookies(h.sessionCookieName)

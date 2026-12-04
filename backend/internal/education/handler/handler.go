@@ -129,8 +129,8 @@ func (h *Handler) ListEducationSystems(c fiber.Ctx) error {
 // @Produce      json
 // @Param        id path string true "Education system ID"
 // @Success      200 {object} service.EducationSystemResponse
-// @Failure      400 {object} map[string]interface{}
-// @Failure      404 {object} map[string]interface{}
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
 // @Router       /api/v1/education/systems/{id} [get]
 func (h *Handler) GetEducationSystem(c fiber.Ctx) error {
 	systemID, err := h.validator.UUIDParam(c, "id")
@@ -152,7 +152,7 @@ func (h *Handler) GetEducationSystem(c fiber.Ctx) error {
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} service.SchoolListResponse
-// @Router       /api/v1/schools [get]
+// @Router       /api/v1/education/schools [get]
 func (h *Handler) ListSchools(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -175,9 +175,9 @@ func (h *Handler) ListSchools(c fiber.Ctx) error {
 // @Tags         schools
 // @Produce      json
 // @Success      200 {object} service.SchoolConfigResponse
-// @Failure      400 {object} map[string]interface{}
-// @Failure      404 {object} map[string]interface{}
-// @Router       /api/v1/schools/config [get]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/config [get]
 func (h *Handler) GetSchool(c fiber.Ctx) error {
 	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
@@ -198,8 +198,8 @@ func (h *Handler) GetSchool(c fiber.Ctx) error {
 // @Produce      json
 // @Param        request body object true "School update request"
 // @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/config [put]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/config [put]
 func (h *Handler) UpdateSchool(c fiber.Ctx) error {
 	if err := requireSchoolAccess(c, h.svc); err != nil {
 		return err
@@ -233,8 +233,8 @@ func (h *Handler) UpdateSchool(c fiber.Ctx) error {
 // @Produce      json
 // @Param        request body []service.GradingBandInput true "Grading bands"
 // @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/grading-bands [put]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/grading-bands [put]
 func (h *Handler) UpdateSchoolGradingBands(c fiber.Ctx) error {
 	if err := requireSchoolAccess(c, h.svc); err != nil {
 		return err
@@ -263,8 +263,8 @@ func (h *Handler) UpdateSchoolGradingBands(c fiber.Ctx) error {
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} []service.SchoolSubjectResponse
-// @Failure      404 {object} map[string]interface{}
-// @Router       /api/v1/schools/subjects [get]
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/subjects [get]
 func (h *Handler) GetSchoolSubjects(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -289,8 +289,8 @@ func (h *Handler) GetSchoolSubjects(c fiber.Ctx) error {
 // @Produce      json
 // @Param        request body service.SchoolSubjectInput true "School subject"
 // @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/subjects [put]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/subjects [put]
 func (h *Handler) UpsertSchoolSubject(c fiber.Ctx) error {
 	if err := requireSchoolAccess(c, h.svc); err != nil {
 		return err
@@ -319,8 +319,8 @@ func (h *Handler) UpsertSchoolSubject(c fiber.Ctx) error {
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} []service.AcademicYearResponse
-// @Failure      404 {object} map[string]interface{}
-// @Router       /api/v1/schools/academic-years [get]
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/academic-years [get]
 func (h *Handler) ListAcademicYears(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -345,8 +345,8 @@ func (h *Handler) ListAcademicYears(c fiber.Ctx) error {
 // @Produce      json
 // @Param        request body object true "Academic year request"
 // @Success      201 {object} service.AcademicYearResponse
-// @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/academic-years [post]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/academic-years [post]
 func (h *Handler) CreateAcademicYear(c fiber.Ctx) error {
 	if err := requireSchoolAccess(c, h.svc); err != nil {
 		return err
@@ -395,8 +395,8 @@ func (h *Handler) CreateAcademicYear(c fiber.Ctx) error {
 // @Param        yearId path string true "Academic Year ID"
 // @Param        request body object true "Academic year update request"
 // @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/academic-years/{yearId} [put]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/academic-years/{yearId} [put]
 func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
 	if err != nil {
@@ -449,8 +449,8 @@ func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 // @Param        yearId path string true "Academic Year ID"
 // @Param        request body object true "Academic term request"
 // @Success      201 {object} service.AcademicTermResponse
-// @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/academic-years/{yearId}/terms [post]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/academic-years/{yearId}/terms [post]
 func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
 	if err != nil {
@@ -513,9 +513,9 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} []service.AcademicTermResponse
-// @Failure      400 {object} map[string]interface{}
-// @Failure      404 {object} map[string]interface{}
-// @Router       /api/v1/schools/academic-years/{yearId}/terms [get]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/academic-years/{yearId}/terms [get]
 func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -556,8 +556,8 @@ func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
 // @Param        termId path string true "Term ID"
 // @Param        request body object true "Academic term update request"
 // @Success      200 {object} map[string]interface{}
-// @Failure      400 {object} map[string]interface{}
-// @Router       /api/v1/schools/academic-years/{yearId}/terms/{termId} [put]
+// @Failure      400 {object} apperr.ErrorResponse
+// @Router       /api/v1/education/schools/academic-years/{yearId}/terms/{termId} [put]
 func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
 	if err != nil {

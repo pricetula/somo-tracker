@@ -72,6 +72,8 @@ func New(cfg *config.Config, log *logger.Logger) *Server {
 					code = http.StatusUnauthorized
 				case apperr.BAD_GATEWAY:
 					code = http.StatusBadGateway
+				case apperr.SERVICE_UNAVAILABLE:
+					code = http.StatusServiceUnavailable
 				default:
 					code = http.StatusInternalServerError
 				}
@@ -89,16 +91,16 @@ func New(cfg *config.Config, log *logger.Logger) *Server {
 				}
 			}
 
-			response := fiber.Map{
-				"code":    appCode,
-				"message": message,
-				"errors":  fieldErrors,
+			response := apperr.ErrorResponse{
+				Code:    string(appCode),
+				Message: message,
+				Errors:  fieldErrors,
 			}
 			if appErr != nil && appErr.Details != nil {
-				response["details"] = appErr.Details
+				response.Details = appErr.Details
 			}
 			if requestID != "" {
-				response["request_id"] = requestID
+				response.RequestID = requestID
 			}
 
 			statusStr := strconv.Itoa(code)

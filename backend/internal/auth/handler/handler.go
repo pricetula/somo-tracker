@@ -15,6 +15,7 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/botdefense"
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/email"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
@@ -200,7 +201,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		return err
 	}
 
-	normalizedEmail := ratelimit.NormalizeEmail(req.Email)
+	normalizedEmail := email.NormalizeEmail(req.Email)
 
 	if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
 		metrics.RecordAuthOTPRequest("invalid_email")

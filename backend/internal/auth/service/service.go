@@ -18,6 +18,7 @@ import (
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/crypto"
+	"somotracker/internal/platform/email"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
 )
@@ -55,7 +56,7 @@ type RequestOTPResponse struct {
 // RequestOTP handles the OTP request flow.
 func (s *Service) RequestOTP(ctx context.Context, req RequestOTPRequest) (RequestOTPResponse, error) {
 	// Normalize email
-	normalizedEmail := normalizeEmail(req.Email)
+	normalizedEmail := email.NormalizeEmail(req.Email)
 
 	// Validate email syntax
 	if !isValidEmail(normalizedEmail) {
@@ -128,19 +129,6 @@ func (s *Service) RequestOTP(ctx context.Context, req RequestOTPRequest) (Reques
 		Message:     "If an account exists for this email, a code has been sent.",
 		ChallengeID: challenge.ID.String(),
 	}, nil
-}
-
-// normalizeEmail lowercases and trims an email address.
-func normalizeEmail(email string) string {
-	result := ""
-	for _, c := range email {
-		if c >= 'A' && c <= 'Z' {
-			result += string(c + 32)
-		} else {
-			result += string(c)
-		}
-	}
-	return result
 }
 
 // isValidEmail performs basic email syntax validation.

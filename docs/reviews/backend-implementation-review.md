@@ -69,7 +69,7 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Addressed — auth/bot/onboarding metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget utilization gauge set |
 | BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Addressed — composite FKs on sessions, student_guardians, consent_records, teacher_qualifications, assessments; school_id added to student_guardians, consent_records, teacher_qualifications; migration 00000000000013_tenant_isolation.sql |
 | BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Addressed — honeypot bound from JSON, TurnstileSuccess from actual result, getGlobalBudgetUsage implemented, dwell thresholds configured, PoW bound to action/email/subnet |
-| BACKEND-023 | Medium   | Input identity         | Authentication and rate-limit email normalization disagree                  | Open                                                                    |
+| BACKEND-023 | Medium   | Input identity         | Authentication and rate-limit email normalization disagree                  | Addressed — canonical NormalizeEmail in platform/email package, used by auth service, handler, and rate limiter |
 
 ---
 
@@ -598,16 +598,40 @@ Many declared metrics are never recorded, including auth outcomes, OTP failures,
 
 ## BACKEND-023 — Email normalization differs across layers
 
+**Status:** Addressed — canonical `NormalizeEmail` in `platform/email` package, used by auth service, handler, and rate limiter.
+
 **Evidence**
 
 - `backend/internal/auth/service/service.go:115-145`
 - `backend/internal/platform/ratelimit/key_builder.go:91-126`
 
+**Problem**
+
 The auth service lowercases but does not trim. The rate limiter trims and strips `+tag` aliases for selected providers. The documented behavior says emails are lowercased and trimmed.
 
 This can create distinct database identities for equivalent mailbox inputs while grouping them under one rate-limit identity.
 
-Define one canonical normalization function in a shared platform package and use it for validation, database identity, rate limits, returning-user markers, and logging-safe hashes.
+**Fix**
+
+- Created `backend/internal/platform/email/email.go` with canonical `NormalizeEmail(email string) string` that trims whitespace, lowercases, and strips `+tag` aliases for known safe providers (Gmail, Outlook, Yahoo, iCloud, Proton, etc.)
+- Auth service now uses `email.NormalizeEmail(req.Email)` instead of its own `normalizeEmail` (which only lowercased, didn't trim)
+- Handler now uses `email.NormalizeEmail(req.Email)` instead of `ratelimit.NormalizeEmail`
+- Rate limiter's `NormalizeEmail` and `isSafePlusTagProvider` removed from `key_builder.go`; all callers use `email.NormalizeEmail` directly
+- Added `backend/internal/platform/email/email_test.go` with tests for normalization, idempotency, and different email handling
+
+**Regression tests**
+
+- `backend/internal/platform/email/email_test.go` — `TestNormalizeEmail` (trimming, lowercasing, +tag stripping for known providers, keeping +tag for unknown providers), `TestNormalizeEmail_Idempotent`, `TestNormalizeEmail_DifferentEmails`
+- `backend/internal/platform/ratelimit/key_builder_test.go` — updated `TestNormalizeEmail` to use `email.NormalizeEmail`
+
+**Verification**
+
+| Check                                                     | Result                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| `cd backend && go test -count=1 ./...`                    | Pass                                                          |
+| `cd backend && go vet ./...`                              | Pass                                                          |
+| `cd backend && gofmt -l .`                                | Pass — no unformatted files                                   |
+| `cd backend && golangci-lint run ./...`                   | Pass, 0 issues                                                |
 
 ---
 
@@ -651,7 +675,7 @@ Define one canonical normalization function in a shared platform package and use
 - [x] **BACKEND-020** — Complete metrics and structured logging.
 - [x] **BACKEND-021** — Harden tenant and same-school database constraints.
 - [x] **BACKEND-022** — Complete or remove unfinished bot-defense controls.
-- [ ] **BACKEND-023** — Centralize email normalization.
+- [x] **BACKEND-023** — Centralize email normalization.
 
 ## Suggested PR sequence
 

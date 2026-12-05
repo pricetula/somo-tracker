@@ -56,9 +56,10 @@ func (rl *resilientLimiter) fallbackAllow(key string, limit int, window time.Dur
 		remaining = 0
 	}
 
+	// RetryAfter is based on refill rate: time needed to accumulate 1 token.
 	var retryAfter time.Duration
 	if !allowed {
-		retryAfter = time.Second // approximate for fallback
+		retryAfter = time.Duration(float64(time.Second) / rl.fallback.refillRate)
 	}
 
 	return Decision{

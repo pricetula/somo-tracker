@@ -111,9 +111,10 @@ func (fl *FallbackLimiter) Allow(ctx context.Context, key string, limit int, win
 		remaining = 0
 	}
 
+	// RetryAfter is based on refill rate: time needed to accumulate 1 token.
 	retryAfter := time.Duration(0)
 	if !allowed {
-		retryAfter = time.Second // approximate
+		retryAfter = time.Duration(float64(time.Second) / fl.refillRate)
 	}
 
 	return Decision{

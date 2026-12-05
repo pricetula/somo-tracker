@@ -22,11 +22,11 @@ type SessionResolver struct {
 }
 
 // NewSessionResolver creates a new session resolver middleware.
-func NewSessionResolver(store store.StoreInterface, cfg *config.Config) *SessionResolver {
+func NewSessionResolver(store store.StoreInterface, cfg *config.Config, log *logger.Logger) *SessionResolver {
 	return &SessionResolver{
 		store:      store,
 		cfg:        cfg,
-		log:        logger.New("info"),
+		log:        log,
 		cookieName: cfg.SessionCookieName,
 	}
 }

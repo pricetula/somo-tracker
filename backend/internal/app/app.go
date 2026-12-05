@@ -127,7 +127,7 @@ func New(cfg *config.Config) (*App, error) {
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
 	// Session resolution middleware
-	sessionResolver := middleware.NewSessionResolver(authStore, cfg)
+	sessionResolver := middleware.NewSessionResolver(authStore, cfg, log)
 
 	// Health, readiness, and metrics endpoints
 	healthHdl := health.New(dbPool, redisPinger{client: redisClient})

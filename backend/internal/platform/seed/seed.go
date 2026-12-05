@@ -7,8 +7,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"os"
+
+	"somotracker/internal/platform/logger"
 )
 
 const seedDir = "./seed/global"
@@ -88,7 +89,7 @@ func newIDs() *ids {
 }
 
 // Run executes the full seed pipeline against the given database.
-func Run(ctx context.Context, db *sql.DB, log *slog.Logger) error {
+func Run(ctx context.Context, db *sql.DB, log *logger.Logger) error {
 	ids := newIDs()
 
 	if err := seedCountries(ctx, db, ids, log); err != nil {
@@ -130,7 +131,7 @@ func loadJSON[T any](path string) ([]T, error) {
 	return items, nil
 }
 
-func seedCountries(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) error {
+func seedCountries(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
 	items, err := loadJSON[countrySeed](seedDir + "/countries.json")
 	if err != nil {
 		return err
@@ -147,12 +148,12 @@ func seedCountries(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) 
 			return fmt.Errorf("insert country %s: %w", item.Code, err)
 		}
 		ids.countryIDs[item.Code] = id
-		log.Info("seeded country", "code", item.Code, "name", item.Name)
+		log.Info(ctx, "seeded country", "code", item.Code, "name", item.Name)
 	}
 	return nil
 }
 
-func seedEducationSystems(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) error {
+func seedEducationSystems(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
 	items, err := loadJSON[educationSystemSeed](seedDir + "/education_systems.json")
 	if err != nil {
 		return err
@@ -173,12 +174,12 @@ func seedEducationSystems(ctx context.Context, db *sql.DB, ids *ids, log *slog.L
 			return fmt.Errorf("insert education system %s: %w", item.Name, err)
 		}
 		ids.eduSystemIDs[item.Name] = id
-		log.Info("seeded education system", "name", item.Name)
+		log.Info(ctx, "seeded education system", "name", item.Name)
 	}
 	return nil
 }
 
-func seedEducationLevels(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) error {
+func seedEducationLevels(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
 	items, err := loadJSON[educationLevelSeed](seedDir + "/education_levels.json")
 	if err != nil {
 		return err
@@ -201,12 +202,12 @@ func seedEducationLevels(ctx context.Context, db *sql.DB, ids *ids, log *slog.Lo
 		}
 		key := item.EducationSystemName + ":" + item.Name
 		ids.eduLevelIDs[key] = id
-		log.Info("seeded education level", "system", item.EducationSystemName, "level", item.Name)
+		log.Info(ctx, "seeded education level", "system", item.EducationSystemName, "level", item.Name)
 	}
 	return nil
 }
 
-func seedGradingScales(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) error {
+func seedGradingScales(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
 	items, err := loadJSON[gradingScaleSeed](seedDir + "/grading_scales.json")
 	if err != nil {
 		return err
@@ -229,12 +230,12 @@ func seedGradingScales(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logg
 		}
 		key := item.EducationSystemName + ":" + item.Name
 		ids.gradingScaleIDs[key] = id
-		log.Info("seeded grading scale", "system", item.EducationSystemName, "name", item.Name)
+		log.Info(ctx, "seeded grading scale", "system", item.EducationSystemName, "name", item.Name)
 	}
 	return nil
 }
 
-func seedGradingBands(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) error {
+func seedGradingBands(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
 	items, err := loadJSON[gradingBandSeed](seedDir + "/grading_bands.json")
 	if err != nil {
 		return err
@@ -263,12 +264,12 @@ func seedGradingBands(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logge
 		if err != nil {
 			return fmt.Errorf("insert grading band %s: %w", item.Grade, err)
 		}
-		log.Info("seeded grading band", "scale", item.GradingScaleName, "grade", item.Grade)
+		log.Info(ctx, "seeded grading band", "scale", item.GradingScaleName, "grade", item.Grade)
 	}
 	return nil
 }
 
-func seedSubjects(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) error {
+func seedSubjects(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
 	items, err := loadJSON[subjectSeed](seedDir + "/subjects.json")
 	if err != nil {
 		return err
@@ -297,12 +298,12 @@ func seedSubjects(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) e
 			return fmt.Errorf("insert subject %s: %w", item.Code, err)
 		}
 		ids.subjectIDs[item.Code] = id
-		log.Info("seeded subject", "code", item.Code, "name", item.Name)
+		log.Info(ctx, "seeded subject", "code", item.Code, "name", item.Name)
 	}
 	return nil
 }
 
-func seedTopics(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) error {
+func seedTopics(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
 	items, err := loadJSON[topicSeed](seedDir + "/topics.json")
 	if err != nil {
 		return err
@@ -325,12 +326,12 @@ func seedTopics(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) err
 		}
 		key := item.SubjectCode + ":" + item.Name
 		ids.topicIDs[key] = id
-		log.Info("seeded topic", "subject", item.SubjectCode, "name", item.Name)
+		log.Info(ctx, "seeded topic", "subject", item.SubjectCode, "name", item.Name)
 	}
 	return nil
 }
 
-func seedSubTopics(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) error {
+func seedSubTopics(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
 	items, err := loadJSON[subTopicSeed](seedDir + "/sub_topics.json")
 	if err != nil {
 		return err
@@ -350,7 +351,7 @@ func seedSubTopics(ctx context.Context, db *sql.DB, ids *ids, log *slog.Logger) 
 		if err != nil {
 			return fmt.Errorf("insert sub-topic %s: %w", item.Name, err)
 		}
-		log.Info("seeded sub-topic", "subject", item.SubjectCode, "topic", item.TopicName, "name", item.Name)
+		log.Info(ctx, "seeded sub-topic", "subject", item.SubjectCode, "topic", item.TopicName, "name", item.Name)
 	}
 	return nil
 }

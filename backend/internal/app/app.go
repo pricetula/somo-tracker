@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -71,7 +70,7 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	// Seed global/reference tables on startup (idempotent)
-	if err := seed.Run(ctx, dbPool.StdlibDB, log.Logger); err != nil {
+	if err := seed.Run(ctx, dbPool.StdlibDB, log); err != nil {
 		dbPool.Close()
 		return nil, fmt.Errorf("seed global tables: %w", err)
 	}
@@ -206,7 +205,7 @@ func (a *App) Start(ctx context.Context) error {
 	// Start the outbox worker (delivers pending email_outbox rows via Brevo).
 	go a.outboxWorker.Start(ctx)
 
-	slog.Info("starting API", "port", a.cfg.ServerPort)
+	a.log.Info(ctx, "starting API", "port", a.cfg.ServerPort)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -215,7 +214,7 @@ func (a *App) Start(ctx context.Context) error {
 
 	select {
 	case <-ctx.Done():
-		slog.Info("shutdown signal received")
+		a.log.Info(ctx, "shutdown signal received")
 	case err := <-errCh:
 		if err != nil && err != http.ErrServerClosed {
 			return err
@@ -227,16 +226,16 @@ func (a *App) Start(ctx context.Context) error {
 
 // Shutdown gracefully stops the app.
 func (a *App) Shutdown(ctx context.Context) error {
-	slog.Info("shutting down API")
+	a.log.Info(ctx, "shutting down API")
 	a.outboxWorker.Stop()
 	if err := a.server.Shutdown(ctx); err != nil {
-		slog.Error("server shutdown failed", "err", err)
+		a.log.Error(ctx, err, "server shutdown failed")
 	}
 	if err := a.redis.Close(); err != nil {
-		slog.Error("redis close failed", "err", err)
+		a.log.Error(ctx, err, "redis close failed")
 	}
 	a.dbPool.Close()
-	slog.Info("shutdown complete")
+	a.log.Info(ctx, "shutdown complete")
 	return nil
 }
 

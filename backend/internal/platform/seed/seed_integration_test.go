@@ -5,7 +5,6 @@ package seed
 import (
 	"context"
 	"database/sql"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -23,6 +22,7 @@ import (
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/db"
+	"somotracker/internal/platform/logger"
 )
 
 // TestSeedRun_CreatesAllGlobalTables verifies seed.Run() populates all 8
@@ -499,8 +499,8 @@ func TestSeedSchoolConfig_UniqueConstraintError(t *testing.T) {
 		"expected error to wrap the school grading scale insert failure")
 }
 
-// testLogger returns a slog.Logger suitable for integration tests.
-func testLogger(t *testing.T) *slog.Logger {
+// testLogger returns a logger.Logger suitable for integration tests.
+func testLogger(t *testing.T) *logger.Logger {
 	t.Helper()
-	return slog.New(slog.NewTextHandler(os.Stderr, nil))
+	return logger.New("info")
 }

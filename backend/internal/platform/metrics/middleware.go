@@ -1,9 +1,15 @@
 package metrics
 
 import (
+	"regexp"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+)
+
+var (
+	uuidRegex = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
+	numRegex  = regexp.MustCompile(`/\d+`)
 )
 
 // Middleware returns a Fiber middleware that records HTTP request metrics.
@@ -11,7 +17,7 @@ func Middleware() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		start := time.Now()
 		method := c.Method()
-		path := c.Path()
+		path := normalizePath(c.Path())
 
 		err := c.Next()
 
@@ -64,6 +70,14 @@ func Middleware() fiber.Handler {
 
 		return err
 	}
+}
+
+// normalizePath replaces dynamic path segments (UUIDs, numbers) with placeholders
+// to prevent high-cardinality labels in Prometheus metrics.
+func normalizePath(path string) string {
+	path = uuidRegex.ReplaceAllString(path, ":uuid")
+	path = numRegex.ReplaceAllString(path, "/:num")
+	return path
 }
 
 // itoa converts an integer to a string (avoiding strconv import for simplicity).

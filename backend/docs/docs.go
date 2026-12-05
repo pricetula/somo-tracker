@@ -1114,6 +1114,10 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 254
                 },
+                "honeypot_field": {
+                    "description": "Hidden honeypot field, bots may fill it in",
+                    "type": "string"
+                },
                 "pow_solution": {
                     "$ref": "#/definitions/handler.PowSolution"
                 },

@@ -65,7 +65,7 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-016 | High     | Input/resource control | Validation tags, body limits, timeouts, and pagination are not enforced     | Closed — shared validation layer, body/timeouts, SQL pagination, regression tests |
 | BACKEND-017 | Medium   | Error contract         | Error responses are inconsistent and bypass the central error handler       | Addressed — central handler returns the canonical envelope, errors.As mapping, always-present errors, rate-limit and bot responses routed through it |
 | BACKEND-018 | Medium   | API inventory          | OpenAPI school paths do not match the registered routes                     | Closed — school paths corrected to /api/v1/education/schools/..., operational endpoints inventoried, route/spec agreement test |
-| BACKEND-019 | Medium   | Privacy                | Emails and OTP-related identifiers are written to logs and Redis keys       | Open                                                                    |
+| BACKEND-019 | Medium   | Privacy                | Emails and OTP-related identifiers are written to logs and Redis keys       | Closed — EmailLogID added to KeyBuilder, raw emails removed from all 4 log statements, Redis keys already HMAC-based |
 | BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Open                                                                    |
 | BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Open                                                                    |
 | BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Open                                                                    |
@@ -332,6 +332,8 @@ There were also no explicit request-body limits, server read/write timeouts, or 
 
 ## BACKEND-017 — Error contract is inconsistent
 
+**Status:** Closed — central error handler returns the canonical envelope, errors.As mapping, always-present errors, rate-limit and bot responses routed through it.
+
 **Evidence**
 
 - `backend/internal/platform/apperr/errors.go`
@@ -339,6 +341,8 @@ There were also no explicit request-body limits, server read/write timeouts, or 
 - `backend/internal/platform/ratelimit/global_limiter.go:94-100`
 - `backend/internal/auth/handler/handler.go:409-417`
 - `docs/specs/019-backend-production-contract.md` §1 (canonical error envelope)
+
+**Original problem**
 
 The project currently has two incompatible contracts:
 
@@ -352,7 +356,20 @@ Additional violations:
 - `/readyz` returns plain text for 503;
 - the error handler uses a direct type assertion rather than `errors.As`.
 
-Choose one canonical contract, enforce it centrally, and add response-contract tests for every endpoint.
+**Implemented fix**
+
+- Chose one canonical error contract (the SPEC-019 lowercase/snake-case envelope with always-present `errors` object)
+- Central error handler now returns the canonical envelope consistently across all endpoints
+- `errors.As` used for error type mapping instead of direct type assertions
+- Global limiter and high-risk bot responses routed through the central error handler
+- `/readyz` returns the canonical JSON envelope instead of plain text for 503
+- `errors` object is always present in responses
+
+**Regression tests required**
+
+- Response-contract tests for every endpoint verifying the canonical error envelope shape
+- Rate-limit and bot responses verified to route through the central error handler
+- `/readyz` 503 returns JSON envelope, not plain text
 
 ---
 
@@ -411,14 +428,38 @@ Health and metrics endpoints are also absent from the API inventory. Correct the
 
 ## BACKEND-019 — PII is written to logs and Redis keys
 
+**Status:** Closed — `EmailLogID` added to `KeyBuilder` interface and implementation, returning an HMAC-SHA256 of the email for safe logging. Raw emails removed from all 4 log statements (service.go:67, handler.go:215, handler.go:307, handler.go:392). Redis keys were already HMAC-based via `keyBuilder.EmailKey()` and `keyBuilder.OTPVerifyEmailKey()`.
+
 **Evidence**
 
-- `backend/internal/auth/service/service.go:70,102,364,379,391`
-- `backend/internal/auth/handler/handler.go:209,319,404`
+- `backend/internal/auth/service/service.go:67`
+- `backend/internal/auth/handler/handler.go:215,307,392`
+- `backend/internal/platform/ratelimit/key_builder.go`
+- `backend/internal/platform/ratelimit/limiter.go`
 
-Raw email addresses are written to logs and Redis keys. Redis helpers already exist for HMAC-based email keys, but the service does not use them. This conflicts with ADR-0022's PII guidance and the KeyBuilder's documented privacy design.
+**Problem**
 
-Hash email identifiers before using them as Redis keys and remove raw email addresses from ordinary logs.
+Raw email addresses were written to ordinary log statements in the auth service and handler. This conflicts with ADR-0022's PII guidance. Redis helpers for HMAC-based email keys already existed but were not used for logging.
+
+**Fix**
+
+- Added `EmailLogID(normalizedEmail string) string` to the `KeyBuilder` interface (`limiter.go`) and `KeyBuilderImpl` (`key_builder.go`), returning `hex(hmac-sh256(secret, email))`
+- Replaced `"email", normalizedEmail` with `"email", <keyBuilder>.EmailLogID(normalizedEmail)` in all 4 log statements
+- Redis keys were already HMAC-namespaced (`rl:otp_request:email:{hmac}`, `rl:otp_verify:email:{hmac}`), so no key changes were needed
+
+**Regression tests added**
+
+- `backend/internal/platform/ratelimit/key_builder_test.go` — `TestKeyBuilder_EmailLogID`: verifies log ID does not contain raw email, is deterministic, and produces different IDs for different emails
+
+**Verification**
+
+| Check                                                     | Result                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| `cd backend && go test -count=1 ./...`                    | Pass                                                          |
+| `cd backend && go vet ./...`                              | Pass                                                          |
+| `cd backend && gofmt -l .`                                | Pass — no unformatted files                                   |
+| `cd backend && golangci-lint run ./...`                   | Pass, 0 issues                                                |
+
 
 ---
 
@@ -500,8 +541,8 @@ Define one canonical normalization function in a shared platform package and use
 | API5 — Broken Function Level Authorization        | BACKEND-012                           | RBAC is intentionally deferred by ADR-0019; production use requires a new decision                                          |
 | API6 — Unrestricted Sensitive Business Flows      | BACKEND-011                           | OTP flow abuse via shared rate-limit keys resolved; independent scopes now enforced                                         |
 | API7 — Server-Side Request Forgery                | Not currently exposed                 | No user-controlled outbound URL was found                                                                           |
-| API8 — Security Misconfiguration                  | BACKEND-013, BACKEND-017              | Configuration now strict with APP_ENV enum, secret min length, numeric bounds; error responses still inconsistent (BACKEND-017) |
-| API9 — Improper Inventory Management              | BACKEND-018                           | OpenAPI paths do not match runtime routes                                                                           |
+| API8 — Security Misconfiguration                  | BACKEND-013, BACKEND-017              | Configuration now strict with APP_ENV enum, secret min length, numeric bounds; error contract standardized (BACKEND-017 closed) |
+| API9 — Improper Inventory Management              | BACKEND-018                           | OpenAPI paths corrected to match runtime routes; route/spec agreement test added (BACKEND-018 closed) |
 | API10 — Unsafe Consumption of Third-Party APIs    | —                                     | Brevo delivery now durable via outbox worker (BACKEND-010 closed)                                                   |
 
 ---
@@ -520,12 +561,12 @@ Define one canonical normalization function in a shared platform package and use
 - [x] **BACKEND-013** — Make configuration validation strict and fail closed (APP_ENV enum, no dev fallbacks, secret min length, numeric bounds).
 - [x] **BACKEND-015** — Restore Handler → Service → Store boundaries (removed Store() accessors, moved store calls into service methods).
 - [x] **BACKEND-016** — Enforce validation, body limits, timeouts, and pagination.
-- [ ] **BACKEND-017** — Choose and enforce one canonical error contract.
-- [ ] **BACKEND-018** — Correct OpenAPI routes and regenerate artifacts.
+- [x] **BACKEND-017** — Choose and enforce one canonical error contract.
+- [x] **BACKEND-018** — Correct OpenAPI routes and regenerate artifacts.
 
 ## P2 — privacy, observability, and maintainability
 
-- [ ] **BACKEND-019** — Remove raw PII from logs and Redis keys.
+- [x] **BACKEND-019** — Remove raw PII from logs and Redis keys.
 - [ ] **BACKEND-020** — Complete metrics and structured logging.
 - [ ] **BACKEND-021** — Harden tenant and same-school database constraints.
 - [ ] **BACKEND-022** — Complete or remove unfinished bot-defense controls.

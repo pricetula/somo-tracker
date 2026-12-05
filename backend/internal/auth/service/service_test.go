@@ -242,6 +242,7 @@ func (m *mockKeyBuilder) ChallengeKey(challengeID string) string {
 func (m *mockKeyBuilder) GlobalKey() string              { return "rl:otp_verify:global:test" }
 func (m *mockKeyBuilder) DomainKey(domain string) string { return "rl:otp_verify:domain:" + domain }
 func (m *mockKeyBuilder) TierPrefix(tier string) string  { return "rl:" + tier }
+func (m *mockKeyBuilder) EmailLogID(email string) string { return "rl:otp_verify:email:log:test" }
 
 func newTestService(s store.StoreInterface, cs *mockBrevoSender, cfg *config.Config, rl ratelimit.Limiter, kb ratelimit.KeyBuilder) *Service {
 	return &Service{store: s, codeSender: cs, rateLimiter: rl, keyBuilder: kb, cfg: cfg, log: logger.Default()}

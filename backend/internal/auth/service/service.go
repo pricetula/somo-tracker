@@ -64,7 +64,7 @@ func (s *Service) RequestOTP(ctx context.Context, req RequestOTPRequest) (Reques
 
 	// Invalidate any existing unused challenges for this email
 	if err := s.store.InvalidateChallengesByEmail(ctx, normalizedEmail); err != nil {
-		s.log.Error(ctx, err, "invalidate existing challenges failed", "email", normalizedEmail)
+		s.log.Error(ctx, err, "invalidate existing challenges failed", "email", s.keyBuilder.EmailLogID(normalizedEmail))
 		// Non-fatal, continue
 	}
 

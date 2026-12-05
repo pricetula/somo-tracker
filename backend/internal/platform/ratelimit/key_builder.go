@@ -61,6 +61,12 @@ func (kb *KeyBuilderImpl) emailHMAC(normalizedEmail string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+// EmailLogID returns a privacy-safe HMAC-based identifier for logging email addresses.
+// Never log raw email addresses; use this instead.
+func (kb *KeyBuilderImpl) EmailLogID(normalizedEmail string) string {
+	return kb.emailHMAC(normalizedEmail)
+}
+
 // IPKey builds a global key for normalized IP (/32 IPv4, /64 IPv6).
 // Format: rl:global:ip:{normalizedIP}
 func (kb *KeyBuilderImpl) IPKey(normalizedIP string) string {

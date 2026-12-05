@@ -286,6 +286,9 @@ func (m *mockKeyBuilder) TierPrefix(tier string) string {
 	}
 	return "rl:" + tier
 }
+func (m *mockKeyBuilder) EmailLogID(email string) string {
+	return "rl:otp_request:email:log:test"
+}
 
 // Ensure mockKeyBuilder satisfies ratelimit.KeyBuilder.
 var _ ratelimit.KeyBuilder = (*mockKeyBuilder)(nil)

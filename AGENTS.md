@@ -1,21 +1,5 @@
 # Agent Rules
 
-## RULE #1: DO NOT RUN DOCKER
-
-**Never run `docker compose`, `docker build`, `docker run`, or any Docker commands.**
-
-This includes:
-- `docker compose up`
-- `docker compose down`
-- `docker compose build`
-- `docker compose logs`
-- `docker compose config`
-- Any `docker` command
-
-**Reason:** Docker is managed separately. Agent should only write code, run tests, and analyze files.
-
----
-
 ## Secret Management & Config
 
 - **Doppler injects all configuration at runtime.** No fallback defaults in `config.go` — every value comes from the environment (`firstNonEmpty` with no default string).

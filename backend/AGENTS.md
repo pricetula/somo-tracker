@@ -42,7 +42,6 @@
 - Cloudflare `error-codes` are logged server-side only, never returned to the client.
 
 ## Rules
-- **DO NOT RUN DOCKER** — Docker is managed separately.
 - No fallback defaults in `config.go`.
 - Migration testing required for every new migration SQL file.
 - Run `go vet ./...` and `golangci-lint run ./...` before committing.

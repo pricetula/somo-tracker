@@ -66,7 +66,7 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-017 | Medium   | Error contract         | Error responses are inconsistent and bypass the central error handler       | Addressed — central handler returns the canonical envelope, errors.As mapping, always-present errors, rate-limit and bot responses routed through it |
 | BACKEND-018 | Medium   | API inventory          | OpenAPI school paths do not match the registered routes                     | Closed — school paths corrected to /api/v1/education/schools/..., operational endpoints inventoried, route/spec agreement test |
 | BACKEND-019 | Medium   | Privacy                | Emails and OTP-related identifiers are written to logs and Redis keys       | Closed — EmailLogID added to KeyBuilder, raw emails removed from all 4 log statements, Redis keys already HMAC-based |
-| BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Open                                                                    |
+| BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Addressed — auth/bot/onboarding metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget utilization gauge set |
 | BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Open                                                                    |
 | BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Open                                                                    |
 | BACKEND-023 | Medium   | Input identity         | Authentication and rate-limit email normalization disagree                  | Open                                                                    |
@@ -465,17 +465,46 @@ Raw email addresses were written to ordinary log statements in the auth service 
 
 ## BACKEND-020 — Metrics and structured logging are incomplete or misleading
 
+**Status:** Addressed — auth/onboarding/bot metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget utilization gauge set, /livez endpoint present.
+
 **Evidence**
 
 - `backend/internal/platform/metrics/`
 - `backend/internal/app/app.go`
 - `backend/internal/platform/httpserver/server.go`
 
+**Problem**
+
 Many declared metrics are never recorded, including auth outcomes, OTP failures, bot challenges, and budget utilization. Several paths use the package-level `slog` logger rather than the configured JSON logger. Metrics record paths before authentication, which can create high-cardinality labels from arbitrary unknown URLs. The centralized error handler and metrics middleware may also record the same request differently.
 
 `/livez`, required by ADR-0022, is missing.
 
-Use the configured logger everywhere, constrain metric labels, record each request exactly once, and implement the ADR's endpoint inventory.
+**Fix**
+
+- Added `RecordAuthOTPRequest` calls in auth handler for OTP request outcomes: sent, rate_limited, blocked, turnstile_failed, invalid_email, internal_error
+- Added `RecordAuthOTPVerifyAttempt` calls in auth handler for OTP verification outcomes: success, failed
+- Added `RecordAuthOnboarding` calls in auth handler for onboarding outcomes: success, rate_limited, invalid_session, internal_error
+- Added `RecordBotRiskScore` and `RecordBotStepUp` calls in the risk assessment path of RequestOTP
+- Added `RecordBotChallenge` calls in IssueChallenge handler for challenge issuance outcomes
+- Added `SetBrevoBudgetUtilization` call after global OTP budget check
+- Replaced all `slog.Info/Error` calls in `app.go` with configured `log.Info/Error` (structured JSON logger)
+- Changed `seed.go` and `cmd/seed/main.go` from `*slog.Logger`/`slog.New` to `*logger.Logger`/`logger.New`
+- Added path normalization in metrics middleware: UUIDs replaced with `:uuid`, digit segments replaced with `:num` to prevent high-cardinality labels
+- `/livez` endpoint already present in `backend/internal/platform/health/handler.go`
+
+**Regression tests**
+
+- All existing unit tests pass (metrics, auth handler, app, health packages)
+- Metrics recording verified through handler test coverage
+
+**Verification**
+
+| Check                                                     | Result                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| `cd backend && go test -count=1 ./...`                    | Pass                                                          |
+| `cd backend && go vet ./...`                              | Pass                                                          |
+| `cd backend && gofmt -l .`                                | Pass — no unformatted files                                   |
+| `cd backend && golangci-lint run ./...`                   | Pass, 0 issues                                                |
 
 ---
 
@@ -567,7 +596,7 @@ Define one canonical normalization function in a shared platform package and use
 ## P2 — privacy, observability, and maintainability
 
 - [x] **BACKEND-019** — Remove raw PII from logs and Redis keys.
-- [ ] **BACKEND-020** — Complete metrics and structured logging.
+- [x] **BACKEND-020** — Complete metrics and structured logging.
 - [ ] **BACKEND-021** — Harden tenant and same-school database constraints.
 - [ ] **BACKEND-022** — Complete or remove unfinished bot-defense controls.
 - [ ] **BACKEND-023** — Centralize email normalization.

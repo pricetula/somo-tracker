@@ -3,6 +3,7 @@ package botdefense
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -75,6 +76,19 @@ func (m *mockRedisClient) Del(ctx context.Context, keys ...string) (int64, error
 	return count, nil
 }
 
+func (m *mockRedisClient) Get(ctx context.Context, key string) (int64, error) {
+	if m.getErr != nil {
+		return 0, m.getErr
+	}
+	val, ok := m.store[key]
+	if !ok {
+		return 0, nil
+	}
+	var n int64
+	_, _ = fmt.Sscanf(val, "%d", &n)
+	return n, nil
+}
+
 func TestPoWProvider_NilRedis_DoesNotPanic(t *testing.T) {
 	// PoWProvider with nil redis should return errors, not panic
 	p := &PoWProvider{
@@ -94,9 +108,12 @@ func TestPoWProvider_NilRedis_DoesNotPanic(t *testing.T) {
 
 	// VerifyChallenge should return error, not panic
 	result, err := p.VerifyChallenge(context.Background(), VerifyRequest{
-		ChallengeID: uuid.New().String(),
-		Type:        "pow",
-		Solution:    PowSolution{Nonce: "test"},
+		ChallengeID:  uuid.New().String(),
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: "test"},
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
 	})
 	require.NoError(t, err)
 	assert.False(t, result.Valid)
@@ -114,11 +131,10 @@ func TestPoWProvider_IssueAndVerifyChallenge(t *testing.T) {
 
 	// Issue a challenge
 	resp, err := p.IssueChallenge(context.Background(), ChallengeRequest{
-		Action:        "otp_request",
-		EmailHash:     "test-email-hash",
-		ClientSubnet:  "10.0.0.1",
-		RiskScore:     0,
-		ReturningUser: false,
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
+		RiskScore:    0,
 	})
 	require.NoError(t, err)
 	assert.NotEmpty(t, resp.ChallengeID)
@@ -132,9 +148,12 @@ func TestPoWProvider_IssueAndVerifyChallenge(t *testing.T) {
 	nonce := findNonce(resp.Seed, resp.Difficulty)
 
 	result, err := p.VerifyChallenge(context.Background(), VerifyRequest{
-		ChallengeID: resp.ChallengeID,
-		Type:        "pow",
-		Solution:    PowSolution{Nonce: nonce},
+		ChallengeID:  resp.ChallengeID,
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: nonce},
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
 	})
 	require.NoError(t, err)
 	assert.True(t, result.Valid)
@@ -151,9 +170,12 @@ func TestPoWProvider_Verify_ChallengeNotFound(t *testing.T) {
 	}
 
 	result, err := p.VerifyChallenge(context.Background(), VerifyRequest{
-		ChallengeID: "nonexistent-challenge",
-		Type:        "pow",
-		Solution:    PowSolution{Nonce: "test"},
+		ChallengeID:  "nonexistent-challenge",
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: "test"},
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
 	})
 	require.NoError(t, err)
 	assert.False(t, result.Valid)
@@ -171,8 +193,10 @@ func TestPoWProvider_Verify_NonceAlreadyUsed(t *testing.T) {
 
 	// Issue a challenge
 	resp, err := p.IssueChallenge(context.Background(), ChallengeRequest{
-		Action:    "otp_request",
-		RiskScore: 0,
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
+		RiskScore:    0,
 	})
 	require.NoError(t, err)
 
@@ -181,18 +205,24 @@ func TestPoWProvider_Verify_NonceAlreadyUsed(t *testing.T) {
 
 	// First verification should succeed
 	result, err := p.VerifyChallenge(context.Background(), VerifyRequest{
-		ChallengeID: resp.ChallengeID,
-		Type:        "pow",
-		Solution:    PowSolution{Nonce: nonce},
+		ChallengeID:  resp.ChallengeID,
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: nonce},
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
 	})
 	require.NoError(t, err)
 	assert.True(t, result.Valid)
 
 	// Second verification with same nonce should fail (challenge consumed/deleted)
 	result, err = p.VerifyChallenge(context.Background(), VerifyRequest{
-		ChallengeID: resp.ChallengeID,
-		Type:        "pow",
-		Solution:    PowSolution{Nonce: nonce},
+		ChallengeID:  resp.ChallengeID,
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: nonce},
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
 	})
 	require.NoError(t, err)
 	assert.False(t, result.Valid)
@@ -209,20 +239,86 @@ func TestPoWProvider_Verify_InvalidWork(t *testing.T) {
 	}
 
 	resp, err := p.IssueChallenge(context.Background(), ChallengeRequest{
-		Action:    "otp_request",
-		RiskScore: 0,
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
+		RiskScore:    0,
 	})
 	require.NoError(t, err)
 
 	// Invalid nonce won't meet difficulty 20
 	result, err := p.VerifyChallenge(context.Background(), VerifyRequest{
-		ChallengeID: resp.ChallengeID,
-		Type:        "pow",
-		Solution:    PowSolution{Nonce: "invalid-nonce"},
+		ChallengeID:  resp.ChallengeID,
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: "invalid-nonce"},
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
 	})
 	require.NoError(t, err)
 	assert.False(t, result.Valid)
 	assert.Contains(t, result.Error, "insufficient work")
+}
+
+func TestPoWProvider_Verify_BindingMismatch(t *testing.T) {
+	var redis ChallengeStore = newMockRedisClient()
+	p := &PoWProvider{
+		redis:        redis,
+		secret:       []byte("test-secret-32-bytes-long!!"),
+		baseDiff:     4,
+		challengeTTL: 120 * time.Second,
+	}
+
+	// Issue a challenge bound to specific action/email/subnet
+	resp, err := p.IssueChallenge(context.Background(), ChallengeRequest{
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
+		RiskScore:    0,
+	})
+	require.NoError(t, err)
+
+	// Find a valid nonce
+	nonce := findNonce(resp.Seed, resp.Difficulty)
+
+	// Verification with different action should fail
+	result, err := p.VerifyChallenge(context.Background(), VerifyRequest{
+		ChallengeID:  resp.ChallengeID,
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: nonce},
+		Action:       "onboard", // different action
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.1",
+	})
+	require.NoError(t, err)
+	assert.False(t, result.Valid)
+	assert.Contains(t, result.Error, "challenge action mismatch")
+
+	// Verification with different email hash should fail
+	result, err = p.VerifyChallenge(context.Background(), VerifyRequest{
+		ChallengeID:  resp.ChallengeID,
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: nonce},
+		Action:       "otp_request",
+		EmailHash:    "different-email-hash", // different email hash
+		ClientSubnet: "10.0.0.1",
+	})
+	require.NoError(t, err)
+	assert.False(t, result.Valid)
+	assert.Contains(t, result.Error, "challenge email hash mismatch")
+
+	// Verification with different client subnet should fail
+	result, err = p.VerifyChallenge(context.Background(), VerifyRequest{
+		ChallengeID:  resp.ChallengeID,
+		Type:         "pow",
+		Solution:     PowSolution{Nonce: nonce},
+		Action:       "otp_request",
+		EmailHash:    "test-email-hash",
+		ClientSubnet: "10.0.0.2", // different client subnet
+	})
+	require.NoError(t, err)
+	assert.False(t, result.Valid)
+	assert.Contains(t, result.Error, "challenge client subnet mismatch")
 }
 
 // findNonce finds a nonce that produces a hash with at least `difficulty` leading zero bits.
@@ -235,4 +331,70 @@ func findNonce(seed string, difficulty int) string {
 	}
 	// Fallback: just return something (test will fail on verification)
 	return "fallback-nonce"
+}
+
+// mockKeyBuilderForBudget implements ratelimit.KeyBuilder for budget tests.
+type mockKeyBuilderForBudget struct {
+	globalKey string
+}
+
+func (m *mockKeyBuilderForBudget) UserKey(userID string) string                    { return "" }
+func (m *mockKeyBuilderForBudget) ChallengeKey(challengeID string) string          { return "" }
+func (m *mockKeyBuilderForBudget) EmailKey(normalizedEmail string) string          { return "" }
+func (m *mockKeyBuilderForBudget) OTPVerifyEmailKey(normalizedEmail string) string { return "" }
+func (m *mockKeyBuilderForBudget) IPKey(normalizedIP string) string                { return "" }
+func (m *mockKeyBuilderForBudget) OTPVerifyIPKey(normalizedIP string) string       { return "" }
+func (m *mockKeyBuilderForBudget) GlobalKey() string                               { return m.globalKey }
+func (m *mockKeyBuilderForBudget) DomainKey(domain string) string                  { return "" }
+func (m *mockKeyBuilderForBudget) TierPrefix(tier string) string                   { return "" }
+func (m *mockKeyBuilderForBudget) EmailLogID(email string) string                  { return "" }
+
+func TestBotDefenseManager_GetGlobalBudgetUsage(t *testing.T) {
+	redis := newMockRedisClient()
+	keyBuilder := &mockKeyBuilderForBudget{globalKey: "rl:otp_request:global:send_budget"}
+	m := &BotDefenseManager{
+		budgetStore:       redis,
+		keyBuilder:        keyBuilder,
+		otpBudgetLimit:    100,
+		criticalBudgetPct: 80,
+	}
+
+	// No key set yet -> 0% usage
+	usage, err := m.getGlobalBudgetUsage(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 0.0, usage)
+
+	// Set counter to 50 -> 50% usage
+	require.NoError(t, redis.SetString(context.Background(), "rl:otp_request:global:send_budget", "50", time.Hour))
+	usage, err = m.getGlobalBudgetUsage(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 50.0, usage)
+
+	// Set counter to 100 -> 100% usage
+	require.NoError(t, redis.SetString(context.Background(), "rl:otp_request:global:send_budget", "100", time.Hour))
+	usage, err = m.getGlobalBudgetUsage(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 100.0, usage)
+
+	// Nil keyBuilder -> 0% usage, no error
+	mNilKB := &BotDefenseManager{
+		budgetStore:       redis,
+		keyBuilder:        nil,
+		otpBudgetLimit:    100,
+		criticalBudgetPct: 80,
+	}
+	usage, err = mNilKB.getGlobalBudgetUsage(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 0.0, usage)
+
+	// Zero budget limit -> 0% usage, no error
+	mZeroLimit := &BotDefenseManager{
+		budgetStore:       redis,
+		keyBuilder:        keyBuilder,
+		otpBudgetLimit:    0,
+		criticalBudgetPct: 80,
+	}
+	usage, err = mZeroLimit.getGlobalBudgetUsage(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 0.0, usage)
 }

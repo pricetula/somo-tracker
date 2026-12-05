@@ -68,7 +68,7 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-019 | Medium   | Privacy                | Emails and OTP-related identifiers are written to logs and Redis keys       | Closed — EmailLogID added to KeyBuilder, raw emails removed from all 4 log statements, Redis keys already HMAC-based |
 | BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Addressed — auth/bot/onboarding metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget utilization gauge set |
 | BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Addressed — composite FKs on sessions, student_guardians, consent_records, teacher_qualifications, assessments; school_id added to student_guardians, consent_records, teacher_qualifications; migration 00000000000013_tenant_isolation.sql |
-| BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Open                                                                    |
+| BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Addressed — honeypot bound from JSON, TurnstileSuccess from actual result, getGlobalBudgetUsage implemented, dwell thresholds configured, PoW bound to action/email/subnet |
 | BACKEND-023 | Medium   | Input identity         | Authentication and rate-limit email normalization disagree                  | Open                                                                    |
 
 ---
@@ -553,11 +553,15 @@ Many declared metrics are never recorded, including auth outcomes, OTP failures,
 
 ## BACKEND-022 — Bot-defense controls are incomplete
 
+**Status:** Addressed — all unfinished bot-defense controls completed or wired.
+
 **Evidence**
 
 - `backend/internal/auth/handler/handler.go:116,314-319,388-424`
 - `backend/internal/platform/botdefense/risk.go:319-334`
 - `backend/internal/platform/botdefense/pow.go:43-138`
+
+**Problem**
 
 - Honeypot fields use `json:"-"`, so the intended request field is not bound. A second map binding does not reliably support a dynamic honeypot field.
 - `TurnstileSuccess` is set from verifier presence rather than the verification result.
@@ -566,7 +570,29 @@ Many declared metrics are never recorded, including auth outcomes, OTP failures,
 - PoW challenges are not bound to the requested action, email hash, or client subnet.
 - The high-risk response bypasses the canonical error contract.
 
-Complete or remove each unfinished control rather than presenting it as active protection.
+**Fix**
+
+- Changed `HoneypotField` JSON tag from `json:"-"` to `json:"honeypot_field,omitempty"` so it is bound from the request body; replaced unreliable map binding with direct field check `h.cfg.BotHoneypotFieldPrefix: req.HoneypotField`.
+- Added `turnstileVerified` boolean that tracks actual Turnstile verification result; `TurnstileSuccess` now set from `turnstileVerified` instead of `h.turnstile != nil`.
+- Implemented `getGlobalBudgetUsage` using Redis `Get` on the global OTP budget key, returning current usage as a percentage of the configured limit. Added `keyBuilder` and `otpBudgetLimit` fields to `BotDefenseManager`.
+- Added `subHumanMS` and `staleMS` to `RiskScorer`; `Score()` now uses configured dwell thresholds instead of hard-coded `800` and `14400000`.
+- PoW challenges now bind `Action`, `EmailHash`, and `ClientSubnet` in the challenge data stored in Redis; `VerifyChallenge` validates these bindings before accepting a solution.
+- High-risk response already uses `apperr.New` which routes through the canonical error handler (verified from BACKEND-017 work).
+- Changed `BotDefenseManager.redis` from `*redis.Client` to `budgetStore` interface (Get only) for testability; kept `*redis.Client` for PoWProvider's `ChallengeStore` needs.
+
+**Regression tests**
+
+- `backend/internal/platform/botdefense/pow_test.go` — `TestPoWProvider_Verify_BindingMismatch`: verifies challenge rejection on action, email hash, and client subnet mismatch; `TestBotDefenseManager_GetGlobalBudgetUsage`: verifies budget percentage calculation from Redis.
+- All existing pow_test.go tests updated to include binding fields.
+
+**Verification**
+
+| Check                                                     | Result                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| `cd backend && go test -count=1 ./...`                    | Pass                                                          |
+| `cd backend && go vet ./...`                              | Pass                                                          |
+| `cd backend && gofmt -l .`                                | Pass — no unformatted files                                   |
+| `cd backend && golangci-lint run ./...`                   | Pass, 0 issues                                                |
 
 ---
 
@@ -624,7 +650,7 @@ Define one canonical normalization function in a shared platform package and use
 - [x] **BACKEND-019** — Remove raw PII from logs and Redis keys.
 - [x] **BACKEND-020** — Complete metrics and structured logging.
 - [x] **BACKEND-021** — Harden tenant and same-school database constraints.
-- [ ] **BACKEND-022** — Complete or remove unfinished bot-defense controls.
+- [x] **BACKEND-022** — Complete or remove unfinished bot-defense controls.
 - [ ] **BACKEND-023** — Centralize email normalization.
 
 ## Suggested PR sequence

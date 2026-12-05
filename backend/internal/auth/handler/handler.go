@@ -71,6 +71,8 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		cfg.BotRiskBlockThreshold,
 		cfg.BotRiskCriticalThreshold,
 		cfg.RateLimitCriticalBudgetPct,
+		keyBuilder,
+		cfg.RateLimitOTPSendBudgetPerDay,
 	)
 
 	// Shared request validator.
@@ -114,7 +116,7 @@ type RequestOTPRequest struct {
 	Email          string       `json:"email" validate:"required,email,max=254"`
 	TurnstileToken string       `json:"turnstile_token" validate:"required,max=2048"`
 	PowSolution    *PowSolution `json:"pow_solution,omitempty" validate:"omitempty"`
-	HoneypotField  string       `json:"-"` // Hidden field, not in JSON
+	HoneypotField  string       `json:"honeypot_field,omitempty"` // Hidden honeypot field, bots may fill it in
 }
 
 // PowSolution represents a Proof-of-Work solution.
@@ -302,14 +304,11 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		}
 	}
 
-	// Honeypot validation
-	formData := make(map[string]string)
-	if err := c.Bind().Body(&formData); err == nil { // Parse form data for honeypot check
-		if h.botDefense != nil && h.botDefense.HoneypotVal() != nil {
-			if h.botDefense.HoneypotVal().Validate(formData) {
-				h.log.Warn("honeypot triggered", "email", h.keyBuilder.EmailLogID(normalizedEmail))
-				c.Locals("honeypotTriggered", true)
-			}
+	// Honeypot validation — bots may fill in hidden honeypot field, humans won't.
+	if h.botDefense != nil && h.botDefense.HoneypotVal() != nil {
+		if h.botDefense.HoneypotVal().Validate(map[string]string{h.cfg.BotHoneypotFieldPrefix: req.HoneypotField}) {
+			h.log.Warn("honeypot triggered", "email", h.keyBuilder.EmailLogID(normalizedEmail))
+			c.Locals("honeypotTriggered", true)
 		}
 	}
 
@@ -326,6 +325,9 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			}
 		}
 	}
+
+	// Track whether Turnstile was actually verified (not just configured).
+	turnstileVerified := false
 
 	// Require a Turnstile token before doing anything else.
 	if req.TurnstileToken == "" {
@@ -356,6 +358,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			metrics.RecordAuthOTPRequest("turnstile_failed")
 			return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
 		}
+		turnstileVerified = true
 	}
 
 	// PoW verification if provided
@@ -377,7 +380,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 
 	// Build baseline signals for risk scoring
 	signals := botdefense.BaselineSignals{
-		TurnstileSuccess:  h.turnstile != nil, // Simplified - actual result would be passed
+		TurnstileSuccess:  turnstileVerified, // Actual verification result, not just presence
 		DwellTimeMs:       dwellTimeMs,
 		HoneypotTriggered: c.Locals("honeypotTriggered") != nil,
 		PoWSolved:         powSolved,

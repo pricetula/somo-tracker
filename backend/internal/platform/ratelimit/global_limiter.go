@@ -7,6 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
@@ -65,6 +66,7 @@ func (gl *GlobalLimiter) Middleware() fiber.Handler {
 
 		start := time.Now()
 		decision, err := gl.limiter.Allow(ctx, key, limit, window)
+		decision = ApplyShadowMode(gl.cfg, tier, decision)
 		duration := time.Since(start).Seconds()
 		metrics.RecordRateLimitCheckDuration(tier, duration)
 
@@ -92,11 +94,7 @@ func (gl *GlobalLimiter) Middleware() fiber.Handler {
 		if !decision.Allowed {
 			metrics.RecordRateLimit429(tier)
 			c.Set("Retry-After", fmt.Sprintf("%d", int(decision.RetryAfter.Seconds())))
-			return c.Status(429).JSON(fiber.Map{
-				"code":                "rate_limited",
-				"message":             "Too many requests",
-				"retry_after_seconds": int(decision.RetryAfter.Seconds()),
-			})
+			return apperr.New(apperr.RATE_LIMITED, "too many requests")
 		}
 
 		return c.Next()

@@ -17,6 +17,13 @@
 | `TURNSTILE_SECRET_KEY` | Yes | Cloudflare Turnstile secret key (server-side only) |
 | `TURNSTILE_EXPECTED_HOST` | Recommended | Expected hostname in Turnstile verification response |
 | `CORS_ORIGINS` | Yes | Comma-separated allowed CORS origins |
+| `BODY_LIMIT_MB` | Yes | Maximum request body size in megabytes (1-100) |
+| `READ_TIMEOUT_SECONDS` | Yes | Maximum request read timeout (1-300) |
+| `WRITE_TIMEOUT_SECONDS` | Yes | Maximum response write timeout (1-300) |
+| `IDLE_TIMEOUT_SECONDS` | Yes | Maximum keep-alive idle timeout (1-600) |
+| `DEFAULT_PAGE_SIZE` | Yes | Default list page size (1-1000) |
+| `MAX_PAGE_SIZE` | Yes | Maximum list page size (1-1000) |
+| `MAX_BATCH_SIZE` | Yes | Maximum items in a bulk request (1-1000) |
 
 ## Testing
 - Unit tests: `cd backend && go test ./...`

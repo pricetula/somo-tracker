@@ -56,6 +56,48 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 			return c.Next()
 		}
 
+		// Revalidate user is still ACTIVE
+		user, err := sr.store.GetUserByID(c.Context(), session.UserID)
+		if err != nil {
+			sr.log.Error(c.Context(), err, "failed to revalidate user", "user_id", session.UserID)
+			return c.Next()
+		}
+		if user.Status != "ACTIVE" {
+			return c.Next()
+		}
+
+		// Revalidate organization is still ACTIVE
+		org, err := sr.store.GetOrganizationByID(c.Context(), session.OrganizationID)
+		if err != nil {
+			sr.log.Error(c.Context(), err, "failed to revalidate organization", "org_id", session.OrganizationID)
+			return c.Next()
+		}
+		if org.Status != "ACTIVE" {
+			return c.Next()
+		}
+
+		// Revalidate school is still ACTIVE (if session has an active school)
+		if session.ActiveSchoolID.Valid {
+			school, err := sr.store.GetSchoolByID(c.Context(), session.ActiveSchoolID.UUID)
+			if err != nil {
+				sr.log.Error(c.Context(), err, "failed to revalidate school", "school_id", session.ActiveSchoolID.UUID)
+				return c.Next()
+			}
+			if school.Status != "ACTIVE" {
+				return c.Next()
+			}
+
+			// Verify user still has an active membership in the active school
+			userSchool, err := sr.store.GetUserSchoolByID(c.Context(), session.UserID, session.ActiveSchoolID.UUID)
+			if err != nil {
+				sr.log.Error(c.Context(), err, "failed to verify school membership", "user_id", session.UserID, "school_id", session.ActiveSchoolID.UUID)
+				return c.Next()
+			}
+			if userSchool.Status != "ACTIVE" {
+				return c.Next()
+			}
+		}
+
 		// Attach userID to context for rate limiting and authorization
 		c.Locals("userID", session.UserID.String())
 		c.Locals("organizationID", session.OrganizationID.String())

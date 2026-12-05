@@ -18,6 +18,9 @@ const siteverifyURL = "https://challenges.cloudflare.com/turnstile/v0/siteverify
 // defaultTimeout is the timeout for siteverify requests.
 const defaultTimeout = 5 * time.Second
 
+// maxResponseBodyBytes bounds the provider response read by the verifier.
+const maxResponseBodyBytes = 64 * 1024
+
 // ErrUpstream is returned when the siteverify call cannot reach Cloudflare
 // or times out. Callers should treat this as a 502 upstream failure.
 var ErrUpstream = errors.New("turnstile upstream unavailable")
@@ -115,8 +118,15 @@ func (v *verifier) Verify(ctx context.Context, token, remoteIP string) (*Result,
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	body, err := io.ReadAll(resp.Body)
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, ErrUpstream
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBodyBytes+1))
 	if err != nil {
+		return nil, ErrUpstream
+	}
+	if len(body) > maxResponseBodyBytes {
 		return nil, ErrUpstream
 	}
 

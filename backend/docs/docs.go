@@ -49,15 +49,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -119,22 +117,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     },
                     "429": {
                         "description": "Too Many Requests",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -174,22 +169,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     },
                     "429": {
                         "description": "Too Many Requests",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -229,15 +221,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     },
                     "429": {
                         "description": "Too Many Requests",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -263,8 +253,7 @@ const docTemplate = `{
                     "429": {
                         "description": "Too Many Requests",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -280,6 +269,20 @@ const docTemplate = `{
                     "education"
                 ],
                 "summary": "List countries",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -290,70 +293,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/education/systems": {
-            "get": {
-                "description": "Get all education systems with country info",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "education"
-                ],
-                "summary": "List education systems",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/service.EducationSystemListResponse"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/education/systems/{id}": {
-            "get": {
-                "description": "Get a single education system with levels, bands, subjects, and terms",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "education"
-                ],
-                "summary": "Get education system",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Education system ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/service.EducationSystemResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/schools": {
+        "/api/v1/education/schools": {
             "get": {
                 "description": "Get all schools for the current user",
                 "produces": [
@@ -363,6 +303,20 @@ const docTemplate = `{
                     "schools"
                 ],
                 "summary": "List schools",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -373,7 +327,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/schools/academic-years": {
+        "/api/v1/education/schools/academic-years": {
             "get": {
                 "description": "Get all academic years for the active school",
                 "produces": [
@@ -383,6 +337,20 @@ const docTemplate = `{
                     "schools"
                 ],
                 "summary": "List academic years",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -396,8 +364,7 @@ const docTemplate = `{
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -435,14 +402,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
             }
         },
-        "/api/v1/schools/academic-years/{yearId}": {
+        "/api/v1/education/schools/academic-years/{yearId}": {
             "put": {
                 "description": "Update an academic year for the active school",
                 "consumes": [
@@ -484,14 +450,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
             }
         },
-        "/api/v1/schools/academic-years/{yearId}/terms": {
+        "/api/v1/education/schools/academic-years/{yearId}/terms": {
             "get": {
                 "description": "Get all academic terms for an academic year",
                 "produces": [
@@ -508,6 +473,18 @@ const docTemplate = `{
                         "name": "yearId",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -523,15 +500,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -576,14 +551,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
             }
         },
-        "/api/v1/schools/academic-years/{yearId}/terms/{termId}": {
+        "/api/v1/education/schools/academic-years/{yearId}/terms/{termId}": {
             "put": {
                 "description": "Update an academic term for the active school",
                 "consumes": [
@@ -632,14 +606,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
             }
         },
-        "/api/v1/schools/config": {
+        "/api/v1/education/schools/config": {
             "get": {
                 "description": "Get the active school with its full configuration",
                 "produces": [
@@ -659,15 +632,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -706,14 +677,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
             }
         },
-        "/api/v1/schools/grading-bands": {
+        "/api/v1/education/schools/grading-bands": {
             "put": {
                 "description": "Update grading bands for the active school's grading scale",
                 "consumes": [
@@ -751,14 +721,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
             }
         },
-        "/api/v1/schools/subjects": {
+        "/api/v1/education/schools/subjects": {
             "get": {
                 "description": "Get all active subjects for the active school",
                 "produces": [
@@ -768,6 +737,20 @@ const docTemplate = `{
                     "schools"
                 ],
                 "summary": "Get school subjects",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -781,8 +764,7 @@ const docTemplate = `{
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -821,8 +803,168 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/education/systems": {
+            "get": {
+                "description": "Get all education systems with country info",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "education"
+                ],
+                "summary": "List education systems",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page offset",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/service.EducationSystemListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/education/systems/{id}": {
+            "get": {
+                "description": "Get a single education system with levels, bands, subjects, and terms",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "education"
+                ],
+                "summary": "Get education system",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Education system ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/service.EducationSystemResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/healthz": {
+            "get": {
+                "description": "Reports that the process is healthy. Performs no dependency checks.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "health"
+                ],
+                "summary": "Health check",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/health.HealthResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/livez": {
+            "get": {
+                "description": "Reports that the process is running. Performs no dependency checks.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "health"
+                ],
+                "summary": "Liveness probe",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/health.HealthResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/metrics": {
+            "get": {
+                "description": "Exposes Prometheus metrics for the API process in text format.",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "health"
+                ],
+                "summary": "Prometheus metrics",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/readyz": {
+            "get": {
+                "description": "Reports whether the database and Redis dependencies are reachable.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "health"
+                ],
+                "summary": "Readiness probe",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/health.HealthResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
                         }
                     }
                 }
@@ -830,6 +972,38 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "apperr.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code is a stable, lowercase snake_case error code.",
+                    "type": "string",
+                    "example": "invalid_request"
+                },
+                "details": {
+                    "description": "Details carries optional endpoint-specific structured data."
+                },
+                "errors": {
+                    "description": "Errors maps a field name to one or more field-level messages.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "message": {
+                    "description": "Message is a human-readable, client-safe failure description.",
+                    "type": "string",
+                    "example": "human-readable failure description"
+                },
+                "request_id": {
+                    "description": "RequestID is an optional correlation identifier.",
+                    "type": "string"
+                }
+            }
+        },
         "handler.ChallengeRequest": {
             "type": "object",
             "required": [
@@ -846,10 +1020,12 @@ const docTemplate = `{
                     ]
                 },
                 "client_subnet": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "email_hash": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 }
             }
         },
@@ -895,27 +1071,35 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "organization_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "pow_solution": {
                     "$ref": "#/definitions/handler.PowSolution"
                 },
                 "school_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "user_name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 }
             }
         },
         "handler.PowSolution": {
             "type": "object",
+            "required": [
+                "challenge_id",
+                "nonce"
+            ],
             "properties": {
                 "challenge_id": {
                     "type": "string"
                 },
                 "nonce": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 }
             }
         },
@@ -927,13 +1111,15 @@ const docTemplate = `{
             ],
             "properties": {
                 "email": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 254
                 },
                 "pow_solution": {
                     "$ref": "#/definitions/handler.PowSolution"
                 },
                 "turnstile_token": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 2048
                 }
             }
         },
@@ -994,6 +1180,28 @@ const docTemplate = `{
                 },
                 "ok": {
                     "type": "boolean"
+                }
+            }
+        },
+        "health.HealthResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "ok"
+                },
+                "errors": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "message": {
+                    "type": "string",
+                    "example": "healthy"
                 }
             }
         },
@@ -1250,27 +1458,44 @@ const docTemplate = `{
         },
         "service.GradingBandInput": {
             "type": "object",
+            "required": [
+                "grade",
+                "max_score",
+                "min_score",
+                "scale_type"
+            ],
             "properties": {
                 "grade": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "id": {
                     "type": "string"
                 },
                 "max_score": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 32
                 },
                 "min_score": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 32
                 },
                 "rubric_level": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 128
                 },
                 "scale_type": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64,
+                    "enum": [
+                        "percentage",
+                        "rubric"
+                    ]
                 },
                 "sort_order": {
-                    "type": "integer"
+                    "type": "integer",
+                    "maximum": 1000,
+                    "minimum": 0
                 }
             }
         },
@@ -1418,9 +1643,15 @@ const docTemplate = `{
         },
         "service.SchoolSubjectInput": {
             "type": "object",
+            "required": [
+                "code",
+                "education_level_id",
+                "name"
+            ],
             "properties": {
                 "code": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 64
                 },
                 "education_level_id": {
                     "type": "string"
@@ -1435,7 +1666,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 }
             }
         },
@@ -1473,12 +1705,12 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "",
+	Version:          "1.0",
 	Host:             "",
 	BasePath:         "",
 	Schemes:          []string{},
-	Title:            "",
-	Description:      "",
+	Title:            "Somo Tracker API",
+	Description:      "Backend API for the Somo Tracker school management system.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

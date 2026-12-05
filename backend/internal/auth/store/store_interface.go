@@ -51,4 +51,12 @@ type StoreInterface interface {
 	InvalidateChallengesByEmail(ctx context.Context, emailNormalized string) error
 	// IncrementChallengeAttempt atomically increments the attempt counter.
 	IncrementChallengeAttempt(ctx context.Context, id uuid.UUID) error
+	// GetUserByID retrieves a user by ID (for session revalidation).
+	GetUserByID(ctx context.Context, id uuid.UUID) (storegen.User, error)
+	// GetOrganizationByID retrieves an organization by ID (for session revalidation).
+	GetOrganizationByID(ctx context.Context, id uuid.UUID) (storegen.Organization, error)
+	// GetSchoolByID retrieves a school by ID (for session revalidation).
+	GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.School, error)
+	// GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
+	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error)
 }

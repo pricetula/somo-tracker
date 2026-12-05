@@ -18,6 +18,7 @@
   - `API_URL` → `https://api.somotracker.com`
   - `APP_URL` → `https://app.somotracker.com`
   - `SESSION_COOKIE_NAME` → `__Host-session`
+  - `BFF_SERVICE_SECRET` → must match the backend value
   - `APP_ENV` → `production`
   - `NODE_ENV` → `production`
   - `PORT` → `3000`
@@ -35,11 +36,19 @@
   - `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`
   - `EMAIL_HMAC_KEY`
   - `SESSION_COOKIE_NAME` → `__Host-session`
+  - `BFF_SERVICE_SECRET` → must match the frontend value
   - `TURNSTILE_SECRET_KEY`
   - `TURNSTILE_EXPECTED_HOST` → `api.somotracker.com`
   - `CORS_ORIGINS` → `https://app.somotracker.com`
   - `APP_ENV` → `production`
   - `PORT` → `3030`
+  - `BODY_LIMIT_MB` → `1`
+  - `READ_TIMEOUT_SECONDS` → `30`
+  - `WRITE_TIMEOUT_SECONDS` → `30`
+  - `IDLE_TIMEOUT_SECONDS` → `120`
+  - `DEFAULT_PAGE_SIZE` → `20`
+  - `MAX_PAGE_SIZE` → `100`
+  - `MAX_BATCH_SIZE` → `100`
 
 On startup, the backend runs goose migrations then seeds global/reference tables (`countries`, `education_systems`, `education_levels`, `grading_scales`, `grading_bands`, `subjects`, `topics`, `sub_topics`) idempotently. No separate seed step is required in production.
 

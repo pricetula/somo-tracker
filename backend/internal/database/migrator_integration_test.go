@@ -162,6 +162,7 @@ func verifySchemaIntegrity(t *testing.T, ctx context.Context, stdlibDB *sql.DB) 
 		"subjects", "topics", "sub_topics",
 		// school config
 		"school_subjects", "academic_years", "academic_terms", "grade_years", "streams", "classes",
+		"school_grading_scales", "school_grading_bands",
 		// domain (10)
 		"teachers", "students", "enrollments", "assessment_types", "assessments", "assessment_results",
 		"guardians", "student_guardians", "attendance_records", "teacher_qualifications", "consent_records",

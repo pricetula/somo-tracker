@@ -20,6 +20,13 @@ All configuration is injected by **Doppler** at runtime. Nothing is read from th
 | `TURNSTILE_SECRET_KEY` | Yes (if enabled) | `0x...`                                                                        | Turnstile secret key for server-side verification     |
 | `TURNSTILE_EXPECTED_HOST` | Recommended   | `app.somotracker.com`                                                          | Expected hostname in Turnstile verification response  |
 | `CORS_ORIGINS`         | Yes              | `http://localhost:3000`                                                        | Allowed CORS origins                                  |
+| `BODY_LIMIT_MB`        | Yes              | `1`                                                                             | Maximum request body size in megabytes (1-100)         |
+| `READ_TIMEOUT_SECONDS` | Yes              | `30`                                                                            | Maximum request read timeout in seconds (1-300)        |
+| `WRITE_TIMEOUT_SECONDS`| Yes              | `30`                                                                            | Maximum response write timeout in seconds (1-300)      |
+| `IDLE_TIMEOUT_SECONDS` | Yes              | `120`                                                                           | Maximum keep-alive idle timeout in seconds (1-600)     |
+| `DEFAULT_PAGE_SIZE`    | Yes              | `20`                                                                            | Default number of items returned by list endpoints     |
+| `MAX_PAGE_SIZE`        | Yes              | `100`                                                                           | Maximum number of items returned by list endpoints     |
+| `MAX_BATCH_SIZE`       | Yes              | `100`                                                                           | Maximum number of items accepted in a bulk request     |
 
 ## Frontend Environment Variables
 
@@ -30,6 +37,7 @@ All configuration is injected by **Doppler** at runtime. Nothing is read from th
 | `TURNSTILE_SITE_KEY`  | Yes (if enabled) | `0x...`                 | Turnstile site key for client-side widget |
 | `NODE_ENV`            | Yes              | `development`           | Node environment                          |
 | `SESSION_COOKIE_NAME` | Yes              | `session`               | Must match backend                        |
+| `BFF_SERVICE_SECRET` | Yes              | `local-dev-secret`      | BFF→API credential; must match backend    |
 | `APP_ENV`             | Yes              | `development`           | Must match backend                        |
 | `HOSTNAME`            | Yes              | `0.0.0.0`               | Hostname for Next.js                      |
 | `PORT`                | Yes              | `3000`                  | Frontend port                             |

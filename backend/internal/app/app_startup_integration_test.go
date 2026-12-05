@@ -72,17 +72,24 @@ func TestStartup_AppCreatesSuccessfully(t *testing.T) {
 
 	// --- Config pointing at the real containers ---
 	cfg := &config.Config{
-		AppEnv:            "development",
-		LogLevel:          "debug",
-		ServerPort:        "3030",
-		DatabaseURL:       pgDSN,
-		RedisURL:          redisURL,
-		SessionCookieName: "session",
-		BrevoAPIKey:       "test-brevo-key",
-		BrevoSenderEmail:  "noreply@somotracker.com",
-		BrevoSenderName:   "Somotracker",
-		EmailHMACKey:      "test-hmac-key-32-bytes-long!!",
-		CORSOrigins:       "*",
+		AppEnv:              "development",
+		LogLevel:            "debug",
+		ServerPort:          "3030",
+		DatabaseURL:         pgDSN,
+		RedisURL:            redisURL,
+		SessionCookieName:   "session",
+		BrevoAPIKey:         "test-brevo-key",
+		BrevoSenderEmail:    "noreply@somotracker.com",
+		BrevoSenderName:     "Somotracker",
+		EmailHMACKey:        "test-hmac-key-32-bytes-long!!",
+		CORSOrigins:         "*",
+		BodyLimitMB:         1,
+		ReadTimeoutSeconds:  30,
+		WriteTimeoutSeconds: 30,
+		IdleTimeoutSeconds:  120,
+		DefaultPageSize:     20,
+		MaxPageSize:         100,
+		MaxBatchSize:        100,
 	}
 
 	// --- This is the exact startup path that failed before ---

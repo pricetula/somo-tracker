@@ -33,6 +33,8 @@ type KeyBuilder interface {
 	EmailKey(normalizedEmail string) string
 	// OTPVerifyEmailKey builds an independent key for OTP verification by email.
 	OTPVerifyEmailKey(normalizedEmail string) string
+	// EmailLogID returns a privacy-safe HMAC-based identifier for logging email addresses.
+	EmailLogID(normalizedEmail string) string
 	// IPKey builds a key for normalized IP (/32 IPv4, /64 IPv6).
 	IPKey(normalizedIP string) string
 	// OTPVerifyIPKey builds an independent key for OTP verification by IP.

@@ -212,7 +212,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		decision = ratelimit.ApplyShadowMode(h.cfg, "otp_request_email", decision)
 		metrics.RecordRateLimitCheckDuration("otp_request_email", time.Since(start).Seconds())
 		if err != nil {
-			h.log.Error(c.Context(), err, "email rate limit check failed", "email", normalizedEmail)
+			h.log.Error(c.Context(), err, "email rate limit check failed", "email", h.keyBuilder.EmailLogID(normalizedEmail))
 			metrics.RecordRateLimitFailOpen("otp_request_email")
 			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
 		}
@@ -304,7 +304,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	if err := c.Bind().Body(&formData); err == nil { // Parse form data for honeypot check
 		if h.botDefense != nil && h.botDefense.HoneypotVal() != nil {
 			if h.botDefense.HoneypotVal().Validate(formData) {
-				h.log.Warn("honeypot triggered", "email", normalizedEmail)
+				h.log.Warn("honeypot triggered", "email", h.keyBuilder.EmailLogID(normalizedEmail))
 				c.Locals("honeypotTriggered", true)
 			}
 		}
@@ -389,7 +389,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		// Handle escalation based on risk level
 		switch riskLevel {
 		case botdefense.RiskLevelCritical:
-			h.log.Warn("critical risk level - blocking request", "score", riskScore, "email", normalizedEmail)
+			h.log.Warn("critical risk level - blocking request", "score", riskScore, "email", h.keyBuilder.EmailLogID(normalizedEmail))
 			return apperr.New(apperr.RATE_LIMITED, "request blocked due to high risk")
 		case botdefense.RiskLevelHigh:
 			// Require WebAuthn or defer - for now return challenge required

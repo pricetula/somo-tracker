@@ -38,6 +38,8 @@ func TestIssueChallenge_RedisUnavailable_ReturnsCanonicalError(t *testing.T) {
 		h.cfg.BotRiskBlockThreshold,
 		h.cfg.BotRiskCriticalThreshold,
 		h.cfg.RateLimitCriticalBudgetPct,
+		h.keyBuilder,
+		h.cfg.RateLimitOTPSendBudgetPerDay,
 	)
 
 	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()

@@ -1328,6 +1328,8 @@ export interface components {
         };
         "handler.RequestOTPRequest": {
             email: string;
+            /** @description Hidden honeypot field, bots may fill it in */
+            honeypot_field?: string;
             pow_solution?: components["schemas"]["handler.PowSolution"];
             turnstile_token: string;
         };

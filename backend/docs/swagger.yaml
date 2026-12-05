@@ -96,6 +96,9 @@ definitions:
       email:
         maxLength: 254
         type: string
+      honeypot_field:
+        description: Hidden honeypot field, bots may fill it in
+        type: string
       pow_solution:
         $ref: '#/definitions/handler.PowSolution'
       turnstile_token:

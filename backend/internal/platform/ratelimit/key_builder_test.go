@@ -55,6 +55,24 @@ func TestKeyBuilder_EmailKey_DifferentEmails(t *testing.T) {
 	assert.NotEqual(t, key1, key2, "different emails should produce different keys")
 }
 
+func TestKeyBuilder_EmailLogID(t *testing.T) {
+	cfg := &config.Config{
+		RateLimitKeyHMACSecret: "test-secret-32-bytes-long-for-hmac!!",
+	}
+	kb := NewKeyBuilder(cfg)
+
+	id := kb.EmailLogID("user@example.com")
+	// Log ID should not contain the raw email
+	assert.NotContains(t, id, "user@example.com")
+	assert.NotContains(t, id, "@")
+	// Log ID should be non-empty
+	assert.NotEmpty(t, id)
+	// Log ID should be deterministic
+	assert.Equal(t, id, kb.EmailLogID("user@example.com"))
+	// Different emails should produce different log IDs
+	assert.NotEqual(t, kb.EmailLogID("user1@example.com"), kb.EmailLogID("user2@example.com"))
+}
+
 func TestKeyBuilder_UserKey(t *testing.T) {
 	cfg := &config.Config{
 		RateLimitKeyHMACSecret: "test-secret",

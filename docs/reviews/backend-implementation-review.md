@@ -66,10 +66,10 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-017 | Medium   | Error contract         | Error responses are inconsistent and bypass the central error handler       | Addressed — central handler returns the canonical envelope, errors.As mapping, always-present errors, rate-limit and bot responses routed through it |
 | BACKEND-018 | Medium   | API inventory          | OpenAPI school paths do not match the registered routes                     | Closed — school paths corrected to /api/v1/education/schools/..., operational endpoints inventoried, route/spec agreement test |
 | BACKEND-019 | Medium   | Privacy                | Emails and OTP-related identifiers are written to logs and Redis keys       | Closed — EmailLogID added to KeyBuilder, raw emails removed from all 4 log statements, Redis keys already HMAC-based |
-| BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Addressed — auth/bot/onboarding metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget utilization gauge set |
-| BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Addressed — composite FKs on sessions, student_guardians, consent_records, teacher_qualifications, assessments; school_id added to student_guardians, consent_records, teacher_qualifications; migration 00000000000013_tenant_isolation.sql |
-| BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Addressed — honeypot bound from JSON, TurnstileSuccess from actual result, getGlobalBudgetUsage implemented, dwell thresholds configured, PoW bound to action/email/subnet |
-| BACKEND-023 | Medium   | Input identity         | Authentication and rate-limit email normalization disagree                  | Addressed — canonical NormalizeEmail in platform/email package, used by auth service, handler, and rate limiter |
+| BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Addressed — auth/bot/onboarding metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget gauge set (PR #256) |
+| BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Addressed — composite FKs on sessions, student_guardians, consent_records, teacher_qualifications, assessments; migration 00000000000013_tenant_isolation.sql (PR #257) |
+| BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Addressed — honeypot bound from JSON, TurnstileSuccess from actual result, getGlobalBudgetUsage implemented, dwell thresholds configured, PoW bound to action/email/subnet (PR #258) |
+| BACKEND-023 | Medium   | Input identity         | Authentication and rate-limit email normalization disagree                  | Addressed — canonical NormalizeEmail in platform/email package, used by auth service, handler, and rate limiter (PR #259) |
 
 ---
 
@@ -465,7 +465,7 @@ Raw email addresses were written to ordinary log statements in the auth service 
 
 ## BACKEND-020 — Metrics and structured logging are incomplete or misleading
 
-**Status:** Addressed — auth/onboarding/bot metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget utilization gauge set, /livez endpoint present.
+**Status:** Addressed — auth/onboarding/bot metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget utilization gauge set (PR #256).
 
 **Evidence**
 
@@ -510,7 +510,7 @@ Many declared metrics are never recorded, including auth outcomes, OTP failures,
 
 ## BACKEND-021 — Tenant and same-school foreign-key guarantees are inconsistent
 
-**Status:** Addressed — migration 00000000000013_tenant_isolation.sql adds composite FKs and school scopes to enforce hard tenant boundaries.
+**Status:** Addressed — migration 00000000000013_tenant_isolation.sql adds composite FKs and school scopes to enforce hard tenant boundaries (PR #257).
 
 **Evidence**
 
@@ -553,7 +553,7 @@ Many declared metrics are never recorded, including auth outcomes, OTP failures,
 
 ## BACKEND-022 — Bot-defense controls are incomplete
 
-**Status:** Addressed — all unfinished bot-defense controls completed or wired.
+**Status:** Addressed — all unfinished bot-defense controls completed or wired (PR #258).
 
 **Evidence**
 
@@ -598,7 +598,7 @@ Many declared metrics are never recorded, including auth outcomes, OTP failures,
 
 ## BACKEND-023 — Email normalization differs across layers
 
-**Status:** Addressed — canonical `NormalizeEmail` in `platform/email` package, used by auth service, handler, and rate limiter.
+**Status:** Addressed — canonical `NormalizeEmail` in `platform/email` package, used by auth service, handler, and rate limiter (PR #259).
 
 **Evidence**
 

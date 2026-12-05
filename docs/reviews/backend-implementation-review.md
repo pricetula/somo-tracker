@@ -67,7 +67,7 @@ Docker-backed PostgreSQL/Redis integration tests were not executed because proje
 | BACKEND-018 | Medium   | API inventory          | OpenAPI school paths do not match the registered routes                     | Closed — school paths corrected to /api/v1/education/schools/..., operational endpoints inventoried, route/spec agreement test |
 | BACKEND-019 | Medium   | Privacy                | Emails and OTP-related identifiers are written to logs and Redis keys       | Closed — EmailLogID added to KeyBuilder, raw emails removed from all 4 log statements, Redis keys already HMAC-based |
 | BACKEND-020 | Medium   | Observability          | Metrics and structured logging are incomplete or misleading                 | Addressed — auth/bot/onboarding metrics wired, structured logger used consistently, path normalization for cardinality, Brevo budget utilization gauge set |
-| BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Open                                                                    |
+| BACKEND-021 | Medium   | Database isolation     | Tenant and same-school foreign-key guarantees are inconsistent              | Addressed — composite FKs on sessions, student_guardians, consent_records, teacher_qualifications, assessments; school_id added to student_guardians, consent_records, teacher_qualifications; migration 00000000000013_tenant_isolation.sql |
 | BACKEND-022 | Medium   | Bot defense            | Honeypot, risk-budget, and challenge-binding logic is incomplete            | Open                                                                    |
 | BACKEND-023 | Medium   | Input identity         | Authentication and rate-limit email normalization disagree                  | Open                                                                    |
 
@@ -510,18 +510,44 @@ Many declared metrics are never recorded, including auth outcomes, OTP failures,
 
 ## BACKEND-021 — Tenant and same-school foreign-key guarantees are inconsistent
 
+**Status:** Addressed — migration 00000000000013_tenant_isolation.sql adds composite FKs and school scopes to enforce hard tenant boundaries.
+
 **Evidence**
 
 - `backend/migrations/00000000000003_auth_domain.sql:38-43`
 - `backend/migrations/00000000000010_domain.sql`
+- `backend/migrations/00000000000013_tenant_isolation.sql`
 
-Examples:
+**Problem**
 
 - `sessions.organization_id` and `active_school_id` are independent foreign keys and are not constrained to the user's organization.
 - `student_guardians` and `consent_records` do not carry a school scope or enforce same-school relationships.
-- Some assessment and qualification tables carry `school_id` but do not enforce that every referenced entity belongs to that school.
+- `teacher_qualifications` does not carry a school scope.
+- `assessments.subject_id` FK does not enforce that the subject belongs to the same school.
 
-Although these future-domain APIs are not yet exposed, the schema should preserve hard tenant boundaries now.
+**Fix**
+
+- Migration `00000000000013_tenant_isolation.sql`:
+  - `sessions`: added composite FK `(user_id, organization_id) → users(id, organization_id)` and `(organization_id, active_school_id) → schools(organization_id, id)`.
+  - `guardians`, `teachers`: added `UNIQUE (id, school_id)` to enable composite FK references.
+  - `student_guardians`: added `school_id` column, composite FKs to `students(id, school_id)` and `guardians(id, school_id)`, updated UNIQUE to include school_id.
+  - `consent_records`: added `school_id` column, composite FKs to `students(id, school_id)` and `guardians(id, school_id)`.
+  - `teacher_qualifications`: added `school_id` column, composite FKs to `teachers(id, school_id)` and `school_subjects(id, school_id)`.
+  - `assessments`: added composite FK `(subject_id, school_id) → school_subjects(id, school_id)`.
+
+**Regression tests**
+
+- `backend/internal/database/migrator_integration_test.go` — `verifySchemaIntegrity` asserts all new constraints and indexes exist; `testForeignKeyIntegrity` verifies cross-org session inserts fail, cross-school student-guardian links fail, and cross-school teacher qualification inserts fail.
+
+**Verification**
+
+| Check                                                     | Result                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------- |
+| `cd backend && go test -count=1 ./...`                    | Pass                                                          |
+| `cd backend && go vet ./...`                              | Pass                                                          |
+| `cd backend && gofmt -l .`                                | Pass — no unformatted files                                   |
+| `cd backend && golangci-lint run ./...`                   | Pass, 0 issues                                                |
+| `cd backend && go test -tags=integration -run '^$' ./...` | Pass — compile-only; no containers started                    |
 
 ---
 
@@ -597,7 +623,7 @@ Define one canonical normalization function in a shared platform package and use
 
 - [x] **BACKEND-019** — Remove raw PII from logs and Redis keys.
 - [x] **BACKEND-020** — Complete metrics and structured logging.
-- [ ] **BACKEND-021** — Harden tenant and same-school database constraints.
+- [x] **BACKEND-021** — Harden tenant and same-school database constraints.
 - [ ] **BACKEND-022** — Complete or remove unfinished bot-defense controls.
 - [ ] **BACKEND-023** — Centralize email normalization.
 

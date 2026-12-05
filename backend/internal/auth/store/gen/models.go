@@ -274,6 +274,7 @@ type ConsentRecord struct {
 	WithdrawnAt sql.NullTime
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	SchoolID    uuid.UUID
 }
 
 type Country struct {
@@ -484,6 +485,7 @@ type StudentGuardian struct {
 	IsPrimary  bool
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	SchoolID   uuid.UUID
 }
 
 type SubTopic struct {
@@ -522,6 +524,7 @@ type TeacherQualification struct {
 	RegistrationNumber sql.NullString
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	SchoolID           uuid.UUID
 }
 
 type Topic struct {

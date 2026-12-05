@@ -8,6 +8,10 @@ ALTER TABLE guardians
 ALTER TABLE teachers
     ADD CONSTRAINT uq_teachers_id_school UNIQUE (id, school_id);
 
+-- Ensure school_subjects can be referenced by composite (id, school_id) FK.
+ALTER TABLE school_subjects
+    ADD CONSTRAINT uq_school_subjects_id_school UNIQUE (id, school_id);
+
 -- Sessions: constrain organization_id + active_school_id so a session's
 -- school must belong to the session's organization.
 ALTER TABLE sessions
@@ -122,3 +126,5 @@ ALTER TABLE teachers
     DROP CONSTRAINT IF EXISTS uq_teachers_id_school;
 ALTER TABLE guardians
     DROP CONSTRAINT IF EXISTS uq_guardians_id_school;
+ALTER TABLE school_subjects
+    DROP CONSTRAINT IF EXISTS uq_school_subjects_id_school;

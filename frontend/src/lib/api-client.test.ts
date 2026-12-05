@@ -44,12 +44,14 @@ beforeEach(() => {
   // Configure the backend URL required by apiRequest
   process.env.API_URL = "https://api.somotracker.com";
   process.env.SESSION_COOKIE_NAME = "session";
+  process.env.BFF_SERVICE_SECRET = "bff-secret-value";
 });
 
 afterEach(() => {
   vi.useRealTimers();
   delete process.env.API_URL;
   delete process.env.SESSION_COOKIE_NAME;
+  delete process.env.BFF_SERVICE_SECRET;
 });
 
 describe("apiRequest — normal requests (no hibernation)", () => {
@@ -128,5 +130,35 @@ describe("apiRequest — normal requests (no hibernation)", () => {
     );
     expect(originHeader).toBeTruthy();
     expect(typeof originHeader?.[1]).toBe("string");
+  });
+});
+
+describe("apiRequest — BFF service credential", () => {
+  it("forwards the BFF service secret to the backend", async () => {
+    mockFetch.mockResolvedValue(makeJsonResponse(200, { ok: true }));
+
+    await apiRequest("/api/v1/education/schools", { method: "GET" });
+
+    const [, init] = mockFetch.mock.calls[0];
+    const headers = init?.headers ?? {};
+    const secretHeader = Object.entries(headers).find(
+      ([k]) => k.toLowerCase() === "x-bff-service-secret",
+    );
+    expect(secretHeader).toBeTruthy();
+    expect(secretHeader?.[1]).toBe("bff-secret-value");
+  });
+
+  it("omits the header when the secret is not configured", async () => {
+    delete process.env.BFF_SERVICE_SECRET;
+    mockFetch.mockResolvedValue(makeJsonResponse(200, { ok: true }));
+
+    await apiRequest("/readyz", { method: "GET" });
+
+    const [, init] = mockFetch.mock.calls[0];
+    const headers = init?.headers ?? {};
+    const secretHeader = Object.entries(headers).find(
+      ([k]) => k.toLowerCase() === "x-bff-service-secret",
+    );
+    expect(secretHeader).toBeUndefined();
   });
 });

@@ -13,6 +13,11 @@ import (
 	"somotracker/internal/platform/metrics"
 )
 
+const (
+	requestTimeout        = 10 * time.Second
+	maxErrorResponseBytes = 64 * 1024
+)
+
 // CodeSender is the interface for sending OTP codes via email.
 type CodeSender interface {
 	SendCode(ctx context.Context, email string, code string) error
@@ -32,12 +37,15 @@ func New(apiKey, senderEmail, senderName string) *Sender {
 		apiKey:      apiKey,
 		senderEmail: senderEmail,
 		senderName:  senderName,
-		client:      &http.Client{Timeout: 10 * time.Second},
+		client:      &http.Client{Timeout: requestTimeout},
 	}
 }
 
 // SendCode sends an OTP code via Brevo transactional email.
 func (s *Sender) SendCode(ctx context.Context, email string, code string) (err error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+
 	start := time.Now()
 	result := "sent"
 	defer func() {
@@ -90,10 +98,12 @@ func (s *Sender) SendCode(ctx context.Context, email string, code string) (err e
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		result = "failed"
-		respBody, _ := io.ReadAll(resp.Body)
-		return apperr.New(apperr.INTERNAL_ERROR, fmt.Sprintf("brevo API returned status %d: %s", resp.StatusCode, string(respBody)))
+		// Drain only a bounded prefix so a misbehaving provider cannot force an
+		// unbounded allocation. The provider body is not returned to callers.
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorResponseBytes+1))
+		return apperr.New(apperr.INTERNAL_ERROR, fmt.Sprintf("brevo API returned status %d", resp.StatusCode))
 	}
 
 	return nil

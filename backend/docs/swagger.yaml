@@ -1,4 +1,27 @@
 definitions:
+  apperr.ErrorResponse:
+    properties:
+      code:
+        description: Code is a stable, lowercase snake_case error code.
+        example: invalid_request
+        type: string
+      details:
+        description: Details carries optional endpoint-specific structured data.
+      errors:
+        additionalProperties:
+          items:
+            type: string
+          type: array
+        description: Errors maps a field name to one or more field-level messages.
+        type: object
+      message:
+        description: Message is a human-readable, client-safe failure description.
+        example: human-readable failure description
+        type: string
+      request_id:
+        description: RequestID is an optional correlation identifier.
+        type: string
+    type: object
   handler.ChallengeRequest:
     properties:
       action:
@@ -7,8 +30,10 @@ definitions:
         - onboard
         type: string
       client_subnet:
+        maxLength: 64
         type: string
       email_hash:
+        maxLength: 128
         type: string
     required:
     - action
@@ -40,12 +65,15 @@ definitions:
       education_system_id:
         type: string
       organization_name:
+        maxLength: 255
         type: string
       pow_solution:
         $ref: '#/definitions/handler.PowSolution'
       school_name:
+        maxLength: 255
         type: string
       user_name:
+        maxLength: 255
         type: string
     required:
     - organization_name
@@ -57,15 +85,21 @@ definitions:
       challenge_id:
         type: string
       nonce:
+        maxLength: 128
         type: string
+    required:
+    - challenge_id
+    - nonce
     type: object
   handler.RequestOTPRequest:
     properties:
       email:
+        maxLength: 254
         type: string
       pow_solution:
         $ref: '#/definitions/handler.PowSolution'
       turnstile_token:
+        maxLength: 2048
         type: string
     required:
     - email
@@ -109,6 +143,21 @@ definitions:
         type: boolean
       ok:
         type: boolean
+    type: object
+  health.HealthResponse:
+    properties:
+      code:
+        example: ok
+        type: string
+      errors:
+        additionalProperties:
+          items:
+            type: string
+          type: array
+        type: object
+      message:
+        example: healthy
+        type: string
     type: object
   service.AcademicTermResponse:
     properties:
@@ -277,19 +326,34 @@ definitions:
   service.GradingBandInput:
     properties:
       grade:
+        maxLength: 64
         type: string
       id:
         type: string
       max_score:
+        maxLength: 32
         type: string
       min_score:
+        maxLength: 32
         type: string
       rubric_level:
+        maxLength: 128
         type: string
       scale_type:
+        enum:
+        - percentage
+        - rubric
+        maxLength: 64
         type: string
       sort_order:
+        maximum: 1000
+        minimum: 0
         type: integer
+    required:
+    - grade
+    - max_score
+    - min_score
+    - scale_type
     type: object
   service.GradingBandResponse:
     properties:
@@ -387,6 +451,7 @@ definitions:
   service.SchoolSubjectInput:
     properties:
       code:
+        maxLength: 64
         type: string
       education_level_id:
         type: string
@@ -397,7 +462,12 @@ definitions:
       is_compulsory:
         type: boolean
       name:
+        maxLength: 255
         type: string
+    required:
+    - code
+    - education_level_id
+    - name
     type: object
   service.SchoolSubjectResponse:
     properties:
@@ -420,6 +490,9 @@ definitions:
     type: object
 info:
   contact: {}
+  description: Backend API for the Somo Tracker school management system.
+  title: Somo Tracker API
+  version: "1.0"
 paths:
   /api/v1/auth/challenge:
     post:
@@ -443,13 +516,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Issue challenge
       tags:
       - auth
@@ -490,18 +561,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
         "429":
           description: Too Many Requests
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Onboard user
       tags:
       - auth
@@ -527,18 +595,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
         "429":
           description: Too Many Requests
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Request OTP
       tags:
       - auth
@@ -564,13 +629,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
         "429":
           description: Too Many Requests
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Verify OTP
       tags:
       - auth
@@ -587,14 +650,22 @@ paths:
         "429":
           description: Too Many Requests
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Get session
       tags:
       - auth
   /api/v1/education/countries:
     get:
       description: Get all countries ordered by name
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -605,52 +676,18 @@ paths:
       summary: List countries
       tags:
       - education
-  /api/v1/education/systems:
-    get:
-      description: Get all education systems with country info
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/service.EducationSystemListResponse'
-      summary: List education systems
-      tags:
-      - education
-  /api/v1/education/systems/{id}:
-    get:
-      description: Get a single education system with levels, bands, subjects, and
-        terms
-      parameters:
-      - description: Education system ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/service.EducationSystemResponse'
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties: true
-            type: object
-        "404":
-          description: Not Found
-          schema:
-            additionalProperties: true
-            type: object
-      summary: Get education system
-      tags:
-      - education
-  /api/v1/schools:
+  /api/v1/education/schools:
     get:
       description: Get all schools for the current user
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -661,9 +698,18 @@ paths:
       summary: List schools
       tags:
       - schools
-  /api/v1/schools/academic-years:
+  /api/v1/education/schools/academic-years:
     get:
       description: Get all academic years for the active school
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -676,8 +722,7 @@ paths:
         "404":
           description: Not Found
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: List academic years
       tags:
       - schools
@@ -702,12 +747,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Create academic year
       tags:
       - schools
-  /api/v1/schools/academic-years/{yearId}:
+  /api/v1/education/schools/academic-years/{yearId}:
     put:
       consumes:
       - application/json
@@ -735,12 +779,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update academic year
       tags:
       - schools
-  /api/v1/schools/academic-years/{yearId}/terms:
+  /api/v1/education/schools/academic-years/{yearId}/terms:
     get:
       description: Get all academic terms for an academic year
       parameters:
@@ -749,6 +792,14 @@ paths:
         name: yearId
         required: true
         type: string
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -761,13 +812,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: List academic terms
       tags:
       - schools
@@ -797,12 +846,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Create academic term
       tags:
       - schools
-  /api/v1/schools/academic-years/{yearId}/terms/{termId}:
+  /api/v1/education/schools/academic-years/{yearId}/terms/{termId}:
     put:
       consumes:
       - application/json
@@ -835,12 +883,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update academic term
       tags:
       - schools
-  /api/v1/schools/config:
+  /api/v1/education/schools/config:
     get:
       description: Get the active school with its full configuration
       produces:
@@ -853,13 +900,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Get school configuration
       tags:
       - schools
@@ -885,12 +930,11 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update school
       tags:
       - schools
-  /api/v1/schools/grading-bands:
+  /api/v1/education/schools/grading-bands:
     put:
       consumes:
       - application/json
@@ -915,14 +959,22 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update grading bands
       tags:
       - schools
-  /api/v1/schools/subjects:
+  /api/v1/education/schools/subjects:
     get:
       description: Get all active subjects for the active school
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
       produces:
       - application/json
       responses:
@@ -935,8 +987,7 @@ paths:
         "404":
           description: Not Found
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Get school subjects
       tags:
       - schools
@@ -962,9 +1013,114 @@ paths:
         "400":
           description: Bad Request
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Upsert school subject
       tags:
       - schools
+  /api/v1/education/systems:
+    get:
+      description: Get all education systems with country info
+      parameters:
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.EducationSystemListResponse'
+      summary: List education systems
+      tags:
+      - education
+  /api/v1/education/systems/{id}:
+    get:
+      description: Get a single education system with levels, bands, subjects, and
+        terms
+      parameters:
+      - description: Education system ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.EducationSystemResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get education system
+      tags:
+      - education
+  /healthz:
+    get:
+      description: Reports that the process is healthy. Performs no dependency checks.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/health.HealthResponse'
+      summary: Health check
+      tags:
+      - health
+  /livez:
+    get:
+      description: Reports that the process is running. Performs no dependency checks.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/health.HealthResponse'
+      summary: Liveness probe
+      tags:
+      - health
+  /metrics:
+    get:
+      description: Exposes Prometheus metrics for the API process in text format.
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      summary: Prometheus metrics
+      tags:
+      - health
+  /readyz:
+    get:
+      description: Reports whether the database and Redis dependencies are reachable.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/health.HealthResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Readiness probe
+      tags:
+      - health
 swagger: "2.0"

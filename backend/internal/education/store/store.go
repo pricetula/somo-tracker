@@ -19,9 +19,12 @@ func New(q *storegen.Queries) *Store {
 	return &Store{q: q}
 }
 
-// ListCountries returns all countries ordered by name.
-func (s *Store) ListCountries(ctx context.Context) ([]storegen.Country, error) {
-	return s.q.ListCountries(ctx)
+// ListCountries returns a page of countries ordered by name.
+func (s *Store) ListCountries(ctx context.Context, limit, offset int32) ([]storegen.Country, error) {
+	return s.q.ListCountries(ctx, storegen.ListCountriesParams{
+		Limit:  limit,
+		Offset: offset,
+	})
 }
 
 // GetCountry returns a single country by ID.
@@ -29,9 +32,12 @@ func (s *Store) GetCountry(ctx context.Context, id uuid.UUID) (storegen.Country,
 	return s.q.GetCountry(ctx, id)
 }
 
-// ListEducationSystems returns all education systems with country info.
-func (s *Store) ListEducationSystems(ctx context.Context) ([]storegen.ListEducationSystemsRow, error) {
-	return s.q.ListEducationSystems(ctx)
+// ListEducationSystems returns a page of education systems with country info.
+func (s *Store) ListEducationSystems(ctx context.Context, limit, offset int32) ([]storegen.ListEducationSystemsRow, error) {
+	return s.q.ListEducationSystems(ctx, storegen.ListEducationSystemsParams{
+		Limit:  limit,
+		Offset: offset,
+	})
 }
 
 // GetEducationSystem returns a single education system with country info.
@@ -54,9 +60,13 @@ func (s *Store) ListEducationSystemSubjects(ctx context.Context, educationSystem
 	return s.q.ListEducationSystemSubjects(ctx, educationSystemID)
 }
 
-// GetSchoolsByUser returns all schools for a user.
-func (s *Store) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.GetSchoolsByUserRow, error) {
-	return s.q.GetSchoolsByUser(ctx, userID)
+// ListSchoolsByUser returns a page of active schools for a user.
+func (s *Store) ListSchoolsByUser(ctx context.Context, userID uuid.UUID, limit, offset int32) ([]storegen.ListSchoolsByUserRow, error) {
+	return s.q.ListSchoolsByUser(ctx, storegen.ListSchoolsByUserParams{
+		UserID: userID,
+		Limit:  limit,
+		Offset: offset,
+	})
 }
 
 // GetUserSchoolByID returns the user's membership on a school, used for authorization checks.
@@ -136,9 +146,13 @@ func (s *Store) UpsertSchoolGradingBand(ctx context.Context, scaleID uuid.UUID, 
 	return &band, nil
 }
 
-// GetSchoolSubjects returns all active subjects for a school.
-func (s *Store) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolSubject, error) {
-	return s.q.GetSchoolSubjects(ctx, schoolID)
+// ListSchoolSubjects returns a page of active subjects for a school.
+func (s *Store) ListSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error) {
+	return s.q.ListSchoolSubjects(ctx, storegen.ListSchoolSubjectsParams{
+		SchoolID: schoolID,
+		Limit:    limit,
+		Offset:   offset,
+	})
 }
 
 // UpsertSchoolSubject creates or updates a school subject.
@@ -172,9 +186,13 @@ func (s *Store) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, year
 	return &year, nil
 }
 
-// ListAcademicYears returns all academic years for a school.
-func (s *Store) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error) {
-	return s.q.ListAcademicYears(ctx, schoolID)
+// ListAcademicYearsPage returns a page of academic years for a school.
+func (s *Store) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.AcademicYear, error) {
+	return s.q.ListAcademicYearsPage(ctx, storegen.ListAcademicYearsPageParams{
+		SchoolID: schoolID,
+		Limit:    limit,
+		Offset:   offset,
+	})
 }
 
 // UpdateAcademicYear updates an academic year, scoped to the given school.
@@ -214,11 +232,13 @@ func (s *Store) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID
 	return &term, nil
 }
 
-// ListAcademicTerms returns all academic terms for a school and year.
-func (s *Store) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID) ([]storegen.AcademicTerm, error) {
+// ListAcademicTerms returns a page of academic terms for a school and year.
+func (s *Store) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID, limit, offset int32) ([]storegen.AcademicTerm, error) {
 	return s.q.ListAcademicTerms(ctx, storegen.ListAcademicTermsParams{
 		SchoolID:       schoolID,
 		AcademicYearID: academicYearID,
+		Limit:          limit,
+		Offset:         offset,
 	})
 }
 

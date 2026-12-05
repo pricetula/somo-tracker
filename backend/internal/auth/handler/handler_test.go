@@ -22,6 +22,7 @@ import (
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/turnstile"
+	"somotracker/internal/platform/validation"
 )
 
 // mockResult implements sql.Result for testing MarkChallengeUsed.
@@ -152,6 +153,22 @@ func (m *mockStore) BeginTx(ctx context.Context) (*sql.Tx, error) {
 
 func (m *mockStore) WithTx(tx *sql.Tx) store.StoreInterface {
 	return m
+}
+
+func (m *mockStore) GetUserByID(ctx context.Context, id uuid.UUID) (storegen.User, error) {
+	return storegen.User{}, nil
+}
+
+func (m *mockStore) GetOrganizationByID(ctx context.Context, id uuid.UUID) (storegen.Organization, error) {
+	return storegen.Organization{}, nil
+}
+
+func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.School, error) {
+	return storegen.School{}, nil
+}
+
+func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+	return storegen.UserSchool{}, nil
 }
 
 // Ensure mockStore satisfies store.StoreInterface.
@@ -326,6 +343,7 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 		turnstile:            ts,
 		rateLimiter:          rl,
 		keyBuilder:           kb,
+		validator:            validation.New(),
 		sessionCookieName:    "session",
 		onboardingCookieName: "needs_onboarding",
 	}
@@ -334,8 +352,10 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 // setupApp creates a fiber app with auth routes mounted for testing.
 func setupApp(t *testing.T, h *Handler) *fiber.App {
 	t.Helper()
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 	app.Post("/api/v1/auth/otp/request", h.RequestOTP)
+	app.Post("/api/v1/auth/otp/verify", h.VerifyOTP)
+	app.Post("/api/v1/auth/challenge", h.IssueChallenge)
 	app.Post("/api/v1/auth/onboard", h.Onboard)
 	app.Post("/api/v1/auth/logout", h.Logout)
 	return app
@@ -377,6 +397,9 @@ func TestRequestOTP_MissingTurnstileToken(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "invalid_request", m["code"])
+	fieldErrors, ok := m["errors"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Contains(t, fieldErrors, "turnstile_token")
 }
 
 func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
@@ -463,6 +486,40 @@ func TestRequestOTP_InvalidEmail(t *testing.T) {
 	require.NotNil(t, resp)
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	m := parseBody(t, resp)
+	fieldErrors, ok := m["errors"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Contains(t, fieldErrors, "email")
+}
+
+func TestIssueChallenge_RejectsUnsupportedAction(t *testing.T) {
+	h := newTestHandler(nil, &mockLimiter{}, &mockKeyBuilder{})
+	app := setupApp(t, h)
+
+	body := `{"action":"delete_account","email_hash":"abc123","client_subnet":"192.0.2.0/24"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/challenge", body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+
+	m := parseBody(t, resp)
+	fieldErrors, ok := m["errors"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Contains(t, fieldErrors, "action")
+}
+
+func TestVerifyOTP_RejectsInvalidCodeLength(t *testing.T) {
+	h := newTestHandler(nil, &mockLimiter{}, &mockKeyBuilder{})
+	app := setupApp(t, h)
+
+	body := `{"challenge_id":"550e8400-e29b-41d4-a716-446655440000","code":"123"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/verify", body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+
+	m := parseBody(t, resp)
+	fieldErrors, ok := m["errors"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Contains(t, fieldErrors, "code")
 }
 
 func TestRequestOTP_NoTurnstileVerifier_StillRequiresToken(t *testing.T) {
@@ -620,7 +677,7 @@ func TestOnboard_MissingSession(t *testing.T) {
 	h := newTestHandler(ts, rl, kb)
 	app := setupApp(t, h)
 
-	body := `{"organization_name":"My Org","school_name":"My School","user_name":"John Doe","country_id":"not-a-uuid","education_system_id":"550e8400-e29b-41d4-a716-446655440001"}`
+	body := `{"organization_name":"My Org","school_name":"My School","user_name":"John Doe","country_id":"550e8400-e29b-41d4-a716-446655440000","education_system_id":"550e8400-e29b-41d4-a716-446655440001"}`
 	resp, err := postJSON(t, app, "/api/v1/auth/onboard", body)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -628,8 +685,8 @@ func TestOnboard_MissingSession(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 }
 
-// TestOnboard_InvalidUUID tests that invalid UUIDs are silently treated as null.
-func TestOnboard_InvalidUUID(t *testing.T) {
+// TestOnboard_ValidUUID tests onboarding with valid optional UUIDs.
+func TestOnboard_ValidUUID(t *testing.T) {
 	ts := &mockTurnstile{
 		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
 		err:     nil,
@@ -645,10 +702,45 @@ func TestOnboard_InvalidUUID(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 
-	// Invalid UUIDs are silently treated as null, request still succeeds
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, true, m["ok"])
+}
+
+func TestOnboard_RejectsMissingRequiredNames(t *testing.T) {
+	h := newTestHandler(nil, &mockLimiter{}, &mockKeyBuilder{})
+	app := setupApp(t, h)
+
+	resp, err := postJSON(t, app, "/api/v1/auth/onboard", `{}`)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+
+	m := parseBody(t, resp)
+	fieldErrors, ok := m["errors"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Contains(t, fieldErrors, "organization_name")
+	assert.Contains(t, fieldErrors, "school_name")
+	assert.Contains(t, fieldErrors, "user_name")
+}
+
+func TestOnboard_RejectsInvalidUUID(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	h := newTestHandler(ts, &mockLimiter{}, &mockKeyBuilder{})
+	app := setupApp(t, h)
+
+	body := `{"organization_name":"My Org","school_name":"My School","user_name":"John Doe","country_id":"not-a-uuid"}`
+	resp, err := postJSONWithCookie(t, app, "/api/v1/auth/onboard", body, "session", "test-session-token")
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+
+	m := parseBody(t, resp)
+	fieldErrors, ok := m["errors"].(map[string]interface{})
+	require.True(t, ok)
+	assert.Contains(t, fieldErrors, "country_id")
 }
 
 // TestOnboard_Success tests successful onboarding with valid UUIDs.

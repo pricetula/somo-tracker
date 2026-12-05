@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
+	"os"
+	"path/filepath"
+	"runtime"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/pressly/goose/v3"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/common/expfmt"
 
 	"somotracker/internal/auth/handler"
 	"somotracker/internal/auth/service"
@@ -24,6 +24,7 @@ import (
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/db"
+	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
@@ -48,6 +49,7 @@ type App struct {
 	globalRateLimiter *ratelimit.GlobalLimiter
 	sessionResolver   *middleware.SessionResolver
 	outboxWorker      *outbox.Worker
+	healthHdl         *health.Handler
 }
 
 // New creates the API app with manual DI.
@@ -82,7 +84,7 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	// HTTP server
-	server := httpserver.New(cfg.AppEnv)
+	server := httpserver.New(cfg, log)
 
 	// Brevo email sender
 	codeSender := brevo.New(cfg.BrevoAPIKey, cfg.BrevoSenderEmail, cfg.BrevoSenderName)
@@ -93,12 +95,18 @@ func New(cfg *config.Config) (*App, error) {
 	// Auth store
 	authStore := store.New(queries, dbPool)
 
-	// Rate limiter (Redis-backed sliding window)
+	// Rate limiter (Redis-backed sliding window with in-memory fallback)
 	rateLimitStore := ratelimit.NewRedisStore(redisClient)
-	rateLimiter := ratelimit.NewRedisLimiter(rateLimitStore)
-	if err := rateLimiter.LoadScript(ctx); err != nil {
+	redisLimiter := ratelimit.NewRedisLimiter(rateLimitStore)
+	if err := redisLimiter.LoadScript(ctx); err != nil {
 		return nil, fmt.Errorf("load rate limit script: %w", err)
 	}
+
+	// In-memory fallback for when Redis is unavailable
+	fallbackLimiter := ratelimit.NewFallbackLimiter(100, 10.0)
+
+	// Resilient limiter: Redis primary, in-memory fallback
+	rateLimiter := ratelimit.NewResilientLimiter(redisLimiter, fallbackLimiter, cfg, log)
 
 	keyBuilder := ratelimit.NewKeyBuilder(cfg)
 
@@ -120,7 +128,10 @@ func New(cfg *config.Config) (*App, error) {
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
 	// Session resolution middleware
-	sessionResolver := middleware.NewSessionResolver(authSvc.Store(), cfg)
+	sessionResolver := middleware.NewSessionResolver(authStore, cfg)
+
+	// Health, readiness, and metrics endpoints
+	healthHdl := health.New(dbPool, redisPinger{client: redisClient})
 
 	return &App{
 		cfg:               cfg,
@@ -135,6 +146,7 @@ func New(cfg *config.Config) (*App, error) {
 		globalRateLimiter: globalRateLimiter,
 		sessionResolver:   sessionResolver,
 		outboxWorker:      outboxWorker,
+		healthHdl:         healthHdl,
 	}, nil
 }
 
@@ -159,10 +171,12 @@ func (a *App) Start(ctx context.Context) error {
 	// 0.5. Prometheus metrics middleware (records request count, duration, errors)
 	app.Use(metrics.Middleware())
 
-	// 1. Exempt paths (health, readiness, webhooks) - no auth required
+	// 1. Exempt paths (health, readiness, metrics) - no auth required
 	exemptPaths := map[string]bool{
+		"/livez":   true,
 		"/healthz": true,
 		"/readyz":  true,
+		"/metrics": true,
 	}
 	app.Use(func(c fiber.Ctx) error {
 		if exemptPaths[c.Path()] {
@@ -187,48 +201,7 @@ func (a *App) Start(ctx context.Context) error {
 	app.Use(a.globalRateLimiter.Middleware())
 
 	// ============ ROUTES ============
-	// API v1 routes
-	api := app.Group("/api/v1")
-
-	// Public auth routes
-	auth := api.Group("/auth")
-	a.authHdl.RegisterRoutes(auth)
-
-	// Education routes (public read)
-	edu := api.Group("/education")
-	a.eduHdl.RegisterRoutes(edu)
-
-	// Health check (exempt from auth)
-	app.Get("/healthz", func(c fiber.Ctx) error {
-		return c.SendString("OK")
-	})
-
-	app.Get("/readyz", func(c fiber.Ctx) error {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		if err := a.dbPool.Ping(ctx); err != nil {
-			return c.Status(http.StatusServiceUnavailable).SendString("DB not ready")
-		}
-		if err := a.redis.Client.Ping(ctx).Err(); err != nil {
-			return c.Status(http.StatusServiceUnavailable).SendString("Redis not ready")
-		}
-		return c.SendString("Ready")
-	})
-
-	// Prometheus metrics endpoint
-	app.Get("/metrics", func(c fiber.Ctx) error {
-		c.Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		metricFamilies, err := prometheus.DefaultGatherer.Gather()
-		if err != nil {
-			return err
-		}
-		for _, mf := range metricFamilies {
-			if _, err := expfmt.MetricFamilyToText(c.Response().BodyWriter(), mf); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	a.registerRoutes(app)
 
 	// Start the outbox worker (delivers pending email_outbox rows via Brevo).
 	go a.outboxWorker.Start(ctx)
@@ -267,14 +240,63 @@ func (a *App) Shutdown(ctx context.Context) error {
 	return nil
 }
 
+// registerRoutes mounts every HTTP route exposed by the API.
+//
+// Route registration is kept separate from Start so the registered route table
+// can be compared against the generated OpenAPI spec in tests (BACKEND-018).
+func (a *App) registerRoutes(app *fiber.App) {
+	// API v1 routes
+	api := app.Group("/api/v1")
+
+	// Public auth routes
+	auth := api.Group("/auth")
+	a.authHdl.RegisterRoutes(auth)
+
+	// Education routes (public read)
+	edu := api.Group("/education")
+	a.eduHdl.RegisterRoutes(edu)
+
+	// Health, readiness, and metrics endpoints (exempt from auth).
+	a.healthHdl.RegisterRoutes(app)
+}
+
+// redisPinger adapts the Redis client to the health.Pinger interface.
+// go-redis exposes Ping as a command builder, so the error is unwrapped here.
+type redisPinger struct {
+	client *redis.Client
+}
+
+// Ping verifies the Redis connection is reachable.
+func (p redisPinger) Ping(ctx context.Context) error {
+	return p.client.Client.Ping(ctx).Err()
+}
+
 // LoadConfig loads configuration from environment.
 func LoadConfig() (*config.Config, error) {
 	return config.Load()
 }
 
-// migrationsDir is the fixed path to the SQL migration files. It lives in the
-// repo and never changes at runtime, so it is not configuration.
-const migrationsDir = "./migrations"
+// migrationsDir resolves the backend/migrations directory from the source file's
+// location. It lives in the repo and never changes at runtime, so it is not
+// configuration. In the production image, migrations are copied to /migrations;
+// in development they live at backend/migrations relative to the repo root.
+func migrationsDir() string {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		return "./migrations"
+	}
+	dir := filepath.Dir(filename)
+	// backend/internal/app -> backend/migrations
+	candidate := filepath.Join(dir, "..", "..", "migrations")
+	if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+		return candidate
+	}
+	// Production image: migrations are copied to /migrations.
+	if info, err := os.Stat("/migrations"); err == nil && info.IsDir() {
+		return "/migrations"
+	}
+	return "./migrations"
+}
 
 // runMigrations applies all pending database migrations and logs the version.
 func runMigrations(ctx context.Context, db *sql.DB, log *logger.Logger) error {
@@ -282,7 +304,7 @@ func runMigrations(ctx context.Context, db *sql.DB, log *logger.Logger) error {
 		return fmt.Errorf("set goose dialect: %w", err)
 	}
 
-	if err := goose.Up(db, migrationsDir); err != nil {
+	if err := goose.Up(db, migrationsDir()); err != nil {
 		return fmt.Errorf("apply migrations: %w", err)
 	}
 
@@ -291,6 +313,6 @@ func runMigrations(ctx context.Context, db *sql.DB, log *logger.Logger) error {
 		return fmt.Errorf("get migration version: %w", err)
 	}
 
-	log.Info(ctx, "migrations applied", "version", version, "dir", migrationsDir)
+	log.Info(ctx, "migrations applied", "version", version, "dir", migrationsDir())
 	return nil
 }

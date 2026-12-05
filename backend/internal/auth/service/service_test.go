@@ -173,6 +173,26 @@ func (m *mockStore) WithTx(tx *sql.Tx) store.StoreInterface {
 	return args.Get(0).(store.StoreInterface)
 }
 
+func (m *mockStore) GetUserByID(ctx context.Context, id uuid.UUID) (storegen.User, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(storegen.User), args.Error(1)
+}
+
+func (m *mockStore) GetOrganizationByID(ctx context.Context, id uuid.UUID) (storegen.Organization, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(storegen.Organization), args.Error(1)
+}
+
+func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.School, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(storegen.School), args.Error(1)
+}
+
+func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+	args := m.Called(ctx, userID, schoolID)
+	return args.Get(0).(storegen.UserSchool), args.Error(1)
+}
+
 // mockLimiter implements ratelimit.Limiter for service tests.
 type mockLimiter struct {
 	allowFunc func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error)

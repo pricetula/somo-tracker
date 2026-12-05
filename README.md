@@ -53,6 +53,7 @@ doppler run -- make dev
 
 Required backend variables (see `docs/secrets.md` for full reference):
 - `DATABASE_URL`, `REDIS_URL`, `BREVO_API_KEY`, `EMAIL_HMAC_KEY`, `SESSION_COOKIE_NAME`, `CORS_ORIGINS`, `APP_ENV`, `PORT`, `LOG_LEVEL`
+- `BODY_LIMIT_MB`, `READ_TIMEOUT_SECONDS`, `WRITE_TIMEOUT_SECONDS`, `IDLE_TIMEOUT_SECONDS`, `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE`, `MAX_BATCH_SIZE`
 - `TURNSTILE_SECRET_KEY`, `TURNSTILE_ENABLED` (if Turnstile is on)
 
 Required frontend variables:

@@ -21,6 +21,7 @@ import (
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
+	"somotracker/internal/platform/validation"
 )
 
 // mockEduStore implements store.StoreInterface using testify mock.
@@ -28,8 +29,8 @@ type mockEduStore struct {
 	mock.Mock
 }
 
-func (m *mockEduStore) ListCountries(ctx context.Context) ([]storegen.Country, error) {
-	args := m.Called(ctx)
+func (m *mockEduStore) ListCountries(ctx context.Context, limit, offset int32) ([]storegen.Country, error) {
+	args := m.Called(ctx, limit, offset)
 	return args.Get(0).([]storegen.Country), args.Error(1)
 }
 
@@ -38,8 +39,8 @@ func (m *mockEduStore) GetCountry(ctx context.Context, id uuid.UUID) (storegen.C
 	return args.Get(0).(storegen.Country), args.Error(1)
 }
 
-func (m *mockEduStore) ListEducationSystems(ctx context.Context) ([]storegen.ListEducationSystemsRow, error) {
-	args := m.Called(ctx)
+func (m *mockEduStore) ListEducationSystems(ctx context.Context, limit, offset int32) ([]storegen.ListEducationSystemsRow, error) {
+	args := m.Called(ctx, limit, offset)
 	return args.Get(0).([]storegen.ListEducationSystemsRow), args.Error(1)
 }
 
@@ -65,9 +66,9 @@ func (m *mockEduStore) ListEducationSystemSubjects(ctx context.Context, educatio
 
 // School configuration
 
-func (m *mockEduStore) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]storegen.GetSchoolsByUserRow, error) {
-	args := m.Called(ctx, userID)
-	return args.Get(0).([]storegen.GetSchoolsByUserRow), args.Error(1)
+func (m *mockEduStore) ListSchoolsByUser(ctx context.Context, userID uuid.UUID, limit, offset int32) ([]storegen.ListSchoolsByUserRow, error) {
+	args := m.Called(ctx, userID, limit, offset)
+	return args.Get(0).([]storegen.ListSchoolsByUserRow), args.Error(1)
 }
 
 func (m *mockEduStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
@@ -105,8 +106,8 @@ func (m *mockEduStore) UpsertSchoolGradingBand(ctx context.Context, scaleID uuid
 	return args.Get(0).(*storegen.SchoolGradingBand), args.Error(1)
 }
 
-func (m *mockEduStore) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID) ([]storegen.SchoolSubject, error) {
-	args := m.Called(ctx, schoolID)
+func (m *mockEduStore) ListSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error) {
+	args := m.Called(ctx, schoolID, limit, offset)
 	return args.Get(0).([]storegen.SchoolSubject), args.Error(1)
 }
 
@@ -122,8 +123,8 @@ func (m *mockEduStore) CreateAcademicYear(ctx context.Context, schoolID uuid.UUI
 	return args.Get(0).(*storegen.AcademicYear), args.Error(1)
 }
 
-func (m *mockEduStore) ListAcademicYears(ctx context.Context, schoolID uuid.UUID) ([]storegen.AcademicYear, error) {
-	args := m.Called(ctx, schoolID)
+func (m *mockEduStore) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.AcademicYear, error) {
+	args := m.Called(ctx, schoolID, limit, offset)
 	return args.Get(0).([]storegen.AcademicYear), args.Error(1)
 }
 
@@ -142,8 +143,8 @@ func (m *mockEduStore) CreateAcademicTerm(ctx context.Context, schoolID, academi
 	return args.Get(0).(*storegen.AcademicTerm), args.Error(1)
 }
 
-func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID) ([]storegen.AcademicTerm, error) {
-	args := m.Called(ctx, schoolID, academicYearID)
+func (m *mockEduStore) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID, limit, offset int32) ([]storegen.AcademicTerm, error) {
+	args := m.Called(ctx, schoolID, academicYearID, limit, offset)
 	return args.Get(0).([]storegen.AcademicTerm), args.Error(1)
 }
 
@@ -153,11 +154,17 @@ func (m *mockEduStore) UpdateAcademicTerm(ctx context.Context, termID, schoolID,
 }
 
 func newTestHandlerWithStore(mockStore *mockEduStore) *Handler {
-	svc := service.New(mockStore, &config.Config{}, logger.New("info"))
+	cfg := &config.Config{
+		DefaultPageSize: 20,
+		MaxPageSize:     100,
+		MaxBatchSize:    100,
+	}
+	svc := service.New(mockStore, cfg, logger.New("info"))
 	return &Handler{
-		svc: svc,
-		cfg: &config.Config{},
-		log: logger.New("info"),
+		svc:       svc,
+		cfg:       cfg,
+		log:       logger.New("info"),
+		validator: validation.New(),
 	}
 }
 
@@ -170,7 +177,7 @@ func TestHandler_ListCountries_Success(t *testing.T) {
 	}
 
 	mockStore := new(mockEduStore)
-	mockStore.On("ListCountries", mock.Anything).Return(countries, nil).Once()
+	mockStore.On("ListCountries", mock.Anything, int32(20), int32(0)).Return(countries, nil).Once()
 
 	h := newTestHandlerWithStore(mockStore)
 	app.Get("/api/v1/education/countries", h.ListCountries)
@@ -193,7 +200,7 @@ func TestHandler_ListCountries_ServiceError(t *testing.T) {
 	app := fiber.New()
 
 	mockStore := new(mockEduStore)
-	mockStore.On("ListCountries", mock.Anything).Return([]storegen.Country{}, assert.AnError).Once()
+	mockStore.On("ListCountries", mock.Anything, int32(20), int32(0)).Return([]storegen.Country{}, assert.AnError).Once()
 
 	h := newTestHandlerWithStore(mockStore)
 	app.Get("/api/v1/education/countries", h.ListCountries)
@@ -220,7 +227,7 @@ func TestHandler_ListEducationSystems_Success(t *testing.T) {
 	}
 
 	mockStore := new(mockEduStore)
-	mockStore.On("ListEducationSystems", mock.Anything).Return(systems, nil).Once()
+	mockStore.On("ListEducationSystems", mock.Anything, int32(20), int32(0)).Return(systems, nil).Once()
 
 	h := newTestHandlerWithStore(mockStore)
 	app.Get("/api/v1/education/systems", h.ListEducationSystems)
@@ -291,11 +298,76 @@ func TestHandler_GetEducationSystem_NotFound(t *testing.T) {
 	mockStore.AssertExpectations(t)
 }
 
+func TestHandler_ListCountries_RejectsLimitAboveMaximum(t *testing.T) {
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
+	mockStore := new(mockEduStore)
+	h := newTestHandlerWithStore(mockStore)
+	app.Get("/api/v1/education/countries", h.ListCountries)
+
+	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/api/v1/education/countries?limit=101", nil))
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	mockStore.AssertNotCalled(t, "ListCountries", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestHandler_ListCountries_ForwardsPagination(t *testing.T) {
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
+	mockStore := new(mockEduStore)
+	mockStore.On("ListCountries", mock.Anything, int32(5), int32(10)).Return([]storegen.Country{}, nil).Once()
+	h := newTestHandlerWithStore(mockStore)
+	app.Get("/api/v1/education/countries", h.ListCountries)
+
+	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/api/v1/education/countries?limit=5&offset=10", nil))
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	mockStore.AssertExpectations(t)
+}
+
+func TestHandler_UpdateSchool_RejectsMissingName(t *testing.T) {
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
+	schoolID := uuid.New()
+	userID := uuid.New()
+
+	app.Use(func(c fiber.Ctx) error {
+		c.Locals("activeSchoolID", schoolID.String())
+		c.Locals("userID", userID.String())
+		return c.Next()
+	})
+
+	mockStore := new(mockEduStore)
+	mockStore.On("GetUserSchoolByID", mock.Anything, userID, schoolID).Return(&storegen.UserSchool{
+		UserID:   userID,
+		SchoolID: schoolID,
+		Status:   "ACTIVE",
+	}, nil).Once()
+	h := newTestHandlerWithStore(mockStore)
+	app.Put("/api/v1/schools/config", h.UpdateSchool)
+
+	req := httptest.NewRequest(fiber.MethodPut, "/api/v1/schools/config", strings.NewReader(`{"name":""}`))
+	req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	mockStore.AssertNotCalled(t, "UpdateSchool", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestHandler_GetEducationSystem_RejectsInvalidUUID(t *testing.T) {
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
+	mockStore := new(mockEduStore)
+	h := newTestHandlerWithStore(mockStore)
+	app.Get("/api/v1/education/systems/:id", h.GetEducationSystem)
+
+	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/api/v1/education/systems/not-a-uuid", nil))
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	mockStore.AssertNotCalled(t, "GetEducationSystem", mock.Anything, mock.Anything)
+}
+
 func TestHandler_ListEducationSystems_ServiceError(t *testing.T) {
 	app := fiber.New()
 
 	mockStore := new(mockEduStore)
-	mockStore.On("ListEducationSystems", mock.Anything).Return([]storegen.ListEducationSystemsRow{}, assert.AnError).Once()
+	mockStore.On("ListEducationSystems", mock.Anything, int32(20), int32(0)).Return([]storegen.ListEducationSystemsRow{}, assert.AnError).Once()
 
 	h := newTestHandlerWithStore(mockStore)
 	app.Get("/api/v1/education/systems", h.ListEducationSystems)
@@ -307,7 +379,7 @@ func TestHandler_ListEducationSystems_ServiceError(t *testing.T) {
 }
 
 func TestHandler_ListAcademicTerms_ScopedByYear(t *testing.T) {
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 
 	schoolID := uuid.New()
 	yearID := uuid.New()
@@ -330,7 +402,7 @@ func TestHandler_ListAcademicTerms_ScopedByYear(t *testing.T) {
 		SchoolID:  schoolID,
 		YearLabel: "2024",
 	}, nil).Once()
-	mockStore.On("ListAcademicTerms", mock.Anything, schoolID, yearID).Return(terms, nil).Once()
+	mockStore.On("ListAcademicTerms", mock.Anything, schoolID, yearID, int32(20), int32(0)).Return(terms, nil).Once()
 
 	h := newTestHandlerWithStore(mockStore)
 	app.Get("/api/v1/schools/academic-years/:yearId/terms", h.ListAcademicTerms)
@@ -342,7 +414,7 @@ func TestHandler_ListAcademicTerms_ScopedByYear(t *testing.T) {
 }
 
 func TestHandler_ListAcademicTerms_InvalidYearID(t *testing.T) {
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 
 	schoolID := uuid.New()
 
@@ -363,7 +435,7 @@ func TestHandler_ListAcademicTerms_InvalidYearID(t *testing.T) {
 }
 
 func TestHandler_UpdateAcademicTerm_WrongYear(t *testing.T) {
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 
 	schoolID := uuid.New()
 	userID := uuid.New()
@@ -400,7 +472,7 @@ func TestHandler_UpdateAcademicTerm_WrongYear(t *testing.T) {
 }
 
 func TestHandler_UpdateAcademicTerm_InvalidYearID(t *testing.T) {
-	app := httpserver.New("development").App()
+	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
 
 	schoolID := uuid.New()
 	userID := uuid.New()
@@ -413,13 +485,6 @@ func TestHandler_UpdateAcademicTerm_InvalidYearID(t *testing.T) {
 	})
 
 	mockStore := new(mockEduStore)
-	mockStore.On("GetUserSchoolByID", mock.Anything, userID, schoolID).Return(&storegen.UserSchool{
-		ID:       uuid.New(),
-		UserID:   userID,
-		SchoolID: schoolID,
-		Role:     "owner",
-		Status:   "ACTIVE",
-	}, nil).Once()
 
 	h := newTestHandlerWithStore(mockStore)
 	app.Put("/api/v1/schools/academic-years/:yearId/terms/:termId", h.UpdateAcademicTerm)
@@ -428,5 +493,5 @@ func TestHandler_UpdateAcademicTerm_InvalidYearID(t *testing.T) {
 	resp, err := app.Test(httptest.NewRequest(fiber.MethodPut, "/api/v1/schools/academic-years/not-a-uuid/terms/"+termID.String(), strings.NewReader(body)))
 	require.NoError(t, err)
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
-	mockStore.AssertExpectations(t)
+	mockStore.AssertNotCalled(t, "GetUserSchoolByID", mock.Anything, mock.Anything, mock.Anything)
 }

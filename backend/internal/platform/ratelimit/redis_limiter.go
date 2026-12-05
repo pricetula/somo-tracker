@@ -44,7 +44,19 @@ if count >= limit then
   -- Rejected: do NOT add to ZSET (prevents memory exhaustion)
   local ttl_ms = redis.call('PTTL', key)
   if ttl_ms < 0 then ttl_ms = window_ms + 60000 end
-  return {0, count, limit, 0, window_ms, window_ms}
+
+  -- Compute retry_after as time until oldest entry expires, not full window
+  local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+  local retry_after_ms = window_ms
+  if #oldest >= 2 then
+    local oldest_score = tonumber(oldest[2])
+    local expiry_ms = oldest_score + window_ms
+    retry_after_ms = expiry_ms - now_ms
+    if retry_after_ms < 0 then retry_after_ms = 0 end
+    if retry_after_ms > ttl_ms then retry_after_ms = ttl_ms end
+  end
+
+  return {0, count, limit, 0, ttl_ms, retry_after_ms}
 end
 
 -- 4. Allowed: add entry and refresh TTL

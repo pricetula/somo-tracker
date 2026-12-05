@@ -33,11 +33,19 @@ REDIS_URL=redis://localhost:6379
 BREVO_API_KEY=<from Doppler>
 EMAIL_HMAC_KEY=<32-byte secret from Doppler>
 SESSION_COOKIE_NAME=session
+BFF_SERVICE_SECRET=<32-byte secret from Doppler>
 TURNSTILE_SECRET_KEY=<from Doppler>
 TURNSTILE_EXPECTED_HOST=localhost:3000
 CORS_ORIGINS=http://localhost:3000
 APP_ENV=development
 PORT=3030
+BODY_LIMIT_MB=1
+READ_TIMEOUT_SECONDS=30
+WRITE_TIMEOUT_SECONDS=30
+IDLE_TIMEOUT_SECONDS=120
+DEFAULT_PAGE_SIZE=20
+MAX_PAGE_SIZE=100
+MAX_BATCH_SIZE=100
 ```
 
 Required frontend variables:
@@ -45,6 +53,7 @@ Required frontend variables:
 API_URL=http://localhost:3030
 APP_URL=http://localhost:3000
 SESSION_COOKIE_NAME=session
+BFF_SERVICE_SECRET=<same value as the backend>
 APP_ENV=development
 NODE_ENV=development
 PORT=3000

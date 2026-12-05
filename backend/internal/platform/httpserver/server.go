@@ -2,9 +2,8 @@ package httpserver
 
 import (
 	"context"
-	"log/slog"
+	"errors"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -14,31 +13,51 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 
 	"somotracker/internal/platform/apperr"
+	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
 )
 
 // Server wraps a Fiber app.
 type Server struct {
 	app *fiber.App
+	cfg *config.Config
+	log *logger.Logger
 }
 
 // New creates a Fiber server with default middleware.
-func New(env string) *Server {
+// Uses the validated config for CORS origins instead of reading env directly.
+func New(cfg *config.Config, log *logger.Logger) *Server {
 	app := fiber.New(fiber.Config{
+		BodyLimit:    cfg.BodyLimitMB * 1024 * 1024,
+		ReadTimeout:  time.Duration(cfg.ReadTimeoutSeconds) * time.Second,
+		WriteTimeout: time.Duration(cfg.WriteTimeoutSeconds) * time.Second,
+		IdleTimeout:  time.Duration(cfg.IdleTimeoutSeconds) * time.Second,
 		ErrorHandler: func(c fiber.Ctx, err error) error {
 			code := http.StatusInternalServerError
 			appCode := apperr.INTERNAL_ERROR
 			message := "internal error"
+			fieldErrors := map[string][]string{}
+			var appErr *apperr.Error
 
 			if e, ok := err.(*fiber.Error); ok {
 				code = e.Code
 				message = e.Message
-			} else if appErr, ok := err.(*apperr.Error); ok {
+				if e.Code == http.StatusRequestEntityTooLarge {
+					appCode = apperr.INVALID_REQUEST
+					message = "request body exceeds the configured limit"
+					fieldErrors = map[string][]string{
+						"body": {"must not exceed the configured size limit"},
+					}
+				}
+			} else if errors.As(err, &appErr) {
 				switch appErr.Code {
 				case apperr.INVALID_REQUEST, apperr.INVALID_EMAIL:
 					code = http.StatusBadRequest
 				case apperr.RATE_LIMITED:
 					code = http.StatusTooManyRequests
+				case apperr.CHALLENGE_REQUIRED:
+					code = http.StatusPreconditionRequired
 				case apperr.UNAUTHENTICATED:
 					code = http.StatusUnauthorized
 				case apperr.FORBIDDEN:
@@ -53,11 +72,16 @@ func New(env string) *Server {
 					code = http.StatusUnauthorized
 				case apperr.BAD_GATEWAY:
 					code = http.StatusBadGateway
+				case apperr.SERVICE_UNAVAILABLE:
+					code = http.StatusServiceUnavailable
 				default:
 					code = http.StatusInternalServerError
 				}
 				appCode = appErr.Code
 				message = appErr.Message
+				if appErr.Errors != nil {
+					fieldErrors = appErr.Errors
+				}
 			}
 
 			requestID := ""
@@ -67,22 +91,23 @@ func New(env string) *Server {
 				}
 			}
 
-			response := fiber.Map{
-				"code":    appCode,
-				"message": message,
+			response := apperr.ErrorResponse{
+				Code:    string(appCode),
+				Message: message,
+				Errors:  fieldErrors,
+			}
+			if appErr != nil && appErr.Details != nil {
+				response.Details = appErr.Details
 			}
 			if requestID != "" {
-				response["request_id"] = requestID
-			}
-			if appErr, ok := err.(*apperr.Error); ok && len(appErr.Errors) > 0 {
-				response["errors"] = appErr.Errors
+				response.RequestID = requestID
 			}
 
 			statusStr := strconv.Itoa(code)
 			metrics.RecordHTTPError(c.Method(), c.Path(), statusStr, string(appCode))
 			metrics.RecordHTTPRequest(c.Method(), c.Path(), statusStr, string(appCode))
 
-			slog.Error("request failed", "err", err, "path", c.Path(), "status", code, "request_id", requestID)
+			log.Error(c.Context(), err, "request failed", "path", c.Path(), "status", code, "request_id", requestID)
 
 			return c.Status(code).JSON(response)
 		},
@@ -90,13 +115,13 @@ func New(env string) *Server {
 
 	app.Use(recover.New())
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     ParseOrigins(os.Getenv("CORS_ORIGINS")),
+		AllowOrigins:     ParseOrigins(cfg.CORSOrigins),
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "Cookie"},
-		AllowCredentials: os.Getenv("CORS_ORIGINS") != "" && os.Getenv("CORS_ORIGINS") != "*",
+		AllowCredentials: cfg.CORSOrigins != "" && cfg.CORSOrigins != "*",
 	}))
 
-	return &Server{app: app}
+	return &Server{app: app, cfg: cfg, log: log}
 }
 
 // App returns the underlying Fiber app.

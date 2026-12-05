@@ -1,3 +1,8 @@
+// Package main is the API entrypoint.
+//
+//	@title			Somo Tracker API
+//	@version		1.0
+//	@description	Backend API for the Somo Tracker school management system.
 package main
 
 import (

@@ -75,10 +75,16 @@ const listCountries = `-- name: ListCountries :many
 SELECT id, name, code, created_at, updated_at
 FROM countries
 ORDER BY name
+LIMIT $1 OFFSET $2
 `
 
-func (q *Queries) ListCountries(ctx context.Context) ([]Country, error) {
-	rows, err := q.db.QueryContext(ctx, listCountries)
+type ListCountriesParams struct {
+	Limit  int32
+	Offset int32
+}
+
+func (q *Queries) ListCountries(ctx context.Context, arg ListCountriesParams) ([]Country, error) {
+	rows, err := q.db.QueryContext(ctx, listCountries, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -281,7 +287,13 @@ SELECT es.id, es.country_id, es.name, es.created_at, es.updated_at,
 FROM education_systems es
 JOIN countries c ON c.id = es.country_id
 ORDER BY c.name, es.name
+LIMIT $1 OFFSET $2
 `
+
+type ListEducationSystemsParams struct {
+	Limit  int32
+	Offset int32
+}
 
 type ListEducationSystemsRow struct {
 	ID               uuid.UUID
@@ -296,8 +308,8 @@ type ListEducationSystemsRow struct {
 	CountryUpdatedAt time.Time
 }
 
-func (q *Queries) ListEducationSystems(ctx context.Context) ([]ListEducationSystemsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listEducationSystems)
+func (q *Queries) ListEducationSystems(ctx context.Context, arg ListEducationSystemsParams) ([]ListEducationSystemsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEducationSystems, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}

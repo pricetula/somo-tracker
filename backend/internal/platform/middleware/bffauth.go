@@ -37,6 +37,7 @@ type BFFAuthConfig struct {
 // DefaultBFFAuthConfig returns a default configuration.
 func DefaultBFFAuthConfig(cfg *config.Config) *BFFAuthConfig {
 	exempt := map[string]bool{
+		"/livez":   true,
 		"/healthz": true,
 		"/readyz":  true,
 		"/metrics": true,

@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/email"
 )
 
 func TestKeyBuilder_EmailKey(t *testing.T) {
@@ -171,7 +172,7 @@ func TestNormalizeEmail(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			result := NormalizeEmail(tt.input)
+			result := email.NormalizeEmail(tt.input)
 			assert.Equal(t, tt.expected, result)
 		})
 	}

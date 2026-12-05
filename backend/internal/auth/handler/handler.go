@@ -15,6 +15,7 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/botdefense"
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/email"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
@@ -71,6 +72,8 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		cfg.BotRiskBlockThreshold,
 		cfg.BotRiskCriticalThreshold,
 		cfg.RateLimitCriticalBudgetPct,
+		keyBuilder,
+		cfg.RateLimitOTPSendBudgetPerDay,
 	)
 
 	// Shared request validator.
@@ -114,7 +117,7 @@ type RequestOTPRequest struct {
 	Email          string       `json:"email" validate:"required,email,max=254"`
 	TurnstileToken string       `json:"turnstile_token" validate:"required,max=2048"`
 	PowSolution    *PowSolution `json:"pow_solution,omitempty" validate:"omitempty"`
-	HoneypotField  string       `json:"-"` // Hidden field, not in JSON
+	HoneypotField  string       `json:"honeypot_field,omitempty"` // Hidden honeypot field, bots may fill it in
 }
 
 // PowSolution represents a Proof-of-Work solution.
@@ -198,9 +201,10 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		return err
 	}
 
-	normalizedEmail := ratelimit.NormalizeEmail(req.Email)
+	normalizedEmail := email.NormalizeEmail(req.Email)
 
 	if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
+		metrics.RecordAuthOTPRequest("invalid_email")
 		return apperr.New(apperr.INVALID_REQUEST, "invalid email address")
 	}
 
@@ -219,6 +223,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		if !decision.Allowed {
 			metrics.RecordRateLimitDecision("otp_request_email", "denied")
 			metrics.RecordRateLimit429("otp_request_email")
+			metrics.RecordAuthOTPRequest("rate_limited")
 			h.setRateLimitHeaders(c, decision)
 			return apperr.New(apperr.RATE_LIMITED, "too many requests for this email")
 		}
@@ -252,6 +257,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		if !decision.Allowed {
 			metrics.RecordRateLimitDecision("otp_request_ip", "denied")
 			metrics.RecordRateLimit429("otp_request_ip")
+			metrics.RecordAuthOTPRequest("rate_limited")
 			h.setRateLimitHeaders(c, decision)
 			return apperr.New(apperr.RATE_LIMITED, "too many requests from this IP")
 		}
@@ -299,14 +305,11 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		}
 	}
 
-	// Honeypot validation
-	formData := make(map[string]string)
-	if err := c.Bind().Body(&formData); err == nil { // Parse form data for honeypot check
-		if h.botDefense != nil && h.botDefense.HoneypotVal() != nil {
-			if h.botDefense.HoneypotVal().Validate(formData) {
-				h.log.Warn("honeypot triggered", "email", h.keyBuilder.EmailLogID(normalizedEmail))
-				c.Locals("honeypotTriggered", true)
-			}
+	// Honeypot validation — bots may fill in hidden honeypot field, humans won't.
+	if h.botDefense != nil && h.botDefense.HoneypotVal() != nil {
+		if h.botDefense.HoneypotVal().Validate(map[string]string{h.cfg.BotHoneypotFieldPrefix: req.HoneypotField}) {
+			h.log.Warn("honeypot triggered", "email", h.keyBuilder.EmailLogID(normalizedEmail))
+			c.Locals("honeypotTriggered", true)
 		}
 	}
 
@@ -323,6 +326,9 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			}
 		}
 	}
+
+	// Track whether Turnstile was actually verified (not just configured).
+	turnstileVerified := false
 
 	// Require a Turnstile token before doing anything else.
 	if req.TurnstileToken == "" {
@@ -350,8 +356,10 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 				"error_codes", result.ErrorCodes,
 				"hostname", result.Hostname,
 			)
+			metrics.RecordAuthOTPRequest("turnstile_failed")
 			return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
 		}
+		turnstileVerified = true
 	}
 
 	// PoW verification if provided
@@ -373,7 +381,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 
 	// Build baseline signals for risk scoring
 	signals := botdefense.BaselineSignals{
-		TurnstileSuccess:  h.turnstile != nil, // Simplified - actual result would be passed
+		TurnstileSuccess:  turnstileVerified, // Actual verification result, not just presence
 		DwellTimeMs:       dwellTimeMs,
 		HoneypotTriggered: c.Locals("honeypotTriggered") != nil,
 		PoWSolved:         powSolved,
@@ -385,21 +393,23 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	// Assess risk if bot defense is available
 	if h.botDefense != nil {
 		riskScore, riskLevel, _ := h.botDefense.AssessRisk(c.Context(), signals)
+		metrics.RecordBotRiskScore("otp_request", float64(riskScore))
 
 		// Handle escalation based on risk level
 		switch riskLevel {
 		case botdefense.RiskLevelCritical:
+			metrics.RecordAuthOTPRequest("blocked")
+			metrics.RecordBotStepUp("critical")
 			h.log.Warn("critical risk level - blocking request", "score", riskScore, "email", h.keyBuilder.EmailLogID(normalizedEmail))
 			return apperr.New(apperr.RATE_LIMITED, "request blocked due to high risk")
 		case botdefense.RiskLevelHigh:
-			// Require WebAuthn or defer - for now return challenge required
+			metrics.RecordBotStepUp("high")
 			h.log.Warn("high risk level - step-up required", "score", riskScore)
 			return apperr.New(apperr.CHALLENGE_REQUIRED, "additional verification required").WithDetails(fiber.Map{
 				"type":    "webauthn",
 				"message": "Please use your passkey to continue",
 			})
 		case botdefense.RiskLevelMedium:
-			// Increase PoW difficulty or require interactive challenge
 			h.log.Info(c.Context(), "medium risk level - increased PoW", "score", riskScore)
 			c.Locals("increasedPoW", true)
 		}
@@ -425,10 +435,14 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		if !decision.Allowed {
 			metrics.RecordRateLimitDecision("otp_request_global", "denied")
 			metrics.RecordRateLimit429("otp_request_global")
+			metrics.RecordAuthOTPRequest("rate_limited")
 			h.setRateLimitHeaders(c, decision)
 			return apperr.New(apperr.RATE_LIMITED, "daily OTP limit exceeded")
 		}
 		metrics.RecordRateLimitDecision("otp_request_global", "allowed")
+		if decision.Limit > 0 {
+			metrics.SetBrevoBudgetUtilization("general", float64(decision.Current)/float64(decision.Limit))
+		}
 		h.setRateLimitHeaders(c, decision)
 	}
 
@@ -436,9 +450,11 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		Email: req.Email,
 	})
 	if err != nil {
+		metrics.RecordAuthOTPRequest("internal_error")
 		return err
 	}
 
+	metrics.RecordAuthOTPRequest("sent")
 	return c.Status(http.StatusOK).JSON(resp)
 }
 
@@ -473,8 +489,11 @@ func (h *Handler) IssueChallenge(c fiber.Ctx) error {
 	resp, err := h.botDefense.IssueChallenge(c.Context(), challengeReq)
 	if err != nil {
 		h.log.Error(c.Context(), err, "issue challenge failed")
+		metrics.RecordBotChallenge("pow", "failed")
 		return apperr.New(apperr.INTERNAL_ERROR, "failed to issue challenge")
 	}
+
+	metrics.RecordBotChallenge(resp.Type, "issued")
 
 	return c.Status(http.StatusOK).JSON(ChallengeResponse{
 		ChallengeID: resp.ChallengeID,
@@ -530,8 +549,11 @@ func (h *Handler) VerifyOTP(c fiber.Ctx) error {
 		ClientIP:    c.Get("X-Client-IP"),
 	})
 	if err != nil {
+		metrics.RecordAuthOTPVerifyAttempt("failed")
 		return err
 	}
+
+	metrics.RecordAuthOTPVerifyAttempt("success")
 
 	// If verification succeeded and a session token was returned, set the cookie
 	if resp.OK && resp.SessionToken != "" {
@@ -586,6 +608,7 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 	}
 
 	if session.SessionType != "temporary" {
+		metrics.RecordAuthOnboarding("invalid_session")
 		return apperr.New(apperr.INVALID_REQUEST, "session is not temporary")
 	}
 
@@ -602,6 +625,7 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
 		}
 		if !decision.Allowed {
+			metrics.RecordAuthOnboarding("rate_limited")
 			h.setRateLimitHeaders(c, decision)
 			return apperr.New(apperr.RATE_LIMITED, "too many onboarding attempts")
 		}
@@ -622,6 +646,7 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
 		}
 		if !onboardIPDecision.Allowed {
+			metrics.RecordAuthOnboarding("rate_limited")
 			h.setRateLimitHeaders(c, onboardIPDecision)
 			return apperr.New(apperr.RATE_LIMITED, "too many onboarding attempts from this IP")
 		}
@@ -644,8 +669,11 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 	}
 	newToken, err := h.svc.Onboard(c.Context(), session.UserID, session.OrganizationID, tokenHash, req.OrganizationName, req.SchoolName, req.UserName, countryID, educationSystemID)
 	if err != nil {
+		metrics.RecordAuthOnboarding("internal_error")
 		return err
 	}
+
+	metrics.RecordAuthOnboarding("success")
 
 	// Set the new full-session cookie with extended expiry
 	sessionTTL := h.cfg.SessionAbsoluteTimeout()

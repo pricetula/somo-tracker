@@ -194,6 +194,9 @@ func verifySchemaIntegrity(t *testing.T, ctx context.Context, stdlibDB *sql.DB) 
 		"idx_students_school",
 		"idx_enrollments_school",
 		"idx_consent_records_student",
+		"idx_student_guardians_school",
+		"idx_consent_records_school",
+		"idx_teacher_qualifications_school",
 	}
 	for _, index := range expectedIndexes {
 		n, err := intScalar(ctx, stdlibDB, `
@@ -211,6 +214,18 @@ func verifySchemaIntegrity(t *testing.T, ctx context.Context, stdlibDB *sql.DB) 
 		"fk_schools_education_system",
 		"chk_rubric_level_check",
 		"chk_score_range",
+		"fk_sessions_user_org",
+		"fk_sessions_school_org",
+		"uq_guardians_id_school",
+		"uq_teachers_id_school",
+		"fk_student_guardians_student_school",
+		"fk_student_guardians_guardian_school",
+		"uq_student_guardians_student_guardian_school",
+		"fk_consent_records_student_school",
+		"fk_consent_records_guardian_school",
+		"fk_teacher_qualifications_teacher_school",
+		"fk_teacher_qualifications_subject_school",
+		"fk_assessments_subject_school",
 	}
 	for _, constraint := range expectedConstraints {
 		n, err := intScalar(ctx, stdlibDB, `
@@ -265,4 +280,128 @@ func testForeignKeyIntegrity(t *testing.T, ctx context.Context, stdlibDB *sql.DB
 		VALUES ($1, $2, $3, 'admin', 'ACTIVE')`,
 		"00000000-0000-0000-0000-000000000000", userID, schoolID)
 	require.Error(t, err, "expected foreign key violation for unknown organization_id")
+
+	// --- Tenant isolation: sessions ---
+
+	// Insert a second organization and school for cross-org violation tests.
+	var orgBID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO organizations (name, status) VALUES ($1, 'ACTIVE') RETURNING id`,
+		"FK Test Org B").Scan(&orgBID))
+
+	var schoolBID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO schools (organization_id, name, status)
+		VALUES ($1, $2, 'ACTIVE') RETURNING id`,
+		orgBID, "FK Test School B").Scan(&schoolBID))
+
+	// Session with school from different org must fail (fk_sessions_school_org).
+	_, err = stdlibDB.ExecContext(ctx, `
+		INSERT INTO sessions (token_hash, user_id, organization_id, active_school_id, expires_at)
+		VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 hour')`,
+		[]byte("hash"), userID, orgID, schoolBID)
+	require.Error(t, err, "expected FK violation: session school not in session org")
+
+	// Session with user from different org must fail (fk_sessions_user_org).
+	var userBID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO users (organization_id, email, normalized_email, status)
+		VALUES ($1, $2, $2, 'ACTIVE') RETURNING id`,
+		orgBID, "fk-test-b@example.com").Scan(&userBID))
+
+	_, err = stdlibDB.ExecContext(ctx, `
+		INSERT INTO sessions (token_hash, user_id, organization_id, active_school_id, expires_at)
+		VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 hour')`,
+		[]byte("hash2"), userBID, orgID, schoolID)
+	require.Error(t, err, "expected FK violation: session user not in session org")
+
+	// Valid session: user and school both in same org.
+	_, err = stdlibDB.ExecContext(ctx, `
+		INSERT INTO sessions (token_hash, user_id, organization_id, active_school_id, expires_at)
+		VALUES ($1, $2, $3, $4, NOW() + INTERVAL '1 hour')`,
+		[]byte("hash3"), userID, orgID, schoolID)
+	require.NoError(t, err, "valid session should satisfy composite FKs")
+
+	// --- Tenant isolation: student_guardians ---
+
+	// Insert guardians at school A and school B.
+	var guardianAID, guardianBID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO guardians (school_id, full_name, phone, relationship)
+		VALUES ($1, $2, $3, $4) RETURNING id`,
+		schoolID, "Guardian A", "+1234567890", "parent").Scan(&guardianAID))
+
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO guardians (school_id, full_name, phone, relationship)
+		VALUES ($1, $2, $3, $4) RETURNING id`,
+		schoolBID, "Guardian B", "+1234567891", "parent").Scan(&guardianBID))
+
+	// Insert students at school A and school B.
+	var studentAID, studentBID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO students (school_id, admission_number, full_name)
+		VALUES ($1, $2, $3) RETURNING id`,
+		schoolID, "S001", "Student A").Scan(&studentAID))
+
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO students (school_id, admission_number, full_name)
+		VALUES ($1, $2, $3) RETURNING id`,
+		schoolBID, "S002", "Student B").Scan(&studentBID))
+
+	// Valid: student and guardian both at school A.
+	_, err = stdlibDB.ExecContext(ctx, `
+		INSERT INTO student_guardians (student_id, guardian_id, school_id, is_primary)
+		VALUES ($1, $2, $3, TRUE)`,
+		studentAID, guardianAID, schoolID)
+	require.NoError(t, err, "valid student-guardian link at same school should work")
+
+	// Violation: student at school A, guardian at school B.
+	_, err = stdlibDB.ExecContext(ctx, `
+		INSERT INTO student_guardians (student_id, guardian_id, school_id, is_primary)
+		VALUES ($1, $2, $3, TRUE)`,
+		studentAID, guardianBID, schoolID)
+	require.Error(t, err, "expected FK violation: student and guardian not at same school")
+
+	// Violation: student at school B, guardian at school A (wrong school_id).
+	_, err = stdlibDB.ExecContext(ctx, `
+		INSERT INTO student_guardians (student_id, guardian_id, school_id, is_primary)
+		VALUES ($1, $2, $3, TRUE)`,
+		studentBID, guardianAID, schoolBID)
+	require.Error(t, err, "expected FK violation: student and guardian not at same school")
+
+	// --- Tenant isolation: teacher_qualifications ---
+
+	// Insert a teacher at school A.
+	var teacherID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO teachers (school_id, employee_number, full_name)
+		VALUES ($1, $2, $3) RETURNING id`,
+		schoolID, "T001", "Teacher A").Scan(&teacherID))
+
+	// Insert a subject at school A.
+	var subjectID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO school_subjects (school_id, education_level_id, code, name)
+		VALUES ($1, (SELECT id FROM education_levels LIMIT 1), 'MATH', 'Mathematics')
+		RETURNING id`).Scan(&subjectID))
+
+	// Valid: teacher and subject both at school A.
+	_, err = stdlibDB.ExecContext(ctx, `
+		INSERT INTO teacher_qualifications (teacher_id, subject_id, education_level_id, school_id, qualification)
+		VALUES ($1, $2, (SELECT id FROM education_levels LIMIT 1), $3, 'Certified')`,
+		teacherID, subjectID, schoolID)
+	require.NoError(t, err, "valid teacher qualification at same school should work")
+
+	// Violation: teacher at school A, subject at school B.
+	var subjectBID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO school_subjects (school_id, education_level_id, code, name)
+		VALUES ($1, (SELECT id FROM education_levels LIMIT 1), 'MATHB', 'Mathematics B')
+		RETURNING id`).Scan(&subjectBID))
+
+	_, err = stdlibDB.ExecContext(ctx, `
+		INSERT INTO teacher_qualifications (teacher_id, subject_id, education_level_id, school_id, qualification)
+		VALUES ($1, $2, (SELECT id FROM education_levels LIMIT 1), $3, 'Certified')`,
+		teacherID, subjectBID, schoolID)
+	require.Error(t, err, "expected FK violation: teacher qualification subject not in same school")
 }

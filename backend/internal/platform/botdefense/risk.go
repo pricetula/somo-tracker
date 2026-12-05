@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/turnstile"
 )
@@ -116,14 +117,18 @@ type RiskScorer struct {
 	stepUpThreshold   int
 	blockThreshold    int
 	criticalThreshold int
+	subHumanMS        int
+	staleMS           int
 }
 
 // NewRiskScorer creates a new risk scorer.
-func NewRiskScorer(stepUp, block, critical int) *RiskScorer {
+func NewRiskScorer(stepUp, block, critical, subHumanMS, staleMS int) *RiskScorer {
 	return &RiskScorer{
 		stepUpThreshold:   stepUp,
 		blockThreshold:    block,
 		criticalThreshold: critical,
+		subHumanMS:        subHumanMS,
+		staleMS:           staleMS,
 	}
 }
 
@@ -137,12 +142,12 @@ func (r *RiskScorer) Score(signals BaselineSignals) int {
 	}
 
 	// Sub-human dwell time: +25
-	if signals.DwellTimeMs > 0 && signals.DwellTimeMs < 800 {
+	if signals.DwellTimeMs > 0 && signals.DwellTimeMs < int64(r.subHumanMS) {
 		score += 25
 	}
 
 	// Stale dwell time: +10
-	if signals.DwellTimeMs > 14400000 { // 4 hours
+	if signals.DwellTimeMs > int64(r.staleMS) {
 		score += 10
 	}
 
@@ -225,7 +230,15 @@ type BotDefenseManager struct {
 	honeypotVal       *HoneypotValidator
 	riskScorer        *RiskScorer
 	redis             *redis.Client
+	budgetStore       budgetStore
+	keyBuilder        ratelimit.KeyBuilder
+	otpBudgetLimit    int
 	criticalBudgetPct int
+}
+
+// budgetStore is the subset of Redis operations needed for budget checks.
+type budgetStore interface {
+	Get(ctx context.Context, key string) (int64, error)
 }
 
 // NewBotDefenseManager creates a new bot defense manager.
@@ -244,12 +257,14 @@ func NewBotDefenseManager(
 	blockThreshold int,
 	criticalThreshold int,
 	criticalBudgetPct int,
+	keyBuilder ratelimit.KeyBuilder,
+	otpBudgetLimit int,
 ) *BotDefenseManager {
 	powProv := NewPoWProvider(redisClient, powSecret, powBaseDifficulty, powTTLSeconds)
 	tsProv := NewTurnstileProvider(turnstileVerifier, "")
 	dwellVal := NewDwellValidator(dwellCookieName, dwellSecret, dwellSubHumanMS, dwellStaleMS)
 	honeypotVal := NewHoneypotValidator(honeypotFieldPrefix)
-	riskScorer := NewRiskScorer(stepUpThreshold, blockThreshold, criticalThreshold)
+	riskScorer := NewRiskScorer(stepUpThreshold, blockThreshold, criticalThreshold, dwellSubHumanMS, dwellStaleMS)
 
 	m := &BotDefenseManager{
 		providers: map[string]ChallengeProvider{
@@ -262,6 +277,9 @@ func NewBotDefenseManager(
 		honeypotVal:       honeypotVal,
 		riskScorer:        riskScorer,
 		redis:             redisClient,
+		budgetStore:       redisClient,
+		keyBuilder:        keyBuilder,
+		otpBudgetLimit:    otpBudgetLimit,
 		criticalBudgetPct: criticalBudgetPct,
 	}
 
@@ -285,12 +303,14 @@ func NewBotDefenseManagerWithSiteKey(
 	blockThreshold int,
 	criticalThreshold int,
 	criticalBudgetPct int,
+	keyBuilder ratelimit.KeyBuilder,
+	otpBudgetLimit int,
 ) *BotDefenseManager {
 	powProv := NewPoWProvider(redisClient, powSecret, powBaseDifficulty, powTTLSeconds)
 	tsProv := NewTurnstileProvider(turnstileVerifier, turnstileSiteKey)
 	dwellVal := NewDwellValidator(dwellCookieName, dwellSecret, dwellSubHumanMS, dwellStaleMS)
 	honeypotVal := NewHoneypotValidator(honeypotFieldPrefix)
-	riskScorer := NewRiskScorer(stepUpThreshold, blockThreshold, criticalThreshold)
+	riskScorer := NewRiskScorer(stepUpThreshold, blockThreshold, criticalThreshold, dwellSubHumanMS, dwellStaleMS)
 
 	m := &BotDefenseManager{
 		providers: map[string]ChallengeProvider{
@@ -303,6 +323,9 @@ func NewBotDefenseManagerWithSiteKey(
 		honeypotVal:       honeypotVal,
 		riskScorer:        riskScorer,
 		redis:             redisClient,
+		budgetStore:       redisClient,
+		keyBuilder:        keyBuilder,
+		otpBudgetLimit:    otpBudgetLimit,
 		criticalBudgetPct: criticalBudgetPct,
 	}
 
@@ -329,9 +352,15 @@ func (m *BotDefenseManager) AssessRisk(ctx context.Context, signals BaselineSign
 
 // getGlobalBudgetUsage returns the percentage of global OTP budget used.
 func (m *BotDefenseManager) getGlobalBudgetUsage(ctx context.Context) (float64, error) {
-	// This would check the Redis keys for global budget
-	// For now, return 0 to avoid dependency on internal structures
-	return 0, nil
+	if m.budgetStore == nil || m.keyBuilder == nil || m.otpBudgetLimit <= 0 {
+		return 0, nil
+	}
+	key := m.keyBuilder.GlobalKey()
+	current, err := m.budgetStore.Get(ctx, key)
+	if err != nil {
+		return 0, err
+	}
+	return float64(current) / float64(m.otpBudgetLimit) * 100, nil
 }
 
 // DwellValidator returns the dwell validator.

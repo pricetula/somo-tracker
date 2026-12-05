@@ -62,7 +62,8 @@ func (p *PoWProvider) IssueChallenge(ctx context.Context, req ChallengeRequest) 
 	expiresAt := time.Now().Add(p.challengeTTL)
 
 	// Sign the challenge with HMAC to prevent tampering
-	challengeData := fmt.Sprintf("%s|%d|%s|%d", challengeID, difficulty, seed, expiresAt.Unix())
+	// Bind challenge to action, email hash, and client subnet to prevent reuse across contexts.
+	challengeData := fmt.Sprintf("%s|%d|%s|%d|%s|%s|%s", challengeID, difficulty, seed, expiresAt.Unix(), req.Action, req.EmailHash, req.ClientSubnet)
 	mac := hmac.New(sha256.New, p.secret)
 	mac.Write([]byte(challengeData))
 	signature := hex.EncodeToString(mac.Sum(nil))
@@ -74,7 +75,7 @@ func (p *PoWProvider) IssueChallenge(ctx context.Context, req ChallengeRequest) 
 
 	// Store challenge in Redis with TTL
 	challengeKey := fmt.Sprintf("rl:pow:challenge:%s", challengeID)
-	challengeValue := fmt.Sprintf("%d|%s|%d|%s", difficulty, seed, expiresAt.Unix(), signature)
+	challengeValue := fmt.Sprintf("%d|%s|%d|%s|%s|%s|%s", difficulty, seed, expiresAt.Unix(), signature, req.Action, req.EmailHash, req.ClientSubnet)
 	if err := p.redis.SetString(ctx, challengeKey, challengeValue, p.challengeTTL); err != nil {
 		return ChallengeResponse{}, fmt.Errorf("store challenge: %w", err)
 	}
@@ -109,7 +110,7 @@ func (p *PoWProvider) VerifyChallenge(ctx context.Context, req VerifyRequest) (V
 
 	// Parse challenge
 	parts := strings.Split(challengeValue, "|")
-	if len(parts) != 4 {
+	if len(parts) != 7 {
 		return VerifyResult{Valid: false, Error: "invalid challenge format"}, nil
 	}
 
@@ -117,14 +118,28 @@ func (p *PoWProvider) VerifyChallenge(ctx context.Context, req VerifyRequest) (V
 	seed := parts[1]
 	expiresAtUnix, _ := strconv.ParseInt(parts[2], 10, 64)
 	expectedSig := parts[3]
+	challengeAction := parts[4]
+	challengeEmailHash := parts[5]
+	challengeClientSubnet := parts[6]
+
+	// Verify challenge binding: action, email hash, and client subnet must match
+	if challengeAction != req.Action {
+		return VerifyResult{Valid: false, Error: "challenge action mismatch"}, nil
+	}
+	if challengeEmailHash != req.EmailHash {
+		return VerifyResult{Valid: false, Error: "challenge email hash mismatch"}, nil
+	}
+	if challengeClientSubnet != req.ClientSubnet {
+		return VerifyResult{Valid: false, Error: "challenge client subnet mismatch"}, nil
+	}
 
 	// Check expiry
 	if time.Now().Unix() > expiresAtUnix {
 		return VerifyResult{Valid: false, Error: "challenge expired"}, nil
 	}
 
-	// Verify HMAC signature
-	challengeData := fmt.Sprintf("%s|%d|%s|%d", req.ChallengeID, difficulty, seed, expiresAtUnix)
+	// Verify HMAC signature (includes action, email hash, client subnet binding)
+	challengeData := fmt.Sprintf("%s|%d|%s|%d|%s|%s|%s", req.ChallengeID, difficulty, seed, expiresAtUnix, challengeAction, challengeEmailHash, challengeClientSubnet)
 	mac := hmac.New(sha256.New, p.secret)
 	mac.Write([]byte(challengeData))
 	actualSig := hex.EncodeToString(mac.Sum(nil))

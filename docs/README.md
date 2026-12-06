@@ -35,6 +35,7 @@ behavior. A finding is closed only after implementation and its required regress
 | Area | Document |
 |---|---|
 | Backend remediation baseline | `docs/specs/019-backend-production-contract.md` |
+| New developer orientation | `docs/architecture-overview.md` — how the app works (layers, request lifecycle, folder tour) |
 | Authentication architecture | `docs/adr/0001-authentication-architecture.md` |
 | Multi-tenancy | `docs/adr/0002-multi-tenancy-model.md` |
 | Session management | `docs/adr/0003-session-management.md` |

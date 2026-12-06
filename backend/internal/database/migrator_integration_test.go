@@ -378,12 +378,24 @@ func testForeignKeyIntegrity(t *testing.T, ctx context.Context, stdlibDB *sql.DB
 		VALUES ($1, $2, $3) RETURNING id`,
 		schoolID, "T001", "Teacher A").Scan(&teacherID))
 
-	// Insert a subject at school A.
+	// Insert a subject at school A (needs a valid education level first).
+	var countryID, systemID, levelID string
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO countries (name, code) VALUES ($1, $2) RETURNING id`,
+		"FK Test Country", "FKTC").Scan(&countryID))
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO education_systems (country_id, name) VALUES ($1, $2) RETURNING id`,
+		countryID, "FK Test System").Scan(&systemID))
+	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
+		INSERT INTO education_levels (education_system_id, name, sort_order, year_count)
+		VALUES ($1, $2, 1, 1) RETURNING id`,
+		systemID, "FK Test Level").Scan(&levelID))
+
 	var subjectID string
 	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
 		INSERT INTO school_subjects (school_id, education_level_id, code, name)
-		VALUES ($1, (SELECT id FROM education_levels LIMIT 1), 'MATH', 'Mathematics')
-		RETURNING id`).Scan(&subjectID))
+		VALUES ($1, $2, $3, $4) RETURNING id`,
+		schoolID, levelID, "MATH", "Mathematics").Scan(&subjectID))
 
 	// Valid: teacher and subject both at school A.
 	_, err = stdlibDB.ExecContext(ctx, `
@@ -396,8 +408,8 @@ func testForeignKeyIntegrity(t *testing.T, ctx context.Context, stdlibDB *sql.DB
 	var subjectBID string
 	require.NoError(t, stdlibDB.QueryRowContext(ctx, `
 		INSERT INTO school_subjects (school_id, education_level_id, code, name)
-		VALUES ($1, (SELECT id FROM education_levels LIMIT 1), 'MATHB', 'Mathematics B')
-		RETURNING id`).Scan(&subjectBID))
+		VALUES ($1, $2, $3, $4) RETURNING id`,
+		schoolBID, levelID, "MATHB", "Mathematics B").Scan(&subjectBID))
 
 	_, err = stdlibDB.ExecContext(ctx, `
 		INSERT INTO teacher_qualifications (teacher_id, subject_id, education_level_id, school_id, qualification)

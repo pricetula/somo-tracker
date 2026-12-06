@@ -427,7 +427,7 @@ func TestIntegration_OutboxPayloadEncrypted(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, email, decryptedEmail)
 	assert.Len(t, decryptedCode, 6)
-	for _, c := range decryptedCode {
+	for _, c := range []byte(decryptedCode) {
 		assert.GreaterOrEqual(t, c, byte('0'))
 		assert.LessOrEqual(t, c, byte('9'))
 	}

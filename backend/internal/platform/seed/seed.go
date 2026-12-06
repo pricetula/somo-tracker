@@ -8,11 +8,28 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 
 	"somotracker/internal/platform/logger"
 )
 
-const seedDir = "./seed/global"
+// seedDir resolves the backend/seed/global directory relative to this source
+// file so seeding works regardless of the current working directory (important
+// for integration tests, which run from their package directory).
+func seedDir() string {
+	_, filename, _, ok := runtime.Caller(0)
+	if !ok {
+		return "./seed/global"
+	}
+	dir := filepath.Dir(filename)
+	// backend/internal/platform/seed -> backend/seed/global
+	candidate := filepath.Join(dir, "..", "..", "..", "seed", "global")
+	if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+		return candidate
+	}
+	return "./seed/global"
+}
 
 type countrySeed struct {
 	Name string `json:"name"`
@@ -132,7 +149,7 @@ func loadJSON[T any](path string) ([]T, error) {
 }
 
 func seedCountries(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
-	items, err := loadJSON[countrySeed](seedDir + "/countries.json")
+	items, err := loadJSON[countrySeed](seedDir() + "/countries.json")
 	if err != nil {
 		return err
 	}
@@ -154,7 +171,7 @@ func seedCountries(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger
 }
 
 func seedEducationSystems(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
-	items, err := loadJSON[educationSystemSeed](seedDir + "/education_systems.json")
+	items, err := loadJSON[educationSystemSeed](seedDir() + "/education_systems.json")
 	if err != nil {
 		return err
 	}
@@ -180,7 +197,7 @@ func seedEducationSystems(ctx context.Context, db *sql.DB, ids *ids, log *logger
 }
 
 func seedEducationLevels(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
-	items, err := loadJSON[educationLevelSeed](seedDir + "/education_levels.json")
+	items, err := loadJSON[educationLevelSeed](seedDir() + "/education_levels.json")
 	if err != nil {
 		return err
 	}
@@ -208,7 +225,7 @@ func seedEducationLevels(ctx context.Context, db *sql.DB, ids *ids, log *logger.
 }
 
 func seedGradingScales(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
-	items, err := loadJSON[gradingScaleSeed](seedDir + "/grading_scales.json")
+	items, err := loadJSON[gradingScaleSeed](seedDir() + "/grading_scales.json")
 	if err != nil {
 		return err
 	}
@@ -236,7 +253,7 @@ func seedGradingScales(ctx context.Context, db *sql.DB, ids *ids, log *logger.Lo
 }
 
 func seedGradingBands(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
-	items, err := loadJSON[gradingBandSeed](seedDir + "/grading_bands.json")
+	items, err := loadJSON[gradingBandSeed](seedDir() + "/grading_bands.json")
 	if err != nil {
 		return err
 	}
@@ -270,7 +287,7 @@ func seedGradingBands(ctx context.Context, db *sql.DB, ids *ids, log *logger.Log
 }
 
 func seedSubjects(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
-	items, err := loadJSON[subjectSeed](seedDir + "/subjects.json")
+	items, err := loadJSON[subjectSeed](seedDir() + "/subjects.json")
 	if err != nil {
 		return err
 	}
@@ -304,7 +321,7 @@ func seedSubjects(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger)
 }
 
 func seedTopics(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
-	items, err := loadJSON[topicSeed](seedDir + "/topics.json")
+	items, err := loadJSON[topicSeed](seedDir() + "/topics.json")
 	if err != nil {
 		return err
 	}
@@ -332,7 +349,7 @@ func seedTopics(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) e
 }
 
 func seedSubTopics(ctx context.Context, db *sql.DB, ids *ids, log *logger.Logger) error {
-	items, err := loadJSON[subTopicSeed](seedDir + "/sub_topics.json")
+	items, err := loadJSON[subTopicSeed](seedDir() + "/sub_topics.json")
 	if err != nil {
 		return err
 	}

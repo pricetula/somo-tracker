@@ -166,11 +166,11 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 	// 2. Insert school subjects from global subjects
 	for _, subject := range subjects {
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO school_subjects (school_id, education_level_id, code, name, is_compulsory_default, is_active)
+			`INSERT INTO school_subjects (school_id, education_level_id, code, name, is_compulsory, is_active)
 			 VALUES ($1, $2, $3, $4, $5, $6)
 			 ON CONFLICT (school_id, education_level_id, code) DO UPDATE SET
 				name = EXCLUDED.name,
-				is_compulsory_default = EXCLUDED.is_compulsory_default,
+				is_compulsory = EXCLUDED.is_compulsory,
 				is_active = EXCLUDED.is_active`,
 			schoolID, subject.EducationLevelID, subject.Code, subject.Name, subject.IsCompulsoryDefault, true,
 		)

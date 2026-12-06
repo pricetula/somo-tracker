@@ -91,6 +91,9 @@ Browser receives JSON (no new cookies)
 | `/api/auth/onboard` | `/api/v1/auth/onboard` | POST | Yes (temporary session) |
 | `/api/auth/session` | `/api/v1/auth/session` | GET | No (returns auth status) |
 | `/api/auth/logout` | `/api/v1/auth/logout` | POST | No (idempotent) |
+| `/api/education/countries` | `/api/v1/education/countries` | GET | Yes |
+| `/api/education/schools` | `/api/v1/education/schools` | GET, POST, PUT | Yes |
+| `/api/education/systems` | `/api/v1/education/systems` | GET | Yes |
 
 ## Cookie Forwarding
 

@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,6 +69,11 @@ func TestStartup_AppCreatesSuccessfully(t *testing.T) {
 
 	redisHostPort, err := redisContainer.Endpoint(ctx, "6379/tcp")
 	require.NoError(t, err, "failed to get Redis endpoint")
+	// Endpoint returns "<port>/tcp://host:port"; extract "host:port" before
+	// building the redis:// URL.
+	if idx := strings.LastIndex(redisHostPort, "://"); idx != -1 {
+		redisHostPort = redisHostPort[idx+len("://"):]
+	}
 	redisURL := "redis://" + redisHostPort
 
 	// --- Config pointing at the real containers ---

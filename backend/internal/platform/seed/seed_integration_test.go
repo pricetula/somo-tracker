@@ -263,10 +263,12 @@ func TestSeedSchoolConfig_PerSchoolTables(t *testing.T) {
 	// Seed global tables first (needed for FK constraints).
 	require.NoError(t, Run(ctx, pool.StdlibDB, testLogger(t)))
 
-	// Get the CBC education system ID.
-	var eduSystemID uuid.UUID
+	// Get the CBC education system ID and a country for the school's country_id FK.
+	var eduSystemID, countryID uuid.UUID
 	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
 		SELECT id FROM education_systems LIMIT 1`).Scan(&eduSystemID))
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT id FROM countries LIMIT 1`).Scan(&countryID))
 
 	// Create an organization.
 	var orgID uuid.UUID
@@ -279,7 +281,7 @@ func TestSeedSchoolConfig_PerSchoolTables(t *testing.T) {
 	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
 		INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
 		VALUES ($1, $2, $3, $4, 'ACTIVE') RETURNING id`,
-		orgID, "Test School", eduSystemID, eduSystemID).Scan(&schoolID))
+		orgID, "Test School", countryID, eduSystemID).Scan(&schoolID))
 
 	// Set up store and call SeedSchoolConfig.
 	queries := storegen.New(pool.StdlibDB)
@@ -373,9 +375,11 @@ func TestSeedSchoolConfig_Idempotent(t *testing.T) {
 	require.NoError(t, applyAllMigrations(ctx, pool.StdlibDB))
 	require.NoError(t, Run(ctx, pool.StdlibDB, testLogger(t)))
 
-	var eduSystemID uuid.UUID
+	var eduSystemID, countryID uuid.UUID
 	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
 		SELECT id FROM education_systems LIMIT 1`).Scan(&eduSystemID))
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT id FROM countries LIMIT 1`).Scan(&countryID))
 
 	var orgID uuid.UUID
 	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
@@ -386,7 +390,7 @@ func TestSeedSchoolConfig_Idempotent(t *testing.T) {
 	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
 		INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
 		VALUES ($1, $2, $3, $4, 'ACTIVE') RETURNING id`,
-		orgID, "Test School", eduSystemID, eduSystemID).Scan(&schoolID))
+		orgID, "Test School", countryID, eduSystemID).Scan(&schoolID))
 
 	queries := storegen.New(pool.StdlibDB)
 	storeInst := store.New(queries, pool)
@@ -490,13 +494,22 @@ func TestSeedSchoolConfig_UniqueConstraintError(t *testing.T) {
 	)
 	require.NoError(t, err, "failed to pre-insert school grading scale")
 
-	// Set up store and call SeedSchoolConfig - should fail on unique constraint.
+	// Set up store and call SeedSchoolConfig. It is idempotent (ON CONFLICT DO
+	// UPDATE), so re-seeding a grading scale that already exists succeeds.
 	queries := storegen.New(pool.StdlibDB)
 	storeInst := store.New(queries, pool)
-	err = storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID)
-	require.Error(t, err, "expected SeedSchoolConfig to fail on duplicate school grading scale")
-	require.Contains(t, err.Error(), "insert school grading scale",
-		"expected error to wrap the school grading scale insert failure")
+	require.NoError(t, storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID),
+		"SeedSchoolConfig should be idempotent for an existing grading scale")
+
+	// The UNIQUE (school_id, name) constraint on school_grading_scales still
+	// protects against a direct duplicate insert.
+	_, err = pool.StdlibDB.ExecContext(ctx, `
+		INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
+		VALUES ($1, $2, $3, $4, $5)`,
+		schoolID, eduSystemID, "School Default Grading Scale", true, true,
+	)
+	require.Error(t, err, "expected unique constraint violation on school_grading_scales")
+	require.Contains(t, err.Error(), "duplicate key", "expected unique violation error")
 }
 
 // testLogger returns a logger.Logger suitable for integration tests.

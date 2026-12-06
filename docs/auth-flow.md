@@ -53,7 +53,7 @@ Cookie: (none)
 **Backend Processing** (`POST /api/v1/auth/otp/request`):
 
 1. Parse and validate the request body.
-2. Normalize and validate the email (lowercase + trim).
+2. Normalize and validate the email using the canonical `email.NormalizeEmail` (trim whitespace, lowercase, and strip `+tag` aliases for known safe providers).
 3. Require and verify Turnstile. Cloudflare upstream failure returns `bad_gateway`; verification failure returns `forbidden`.
 4. Apply separate request-abuse counters (not provider-send budget).
 5. Apply the provider-send budget only after request, email, and bot verification succeed.
@@ -316,14 +316,25 @@ CREATE TABLE organizations (
 
 ## Error Responses
 
-All errors follow standard format:
+All non-2xx responses use the canonical error envelope (`docs/specs/019-backend-production-contract.md` §1):
 
 ```json
 {
-  "code": "ERROR_CODE",
-  "message": "Human readable messages"
+  "code": "invalid_request",
+  "message": "human-readable failure description",
+  "errors": {},
+  "request_id": "optional-correlation-id",
+  "details": {}
 }
 ```
+
+Rules:
+
+- `code` is stable, lowercase `snake_case`.
+- `message` is safe for clients and does not expose internal causes.
+- `errors` is always present and maps a field name to one or more field-level messages.
+- `request_id` and `details` are optional.
+- Rate-limit and bot-defense responses also go through the central error handler and use this envelope.
 
 | Code                 | HTTP | Scenario                       |
 | -------------------- | ---- | ------------------------------ |
@@ -365,11 +376,13 @@ All errors follow standard format:
 | `TURNSTILE_EXPECTED_HOST` | Recommended | Expected hostname in Turnstile verification response |
 | `SESSION_COOKIE_NAME` | Yes | Session cookie name (`session` dev, `__Host-session` prod) |
 | `CORS_ORIGINS` | Yes | Comma-separated allowed CORS origins (Next.js frontend origin only) |
-| `RateLimitOTPRequestIPPerMin` | No (default 10) | Max OTP requests per IP per minute |
-| `RateLimitOTPRequestEmailPer15Min` | No (default 3) | Max OTP requests per email per 15 minutes |
+| `RATE_LIMIT_OTP_REQUEST_IP` | Yes | Max OTP requests per IP per 15 minutes |
+| `RATE_LIMIT_OTP_REQUEST_EMAIL` | Yes | Max OTP requests per email per 15 minutes |
 | `APP_ENV` | Yes | `development`, `test`, or `production` |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `REDIS_URL` | Yes | Redis connection string |
 | `PORT` | Yes | HTTP port the backend listens on |
+
+All configuration values come from the environment at runtime via Doppler; `config.go` contains no fallback defaults and every required value is validated in `config.validate()` at startup (see `docs/secrets.md` and `AGENTS.md`).
 
 OTP validity (10 min) and max attempts (5) are hardcoded in `config.OTPValidity()` and `config.OTPMaxAttempts()`.

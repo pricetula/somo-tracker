@@ -37,6 +37,8 @@
   - `EMAIL_HMAC_KEY`
   - `SESSION_COOKIE_NAME` → `__Host-session`
   - `BFF_SERVICE_SECRET` → must match the frontend value
+  - `LOG_LEVEL` → `info`
+  - `TURNSTILE_ENABLED` → `true`
   - `TURNSTILE_SECRET_KEY`
   - `TURNSTILE_EXPECTED_HOST` → `api.somotracker.com`
   - `CORS_ORIGINS` → `https://app.somotracker.com`

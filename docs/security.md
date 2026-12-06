@@ -37,7 +37,7 @@ Somotracker uses **email-based OTP (One-Time Password)** authentication with opt
 
 Rate limiting follows the tiered, Doppler-configurable model defined in `docs/adr/0029-rate-limiting-and-abuse-resistance.md` and `docs/specs/019-backend-production-contract.md` §7. Each tier and identifier uses an independent Redis key (e.g., `rl:otp_request:ip:{ip}`, `rl:otp_request:send_budget:general`). The provider-send budget is consumed only after request validation, email validation, and Turnstile verification succeed.
 
-The legacy per-IP/per-email fixed-window counters on `POST /api/v1/auth/otp/request` are being replaced by the ADR-0029 tiered quotas:
+Rate limiting follows the ADR-0029 tiered quotas. Each tier and identifier uses an independent Redis key (e.g., `rl:otp_request:ip:{ip}`, `rl:otp_request:send_budget:general`), so global traffic never consumes an endpoint-specific allowance:
 
 | Tier | Endpoint | Key & Quota | Window |
 |------|----------|-------------|--------|

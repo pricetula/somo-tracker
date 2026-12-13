@@ -23,6 +23,7 @@ import (
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/db"
+	"somotracker/internal/platform/cleanup"
 	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
@@ -48,6 +49,7 @@ type App struct {
 	globalRateLimiter *ratelimit.GlobalLimiter
 	sessionResolver   *middleware.SessionResolver
 	outboxWorker      *outbox.Worker
+	cleanupWorker     *cleanup.Worker
 	healthHdl         *health.Handler
 }
 
@@ -115,6 +117,9 @@ func New(cfg *config.Config) (*App, error) {
 	// Outbox worker: delivers pending email_outbox rows via Brevo asynchronously.
 	outboxWorker := outbox.New(authStore, codeSender, cfg, log)
 
+	// Cleanup worker: removes data from abandoned onboarding flows.
+	cleanupWorker := cleanup.New(authStore, cfg, log)
+
 	// Auth handler
 	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient)
 
@@ -145,6 +150,7 @@ func New(cfg *config.Config) (*App, error) {
 		globalRateLimiter: globalRateLimiter,
 		sessionResolver:   sessionResolver,
 		outboxWorker:      outboxWorker,
+		cleanupWorker:     cleanupWorker,
 		healthHdl:         healthHdl,
 	}, nil
 }
@@ -205,6 +211,9 @@ func (a *App) Start(ctx context.Context) error {
 	// Start the outbox worker (delivers pending email_outbox rows via Brevo).
 	go a.outboxWorker.Start(ctx)
 
+	// Start the cleanup worker (removes data from abandoned onboarding flows).
+	go a.cleanupWorker.Start(ctx)
+
 	a.log.Info(ctx, "starting API", "port", a.cfg.ServerPort)
 
 	errCh := make(chan error, 1)
@@ -228,6 +237,7 @@ func (a *App) Start(ctx context.Context) error {
 func (a *App) Shutdown(ctx context.Context) error {
 	a.log.Info(ctx, "shutting down API")
 	a.outboxWorker.Stop()
+	a.cleanupWorker.Stop()
 	if err := a.server.Shutdown(ctx); err != nil {
 		a.log.Error(ctx, err, "server shutdown failed")
 	}

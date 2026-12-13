@@ -64,4 +64,15 @@ type StoreInterface interface {
 	GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.School, error)
 	// GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
 	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error)
+
+	// FindExpiredTempSessions returns organizations that were JIT-provisioned
+	// (name like 'org-%') with an expired temporary session and no completed
+	// onboarding (no user_school membership).
+	FindExpiredTempSessions(ctx context.Context) ([]AbandonedOrgInfo, error)
+
+	// CleanupAbandonedOrg deletes all data associated with an abandoned
+	// organization: sessions, challenges, outbox rows, user-school memberships,
+	// schools, users, and the organization itself. Operations run in a single
+	// transaction ordered to respect foreign key constraints.
+	CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error
 }

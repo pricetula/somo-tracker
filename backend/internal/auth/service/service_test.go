@@ -198,6 +198,16 @@ func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid
 	return args.Get(0).(storegen.UserSchool), args.Error(1)
 }
 
+func (m *mockStore) FindExpiredTempSessions(ctx context.Context) ([]store.AbandonedOrgInfo, error) {
+	args := m.Called(ctx)
+	return args.Get(0).([]store.AbandonedOrgInfo), args.Error(1)
+}
+
+func (m *mockStore) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error {
+	args := m.Called(ctx, orgID)
+	return args.Error(0)
+}
+
 // mockLimiter implements ratelimit.Limiter for service tests.
 type mockLimiter struct {
 	allowFunc func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error)

@@ -17,6 +17,18 @@ type Store struct {
 	pool *db.Pool
 }
 
+// AbandonedOrgInfo describes an organization created during JIT provisioning
+// that was never completed via onboarding.
+type AbandonedOrgInfo struct {
+	OrgID      uuid.UUID
+	OrgName    string
+	UserID     uuid.UUID
+	UserEmail  string
+	SchoolID   uuid.UUID
+	SchoolName string
+	SessionID  uuid.UUID
+}
+
 // New creates a store.
 func New(q *storegen.Queries, pool *db.Pool) *Store {
 	return &Store{q: q, pool: pool}
@@ -642,4 +654,113 @@ func (s *Store) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.Schoo
 		UpdatedAt:      row.UpdatedAt,
 		DeletedAt:      row.DeletedAt,
 	}, nil
+}
+
+// FindExpiredTempSessions returns organizations that were JIT-provisioned
+// (name like 'org-%') with an expired temporary session and no completed
+// onboarding (no user_school membership).
+func (s *Store) FindExpiredTempSessions(ctx context.Context) ([]AbandonedOrgInfo, error) {
+	rows, err := s.pool.StdlibDB.QueryContext(ctx, `
+		SELECT s.id, o.id, o.name, u.id, u.email, sc.id, sc.name
+		FROM sessions s
+		JOIN organizations o ON o.id = s.organization_id
+		JOIN users u ON u.id = s.user_id
+		LEFT JOIN schools sc ON sc.id = s.active_school_id
+		WHERE s.session_type = 'temporary'
+		  AND s.expires_at < NOW()
+		  AND o.name LIKE 'org-%'
+		  AND NOT EXISTS (
+		    SELECT 1 FROM user_schools us WHERE us.user_id = u.id
+		  )
+		ORDER BY s.expires_at ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("find expired temp sessions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var items []AbandonedOrgInfo
+	for rows.Next() {
+		var i AbandonedOrgInfo
+		var schoolID, schoolName sql.NullString
+		if err := rows.Scan(
+			&i.SessionID, &i.OrgID, &i.OrgName, &i.UserID, &i.UserEmail,
+			&schoolID, &schoolName,
+		); err != nil {
+			return nil, fmt.Errorf("scan abandoned org info: %w", err)
+		}
+		if schoolID.Valid {
+			i.SchoolID = uuid.MustParse(schoolID.String)
+			i.SchoolName = schoolName.String
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate abandoned org info: %w", err)
+	}
+	return items, nil
+}
+
+// CleanupAbandonedOrg deletes all data associated with an abandoned
+// organization: sessions, challenges, outbox rows, user-school memberships,
+// schools, users, and the organization itself. Operations run in a single
+// transaction ordered to respect foreign key constraints.
+func (s *Store) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error {
+	tx, err := s.pool.StdlibDB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// 1. Delete sessions for this org
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE organization_id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete sessions: %w", err)
+	}
+
+	// 2. Delete email_outbox rows linked to challenges for emails of users in this org
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM email_outbox eo
+		USING login_challenges lc, users u
+		WHERE eo.challenge_id = lc.id
+		  AND lc.email_normalized = u.normalized_email
+		  AND u.organization_id = $1
+	`, orgID); err != nil {
+		return fmt.Errorf("delete email_outbox: %w", err)
+	}
+
+	// 3. Delete login_challenges for emails of users in this org
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM login_challenges lc
+		USING users u
+		WHERE lc.email_normalized = u.normalized_email
+		  AND u.organization_id = $1
+	`, orgID); err != nil {
+		return fmt.Errorf("delete login_challenges: %w", err)
+	}
+
+	// 4. Delete user-school memberships for this org
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_schools WHERE organization_id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete user_schools: %w", err)
+	}
+
+	// 5. Delete schools for this org
+	if _, err := tx.ExecContext(ctx, `DELETE FROM schools WHERE organization_id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete schools: %w", err)
+	}
+
+	// 6. Delete users for this org
+	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE organization_id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete users: %w", err)
+	}
+
+	// 7. Delete the organization
+	if _, err := tx.ExecContext(ctx, `DELETE FROM organizations WHERE id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete organization: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+
+	return nil
 }

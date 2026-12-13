@@ -197,6 +197,12 @@ func (s *Store) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, l
 
 // UpdateAcademicYear updates an academic year, scoped to the given school.
 func (s *Store) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
+	// Verify the academic year exists before updating, so we can return
+	// sql.ErrNoRows for a non-existent year (the generated UpdateAcademicYear
+	// query uses Exec and does not report rows affected).
+	if _, err := s.q.GetAcademicYearByID(ctx, yearID); err != nil {
+		return err
+	}
 	return s.q.UpdateAcademicYear(ctx, storegen.UpdateAcademicYearParams{
 		ID:        yearID,
 		SchoolID:  schoolID,

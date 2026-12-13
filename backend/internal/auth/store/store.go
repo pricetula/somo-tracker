@@ -422,6 +422,37 @@ func (s *Store) UpdateUser(ctx context.Context, userID uuid.UUID, name string) e
 	})
 }
 
+// UpdateUserEmail updates a user's email and normalized_email during account
+// recovery. The normalized_email is derived from the email by the caller.
+func (s *Store) UpdateUserEmail(ctx context.Context, userID uuid.UUID, email, normalizedEmail string) error {
+	_, err := s.pool.StdlibDB.ExecContext(ctx,
+		`UPDATE users SET email = $1, normalized_email = $2, updated_at = NOW() WHERE id = $3`,
+		email, normalizedEmail, userID,
+	)
+	return err
+}
+
+// RevokeAllSessionsForUser revokes all sessions for a user, used during
+// account recovery to invalidate any existing access.
+func (s *Store) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UUID, reason string) error {
+	_, err := s.pool.StdlibDB.ExecContext(ctx,
+		`UPDATE sessions SET revoked_at = NOW(), revocation_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL`,
+		userID, reason,
+	)
+	return err
+}
+
+// CreateAccountRecoveryAuditLog records an account recovery event. The new
+// email is intentionally NOT logged (PII protection per ADR-0026).
+func (s *Store) CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error {
+	_, err := s.pool.StdlibDB.ExecContext(ctx,
+		`INSERT INTO account_recovery_audit_log (user_id, admin_id, action, reason)
+		 VALUES ($1, $2, $3, $4)`,
+		userID, adminID, action, reason,
+	)
+	return err
+}
+
 // UpdateSessionType upgrades all temporary sessions for a user to full.
 func (s *Store) UpdateSessionType(ctx context.Context, userID uuid.UUID) error {
 	return s.q.UpdateSessionType(ctx, userID)
@@ -593,11 +624,15 @@ func (s *Store) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]store
 }
 
 // GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
-func (s *Store) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
-	return s.q.GetUserSchoolByID(ctx, storegen.GetUserSchoolByIDParams{
+func (s *Store) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
+	us, err := s.q.GetUserSchoolByID(ctx, storegen.GetUserSchoolByIDParams{
 		UserID:   userID,
 		SchoolID: schoolID,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &us, nil
 }
 
 // InvalidateChallengesByEmail marks all unused challenges for an email as used.

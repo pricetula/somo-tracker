@@ -171,8 +171,8 @@ func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.S
 	return storegen.School{}, nil
 }
 
-func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
-	return storegen.UserSchool{}, nil
+func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
+	return &storegen.UserSchool{}, nil
 }
 
 func (m *mockStore) FindExpiredTempSessions(ctx context.Context) ([]store.AbandonedOrgInfo, error) {
@@ -180,6 +180,18 @@ func (m *mockStore) FindExpiredTempSessions(ctx context.Context) ([]store.Abando
 }
 
 func (m *mockStore) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error {
+	return nil
+}
+
+func (m *mockStore) UpdateUserEmail(ctx context.Context, userID uuid.UUID, email, normalizedEmail string) error {
+	return nil
+}
+
+func (m *mockStore) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UUID, reason string) error {
+	return nil
+}
+
+func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error {
 	return nil
 }
 

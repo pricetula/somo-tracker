@@ -425,17 +425,17 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "create session", err)
 	}
 
-	if tx != nil {
-		if err := tx.Commit(); err != nil {
-			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
+	// Seed per-school configuration if education system is specified.
+	// Done inside the transaction so seeding is atomic with onboarding.
+	if educationSystemID.Valid {
+		if err := s.store.SeedSchoolConfigWithTx(ctx, tx, school.ID, educationSystemID.UUID); err != nil {
+			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
 		}
 	}
 
-	// Seed per-school configuration if education system is specified.
-	// Idempotent: safe to re-run; uses its own transaction.
-	if educationSystemID.Valid {
-		if err := s.store.SeedSchoolConfig(ctx, school.ID, educationSystemID.UUID); err != nil {
-			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
 		}
 	}
 

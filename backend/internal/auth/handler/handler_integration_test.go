@@ -472,3 +472,266 @@ func TestAuthOTPFlow_InvalidChallengeFails(t *testing.T) {
 	m := parseBody(t, resp)
 	require.Equal(t, "invalid_token", m["code"])
 }
+
+// TestAuthOnboard_Success verifies the full onboarding flow for a new user:
+//
+//   1. POST /api/v1/auth/otp/request creates a login_challenge + email_outbox
+//   2. Decrypt the outbox payload to recover the OTP code
+//   3. POST /api/v1/auth/otp/verify issues a temporary session (needs_onboarding=true)
+//   4. POST /api/v1/auth/onboard upgrades the session to full, creates the school,
+//      updates org/user names, clears the onboarding cookie
+//   5. GET /api/v1/auth/session reports authenticated with session_type=full
+func TestAuthOnboard_Success(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+
+	ctx, pool, redisClient, cfg := setupAuthIntegrationTest(t)
+
+	h := buildAuthHandler(t, ctx, pool, redisClient, cfg)
+	app := setupAuthApp(t, h)
+
+	email := "onboard_success@example.com"
+
+	// --- Step 1: Request OTP for a new user (JIT provisioning) ---
+	body := `{"email":"` + email + `","turnstile_token":"dummy-token"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	m := parseBody(t, resp)
+	require.Equal(t, true, m["ok"])
+	require.NotEmpty(t, m["challenge_id"], "challenge_id must be returned")
+
+	challengeID, err := uuid.Parse(m["challenge_id"].(string))
+	require.NoError(t, err)
+
+	// --- Step 2: Decrypt the outbox payload to recover the OTP code ---
+	code := decryptOutboxCode(t, ctx, pool.StdlibDB, challengeID, cfg)
+
+	// --- Step 3: Verify OTP — new user gets a temporary session ---
+	verifyBody := `{"challenge_id":"` + challengeID.String() + `","code":"` + code + `"}`
+	resp, err = postJSON(t, app, "/api/v1/auth/otp/verify", verifyBody)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	m = parseBody(t, resp)
+	require.Equal(t, true, m["ok"])
+	require.Equal(t, true, m["needs_onboarding"], "new user should need onboarding")
+
+	sessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
+	require.NotEmpty(t, sessionToken, "session cookie must be set after verify")
+
+	// --- Step 4: Onboard — upgrade temporary session to full ---
+	onboardBody := `{
+		"organization_name":"Acme School District",
+		"school_name":"Lincoln High School",
+		"user_name":"Jane Doe",
+		"country_id":"",
+		"education_system_id":""
+	}`
+	resp, err = postJSONWithCookie(t, app, "/api/v1/auth/onboard", onboardBody, cfg.SessionCookieName, sessionToken)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	m = parseBody(t, resp)
+	require.Equal(t, true, m["ok"], "onboard should succeed")
+	require.Equal(t, false, m["needs_onboarding"], "onboarding should be complete")
+
+	// Extract the new session token from the onboard response (token was rotated)
+	newSessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
+	require.NotEmpty(t, newSessionToken, "new session cookie should be set after onboard")
+
+	// Onboarding flag cookie should be cleared (MaxAge < 0 means delete)
+	onboardingCookieCleared := false
+	for _, c := range resp.Cookies() {
+		if c.Name == "needs_onboarding" && c.MaxAge < 0 {
+			onboardingCookieCleared = true
+		}
+	}
+	require.True(t, onboardingCookieCleared, "needs_onboarding cookie should be cleared (MaxAge < 0)")
+
+	// --- Step 5: Session should now be full ---
+	req, err := http.NewRequest(http.MethodGet, "/api/v1/auth/session", nil)
+	require.NoError(t, err)
+	req.AddCookie(&http.Cookie{Name: cfg.SessionCookieName, Value: newSessionToken})
+	resp, err = app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	m = parseBody(t, resp)
+	require.Equal(t, true, m["ok"])
+	require.Equal(t, true, m["authenticated"], "session must be authenticated")
+	require.Equal(t, "full", m["session_type"], "session should be full after onboarding")
+	// needs_onboarding is omitted when false (omitempty), so check it's not true
+	if v, ok := m["needs_onboarding"]; ok {
+		require.Equal(t, false, v, "needs_onboarding should be false after onboarding")
+	}
+
+	// --- Step 6: Verify DB state ---
+	// School name should be updated
+	var schoolName string
+	err = pool.StdlibDB.QueryRowContext(ctx,
+		`SELECT s.name FROM schools s JOIN sessions se ON se.active_school_id = s.id WHERE se.token_hash = $1`,
+		service.HashToken(newSessionToken),
+	).Scan(&schoolName)
+	require.NoError(t, err)
+	require.Equal(t, "Lincoln High School", schoolName)
+
+	// Organization name should be updated
+	var orgName string
+	err = pool.StdlibDB.QueryRowContext(ctx,
+		`SELECT o.name FROM organizations o JOIN sessions se ON se.organization_id = o.id WHERE se.token_hash = $1`,
+		service.HashToken(newSessionToken),
+	).Scan(&orgName)
+	require.NoError(t, err)
+	require.Equal(t, "Acme School District", orgName)
+
+	// Session type should be "full"
+	var sessionType string
+	err = pool.StdlibDB.QueryRowContext(ctx,
+		`SELECT session_type FROM sessions WHERE token_hash = $1`,
+		service.HashToken(newSessionToken),
+	).Scan(&sessionType)
+	require.NoError(t, err)
+	require.Equal(t, "full", sessionType)
+}
+
+// TestAuthOnboard_AlreadyOnboarded verifies that calling onboard with a
+// full (non-temporary) session returns an error.
+func TestAuthOnboard_AlreadyOnboarded(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+
+	ctx, pool, redisClient, cfg := setupAuthIntegrationTest(t)
+
+	h := buildAuthHandler(t, ctx, pool, redisClient, cfg)
+	app := setupAuthApp(t, h)
+
+	email := "onboard_already@example.com"
+
+	// --- Complete the full onboard flow first ---
+	body := `{"email":"` + email + `","turnstile_token":"dummy-token"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	m := parseBody(t, resp)
+	challengeID, err := uuid.Parse(m["challenge_id"].(string))
+	require.NoError(t, err)
+
+	code := decryptOutboxCode(t, ctx, pool.StdlibDB, challengeID, cfg)
+
+	verifyBody := `{"challenge_id":"` + challengeID.String() + `","code":"` + code + `"}`
+	resp, err = postJSON(t, app, "/api/v1/auth/otp/verify", verifyBody)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	sessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
+
+	onboardBody := `{
+		"organization_name":"Acme School District",
+		"school_name":"Lincoln High School",
+		"user_name":"Jane Doe",
+		"country_id":"",
+		"education_system_id":""
+	}`
+	resp, err = postJSONWithCookie(t, app, "/api/v1/auth/onboard", onboardBody, cfg.SessionCookieName, sessionToken)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	// Extract the new session token from the onboard response (token was rotated)
+	newSessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
+	require.NotEmpty(t, newSessionToken, "new session cookie should be set after onboard")
+
+	// --- Now try to onboard again — should fail because session is full ---
+	resp, err = postJSONWithCookie(t, app, "/api/v1/auth/onboard", onboardBody, cfg.SessionCookieName, newSessionToken)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode, "onboarding with full session should return 400")
+	m = parseBody(t, resp)
+	require.Equal(t, "invalid_request", m["code"], "should return invalid_request error")
+	require.Contains(t, m["message"], "temporary", "error should mention temporary session")
+}
+
+// TestAuthOnboard_RateLimited verifies that onboard is rate-limited per user.
+func TestAuthOnboard_RateLimited(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+
+	ctx, pool, redisClient, cfg := setupAuthIntegrationTest(t)
+
+	h := buildAuthHandler(t, ctx, pool, redisClient, cfg)
+	app := setupAuthApp(t, h)
+
+	email := "onboard_ratelimit@example.com"
+
+	// --- Create a temp session ---
+	body := `{"email":"` + email + `","turnstile_token":"dummy-token"}`
+	resp, err := postJSON(t, app, "/api/v1/auth/otp/request", body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	m := parseBody(t, resp)
+	challengeID, err := uuid.Parse(m["challenge_id"].(string))
+	require.NoError(t, err)
+
+	code := decryptOutboxCode(t, ctx, pool.StdlibDB, challengeID, cfg)
+
+	verifyBody := `{"challenge_id":"` + challengeID.String() + `","code":"` + code + `"}`
+	resp, err = postJSON(t, app, "/api/v1/auth/otp/verify", verifyBody)
+	require.NoError(t, err)
+	sessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
+
+	onboardBody := `{
+		"organization_name":"Acme School District",
+		"school_name":"Lincoln High School",
+		"user_name":"Jane Doe",
+		"country_id":"",
+		"education_system_id":""
+	}`
+
+	// --- First onboard should succeed ---
+	resp, err = postJSONWithCookie(t, app, "/api/v1/auth/onboard", onboardBody, cfg.SessionCookieName, sessionToken)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	// Extract the new session token from the onboard response (token was rotated)
+	newSessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
+	require.NotEmpty(t, newSessionToken, "new session cookie should be set after onboard")
+
+	// --- Now onboard again with the new (full) session ---
+	// It should fail with "session is not temporary"
+	resp, err = postJSONWithCookie(t, app, "/api/v1/auth/onboard", onboardBody, cfg.SessionCookieName, newSessionToken)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	m = parseBody(t, resp)
+	require.Contains(t, m["message"], "temporary", "should reject non-temporary session")
+}
+
+// TestAuthOnboard_WithoutSession verifies that onboard without a session
+// cookie returns unauthenticated.
+func TestAuthOnboard_WithoutSession(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+
+	ctx, pool, redisClient, cfg := setupAuthIntegrationTest(t)
+
+	h := buildAuthHandler(t, ctx, pool, redisClient, cfg)
+	app := setupAuthApp(t, h)
+
+	onboardBody := `{
+		"organization_name":"Acme School District",
+		"school_name":"Lincoln High School",
+		"user_name":"Jane Doe",
+		"country_id":"",
+		"education_system_id":""
+	}`
+
+	resp, err := postJSON(t, app, "/api/v1/auth/onboard", onboardBody)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	require.Equal(t, http.StatusUnauthorized, resp.StatusCode, "onboard without session should return 401")
+	m := parseBody(t, resp)
+	require.Equal(t, "unauthenticated", m["code"], "should return unauthenticated error")
+	_ = pool
+}

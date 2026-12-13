@@ -1,0 +1,121 @@
+# Observability Alert Rules
+# Apply with: kubectl apply -f monitoring/alerts/observability.yaml
+# Or include in PrometheusRule CRD
+
+groups:
+  - name: observability.rules
+    interval: 30s
+    rules:
+      # === Critical Alerts (Page Immediately) ===
+
+      - alert: BackupFailed
+        expr: |
+          increase(backup_runs_total{status="failed"}[1h]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Backup failed"
+          description: "Backup {{ $labels.type }} failed in the last hour. Check backup logs and alerts."
+          runbook_url: "https://runbooks.example.com/backup-failed"
+
+      - alert: DatabaseConnectivityLost
+        expr: |
+          up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Database connectivity lost"
+          description: "Database has been unreachable for more than 1 minute."
+          runbook_url: "https://runbooks.example.com/database-connectivity-lost"
+
+      - alert: RedisConnectivityLost
+        expr: |
+          up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Redis connectivity lost"
+          description: "Redis has been unreachable for more than 1 minute."
+          runbook_url: "https://runbooks.example.com/redis-connectivity-lost"
+
+      - alert: HTTP5xxErrorRateHigh
+        expr: |
+          sum(rate(http_errors_total{status=~"5.."}[5m])) 
+          / sum(rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "HTTP 5xx error rate > 5%"
+          description: "HTTP 5xx error rate is {{ $value | humanizePercentage }} over 5 minutes."
+          runbook_url: "https://runbooks.example.com/http-5xx-error-rate-high"
+
+      - alert: OTPDeliveryFailureRateHigh
+        expr: |
+          sum(rate(brevo_send_total{result="failed"}[10m])) 
+          / sum(rate(brevo_send_total[10m])) > 0.10
+        for: 10m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "OTP delivery failure rate > 10%"
+          description: "OTP delivery failure rate is {{ $value | humanizePercentage }} over 10 minutes."
+          runbook_url: "https://runbooks.example.com/otp-delivery-failure-rate-high"
+
+      - alert: RateLimitFallbackToLocal
+        expr: |
+          increase(ratelimit_failopen_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Rate limit fallback to local (Redis down)"
+          description: "Rate limiter has fallen back to in-memory mode, indicating Redis may be down."
+          runbook_url: "https://runbooks.example.com/rate-limit-fallback-to-local"
+
+      # === Warning Alerts (Ticket + Slack) ===
+
+      - alert: BackupNotCompletedRecently
+        expr: |
+          time() - backup_last_success_unix_seconds > 86400
+        for: 1h
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "No successful backup in 24 hours"
+          description: "Backup {{ $labels.type }} has not completed successfully in the last 24 hours."
+          runbook_url: "https://runbooks.example.com/backup-not-completed-recently"
+
+      - alert: DatabaseQueryDurationHigh
+        expr: |
+          histogram_quantile(0.95, sum(rate(db_query_duration_seconds[5m])) by (query_type)) > 1
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Database query duration high"
+          description: "95th percentile database query duration for {{ $labels.query_type }} is over 1 second."
+          runbook_url: "https://runbooks.example.com/database-query-duration-high"
+
+      - alert: RedisOperationDurationHigh
+        expr: |
+          histogram_quantile(0.95, sum(rate(redis_operation_duration_seconds[5m])) by (operation)) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Redis operation duration high"
+          description: "95th percentile Redis operation duration for {{ $labels.operation }} is over 500ms."
+          runbook_url: "https://runbooks.example.com/redis-operation-duration-high"

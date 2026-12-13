@@ -39,6 +39,7 @@ func NewService(s Store) Service {
 
 // RecordBackupStarted records that a backup has started.
 func (s *serviceImpl) RecordBackupStarted(ctx context.Context, backupType string, orgID *uuid.UUID) error {
+	RecordBackupRun(backupType, "started")
 	return s.store.RecordBackupStatus(ctx, BackupStatus{
 		BackupType:  backupType,
 		OrgID:       orgID,
@@ -50,7 +51,7 @@ func (s *serviceImpl) RecordBackupStarted(ctx context.Context, backupType string
 // RecordBackupCompleted records that a backup completed successfully.
 func (s *serviceImpl) RecordBackupCompleted(ctx context.Context, backupType string, orgID *uuid.UUID, backupPath string, sizeBytes int64) error {
 	now := time.Now()
-	return s.store.RecordBackupStatus(ctx, BackupStatus{
+	err := s.store.RecordBackupStatus(ctx, BackupStatus{
 		BackupType:  backupType,
 		OrgID:       orgID,
 		Status:      "completed",
@@ -59,18 +60,31 @@ func (s *serviceImpl) RecordBackupCompleted(ctx context.Context, backupType stri
 		BackupPath:  backupPath,
 		SizeBytes:   sizeBytes,
 	})
+	if err != nil {
+		return err
+	}
+	RecordBackupRun(backupType, "completed")
+	RecordBackupDuration(backupType, time.Since(now).Seconds())
+	RecordBackupSize(backupType, sizeBytes)
+	RecordBackupLastSuccess(backupType, now)
+	return nil
 }
 
 // RecordBackupFailed records that a backup failed.
 func (s *serviceImpl) RecordBackupFailed(ctx context.Context, backupType string, orgID *uuid.UUID, err error) error {
 	now := time.Now()
-	return s.store.RecordBackupStatus(ctx, BackupStatus{
+	err = s.store.RecordBackupStatus(ctx, BackupStatus{
 		BackupType:   backupType,
 		OrgID:        orgID,
 		Status:       "failed",
 		StartedAt:    now,
 		ErrorMessage: err.Error(),
 	})
+	if err != nil {
+		return err
+	}
+	RecordBackupRun(backupType, "failed")
+	return err
 }
 
 // GetLatestBackupStatus returns the latest status for a given backup type.

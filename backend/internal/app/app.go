@@ -190,6 +190,8 @@ func (a *App) Start(ctx context.Context) error {
 		}
 		c.Locals("requestID", requestID)
 		c.Set("X-Request-ID", requestID)
+		// Store a logger with request_id in context for structured logging
+		c.Locals("logger", a.log.WithRequestID(c))
 		return c.Next()
 	})
 

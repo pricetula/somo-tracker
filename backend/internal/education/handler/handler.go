@@ -13,6 +13,7 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
+	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/validation"
 )
 
@@ -22,15 +23,17 @@ type Handler struct {
 	cfg       *config.Config
 	log       *logger.Logger
 	validator *validation.Validator
+	rbacCfg   rbac.MiddlewareConfig
 }
 
 // New creates an education handler.
-func New(svc *service.Service, cfg *config.Config, log *logger.Logger) *Handler {
+func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rbacCfg rbac.MiddlewareConfig) *Handler {
 	return &Handler{
 		svc:       svc,
 		cfg:       cfg,
 		log:       log,
 		validator: validation.New(),
+		rbacCfg:   rbacCfg,
 	}
 }
 
@@ -622,17 +625,19 @@ func (h *Handler) RegisterRoutes(edu fiber.Router) {
 	// School configuration routes
 	// All school-scoped operations use the activeSchoolID from the session context,
 	// not from URL parameters (see ADR-0028).
+	// Read operations require at least the viewer role; write operations require admin.
 	schools := edu.Group("/schools")
+	schools.Use(rbac.RequireViewer(h.rbacCfg))
 	schools.Get("/", h.ListSchools)
 	schools.Get("/config", h.GetSchool)
-	schools.Put("/config", h.UpdateSchool)
-	schools.Put("/grading-bands", h.UpdateSchoolGradingBands)
+	schools.Put("/config", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchool)
+	schools.Put("/grading-bands", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchoolGradingBands)
 	schools.Get("/subjects", h.GetSchoolSubjects)
-	schools.Put("/subjects", h.UpsertSchoolSubject)
+	schools.Put("/subjects", rbac.RequireAdmin(h.rbacCfg), h.UpsertSchoolSubject)
 	schools.Get("/academic-years", h.ListAcademicYears)
-	schools.Post("/academic-years", h.CreateAcademicYear)
-	schools.Put("/academic-years/:yearId", h.UpdateAcademicYear)
+	schools.Post("/academic-years", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicYear)
+	schools.Put("/academic-years/:yearId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicYear)
 	schools.Get("/academic-years/:yearId/terms", h.ListAcademicTerms)
-	schools.Post("/academic-years/:yearId/terms", h.CreateAcademicTerm)
-	schools.Put("/academic-years/:yearId/terms/:termId", h.UpdateAcademicTerm)
+	schools.Post("/academic-years/:yearId/terms", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicTerm)
+	schools.Put("/academic-years/:yearId/terms/:termId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicTerm)
 }

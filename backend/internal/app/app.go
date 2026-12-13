@@ -30,6 +30,7 @@ import (
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/outbox"
+	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
@@ -126,7 +127,10 @@ func New(cfg *config.Config) (*App, error) {
 	// Education store, service, handler
 	eduStoreInst := eduStore.New(queries)
 	eduSvc := eduService.New(eduStoreInst, cfg, log)
-	eduHdl := eduHandler.New(eduSvc, cfg, log)
+	eduHdl := eduHandler.New(eduSvc, cfg, log, rbac.MiddlewareConfig{
+		Store: eduStoreInst,
+		Log:   log,
+	})
 
 	// Global rate limiter (for all /api/v1/* routes)
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)

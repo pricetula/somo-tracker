@@ -19,6 +19,7 @@ import (
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/rbac"
+	"somotracker/internal/platform/versioning"
 )
 
 // swaggerDoc is the subset of the generated OpenAPI document needed to compare
@@ -107,11 +108,12 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 
 	app := httpserver.New(cfg, log).App()
 	(&App{
-		cfg:       cfg,
-		log:       log,
-		authHdl:   authHdl,
-		eduHdl:    eduHdl,
-		healthHdl: healthHdl,
+		cfg:                cfg,
+		log:                log,
+		authHdl:            authHdl,
+		eduHdl:             eduHdl,
+		healthHdl:          healthHdl,
+		versioningMiddleware: versioning.NewDeprecationMiddleware(versioning.NewRegistry()),
 	}).registerRoutes(app)
 
 	routes := make(map[string]struct{})

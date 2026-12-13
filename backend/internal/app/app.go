@@ -20,18 +20,19 @@ import (
 	eduHandler "somotracker/internal/education/handler"
 	eduService "somotracker/internal/education/service"
 	eduStore "somotracker/internal/education/store"
+	"somotracker/internal/platform/backup"
 	"somotracker/internal/platform/brevo"
+	"somotracker/internal/platform/cleanup"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/db"
-	"somotracker/internal/platform/cleanup"
 	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
-	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/outbox"
 	"somotracker/internal/platform/ratelimit"
+	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
 	"somotracker/internal/platform/versioning"
@@ -39,21 +40,21 @@ import (
 
 // App is the HTTP API composition root.
 type App struct {
-	cfg               *config.Config
-	dbPool            *db.Pool
-	redis             *redis.Client
-	server            *httpserver.Server
-	log               *logger.Logger
-	authSvc           *service.Service
-	authHdl           *handler.Handler
-	eduSvc            *eduService.Service
-	eduHdl            *eduHandler.Handler
-	globalRateLimiter *ratelimit.GlobalLimiter
-	sessionResolver   *middleware.SessionResolver
-	outboxWorker      *outbox.Worker
-	cleanupWorker     *cleanup.Worker
-	healthHdl         *health.Handler
-	versionRegistry   *versioning.Registry
+	cfg                  *config.Config
+	dbPool               *db.Pool
+	redis                *redis.Client
+	server               *httpserver.Server
+	log                  *logger.Logger
+	authSvc              *service.Service
+	authHdl              *handler.Handler
+	eduSvc               *eduService.Service
+	eduHdl               *eduHandler.Handler
+	globalRateLimiter    *ratelimit.GlobalLimiter
+	sessionResolver      *middleware.SessionResolver
+	outboxWorker         *outbox.Worker
+	cleanupWorker        *cleanup.Worker
+	healthHdl            *health.Handler
+	versionRegistry      *versioning.Registry
 	versioningMiddleware *versioning.DeprecationMiddleware
 }
 
@@ -155,21 +156,21 @@ func New(cfg *config.Config) (*App, error) {
 	healthHdl := health.New(dbPool, redisPinger{client: redisClient})
 
 	return &App{
-		cfg:               cfg,
-		dbPool:            dbPool,
-		redis:             redisClient,
-		server:            server,
-		log:               log,
-		authSvc:           authSvc,
-		authHdl:           authHdl,
-		eduSvc:            eduSvc,
-		eduHdl:            eduHdl,
-		globalRateLimiter: globalRateLimiter,
-		sessionResolver:   sessionResolver,
-		outboxWorker:      outboxWorker,
-		cleanupWorker:     cleanupWorker,
-		healthHdl:         healthHdl,
-		versionRegistry:   versionRegistry,
+		cfg:                  cfg,
+		dbPool:               dbPool,
+		redis:                redisClient,
+		server:               server,
+		log:                  log,
+		authSvc:              authSvc,
+		authHdl:              authHdl,
+		eduSvc:               eduSvc,
+		eduHdl:               eduHdl,
+		globalRateLimiter:    globalRateLimiter,
+		sessionResolver:      sessionResolver,
+		outboxWorker:         outboxWorker,
+		cleanupWorker:        cleanupWorker,
+		healthHdl:            healthHdl,
+		versionRegistry:      versionRegistry,
 		versioningMiddleware: versioningMiddleware,
 	}, nil
 }
@@ -275,7 +276,19 @@ func (a *App) Shutdown(ctx context.Context) error {
 func (a *App) registerRoutes(app *fiber.App) {
 	// API v1 routes
 	api := app.Group("/api/v1")
-	api.Use(a.versioningMiddleware.Handler())
+	if a.versioningMiddleware != nil {
+		api.Use(a.versioningMiddleware.Handler())
+	}
+
+	// Backup status routes (read-only, no auth required)
+	var backupHdl *backup.Handler
+	if a.dbPool != nil {
+		backupHdl = backup.NewHandler(backup.NewService(backup.NewStore(a.dbPool.StdlibDB)))
+	}
+	if backupHdl != nil {
+		backup := api.Group("/backup")
+		backupHdl.RegisterRoutes(backup)
+	}
 
 	// Public auth routes
 	auth := api.Group("/auth")

@@ -453,6 +453,20 @@ func (s *Store) CreateAccountRecoveryAuditLog(ctx context.Context, userID, admin
 	return err
 }
 
+// CleanupExpiredSessions deletes sessions that are expired
+// (expires_at < NOW()) or revoked (revoked_at IS NOT NULL).
+// Returns the number of sessions deleted.
+func (s *Store) CleanupExpiredSessions(ctx context.Context) (int64, error) {
+	result, err := s.pool.StdlibDB.ExecContext(ctx,
+		`DELETE FROM sessions
+		 WHERE expires_at < NOW() OR revoked_at IS NOT NULL`,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("cleanup expired sessions: %w", err)
+	}
+	return result.RowsAffected()
+}
+
 // UpdateSessionType upgrades all temporary sessions for a user to full.
 func (s *Store) UpdateSessionType(ctx context.Context, userID uuid.UUID) error {
 	return s.q.UpdateSessionType(ctx, userID)

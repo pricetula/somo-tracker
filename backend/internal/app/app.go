@@ -34,6 +34,7 @@ import (
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
+	"somotracker/internal/platform/session_cleanup"
 )
 
 // App is the HTTP API composition root.
@@ -51,6 +52,7 @@ type App struct {
 	sessionResolver   *middleware.SessionResolver
 	outboxWorker      *outbox.Worker
 	cleanupWorker     *cleanup.Worker
+	sessionCleanupWorker *session_cleanup.Worker
 	healthHdl         *health.Handler
 }
 
@@ -121,6 +123,9 @@ func New(cfg *config.Config) (*App, error) {
 	// Cleanup worker: removes data from abandoned onboarding flows.
 	cleanupWorker := cleanup.New(authStore, cfg, log)
 
+	// Session cleanup worker: removes expired and revoked sessions.
+	sessionCleanupWorker := session_cleanup.New(authStore, cfg, log)
+
 	// Auth handler
 	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
 		Store: authStore,
@@ -158,6 +163,7 @@ func New(cfg *config.Config) (*App, error) {
 		sessionResolver:   sessionResolver,
 		outboxWorker:      outboxWorker,
 		cleanupWorker:     cleanupWorker,
+		sessionCleanupWorker: sessionCleanupWorker,
 		healthHdl:         healthHdl,
 	}, nil
 }
@@ -221,6 +227,9 @@ func (a *App) Start(ctx context.Context) error {
 	// Start the cleanup worker (removes data from abandoned onboarding flows).
 	go a.cleanupWorker.Start(ctx)
 
+	// Start the session cleanup worker (removes expired and revoked sessions).
+	go a.sessionCleanupWorker.Start(ctx)
+
 	a.log.Info(ctx, "starting API", "port", a.cfg.ServerPort)
 
 	errCh := make(chan error, 1)
@@ -245,6 +254,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	a.log.Info(ctx, "shutting down API")
 	a.outboxWorker.Stop()
 	a.cleanupWorker.Stop()
+	a.sessionCleanupWorker.Stop()
 	if err := a.server.Shutdown(ctx); err != nil {
 		a.log.Error(ctx, err, "server shutdown failed")
 	}

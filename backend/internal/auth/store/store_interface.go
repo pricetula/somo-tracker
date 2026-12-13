@@ -90,4 +90,9 @@ type StoreInterface interface {
 	// CreateAccountRecoveryAuditLog records an account recovery event.
 	// The new email is intentionally NOT logged (PII protection per ADR-0026).
 	CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error
+
+	// CleanupExpiredSessions deletes sessions that are expired
+	// (expires_at < NOW()) or revoked (revoked_at IS NOT NULL).
+	// Returns the number of sessions deleted.
+	CleanupExpiredSessions(ctx context.Context) (int64, error)
 }

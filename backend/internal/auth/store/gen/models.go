@@ -207,6 +207,15 @@ type AcademicYear struct {
 	DeletedAt sql.NullTime
 }
 
+type AccountRecoveryAuditLog struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	AdminID   uuid.UUID
+	Action    string
+	Reason    string
+	CreatedAt time.Time
+}
+
 type Assessment struct {
 	ID                 uuid.UUID
 	SchoolID           uuid.UUID

@@ -63,7 +63,7 @@ type StoreInterface interface {
 	// GetSchoolByID retrieves a school by ID (for session revalidation).
 	GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.School, error)
 	// GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
-	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error)
+	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error)
 
 	// FindExpiredTempSessions returns organizations that were JIT-provisioned
 	// (name like 'org-%') with an expired temporary session and no completed
@@ -75,4 +75,19 @@ type StoreInterface interface {
 	// schools, users, and the organization itself. Operations run in a single
 	// transaction ordered to respect foreign key constraints.
 	CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error
+
+	// Account recovery (ADR-0026)
+
+	// UpdateUserEmail updates a user's email and normalized_email during
+	// account recovery. The normalized_email must be pre-computed by the
+	// caller (lowercased, trimmed).
+	UpdateUserEmail(ctx context.Context, userID uuid.UUID, email, normalizedEmail string) error
+
+	// RevokeAllSessionsForUser revokes all active sessions for a user,
+	// used during account recovery to invalidate existing access.
+	RevokeAllSessionsForUser(ctx context.Context, userID uuid.UUID, reason string) error
+
+	// CreateAccountRecoveryAuditLog records an account recovery event.
+	// The new email is intentionally NOT logged (PII protection per ADR-0026).
+	CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error
 }

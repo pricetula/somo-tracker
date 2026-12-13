@@ -20,6 +20,7 @@ import (
 	"somotracker/internal/platform/metrics"
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/ratelimit"
+	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/turnstile"
 	"somotracker/internal/platform/validation"
@@ -37,10 +38,11 @@ type Handler struct {
 	validator            *validation.Validator
 	sessionCookieName    string
 	onboardingCookieName string
+	rbacCfg              rbac.MiddlewareConfig
 }
 
 // New creates an auth handler.
-func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, redisClient *redis.Client) *Handler {
+func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, redisClient *redis.Client, rbacCfg rbac.MiddlewareConfig) *Handler {
 	sessionCookieName := cfg.SessionCookieName
 	// Derive onboarding cookie name from session cookie name
 	onboardingCookieName := deriveOnboardingCookieName(sessionCookieName)
@@ -100,6 +102,7 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		validator:            val,
 		sessionCookieName:    sessionCookieName,
 		onboardingCookieName: onboardingCookieName,
+		rbacCfg:              rbacCfg,
 	}
 }
 
@@ -174,6 +177,19 @@ type OnboardRequest struct {
 	EducationSystemID string       `json:"education_system_id" validate:"required,uuid"`
 	PowSolution       *PowSolution `json:"pow_solution,omitempty" validate:"omitempty"`
 	HoneypotField     string       `json:"-"`
+}
+
+// RecoveryRequest is the request body for POST /api/v1/auth/recovery.
+type RecoveryRequest struct {
+	TargetUserID string `json:"target_user_id" validate:"required,uuid"`
+	NewEmail     string `json:"new_email" validate:"required,email,max=254"`
+	Reason       string `json:"reason" validate:"required,max=1024"`
+}
+
+// RecoveryResponse is the response body for POST /api/v1/auth/recovery.
+type RecoveryResponse struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message"`
 }
 
 // SessionResponse is the response body for GET /api/v1/auth/session.
@@ -782,11 +798,85 @@ func (h *Handler) Logout(c fiber.Ctx) error {
 	})
 }
 
+// @Summary      Recover account
+// @Description  Recover a user account by updating their email and invalidating all sessions.
+//               Requires admin role. The admin must be in the same organization as the target user.
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        request body RecoveryRequest true "Account recovery request"
+// @Success      200 {object} RecoveryResponse
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      401 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Failure      429 {object} apperr.ErrorResponse
+// @Router       /api/v1/auth/recovery [post]
+func (h *Handler) Recovery(c fiber.Ctx) error {
+	var req RecoveryRequest
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
+		return err
+	}
+
+	// Read session token from cookie
+	sessionToken := c.Cookies(h.sessionCookieName)
+	if sessionToken == "" {
+		return apperr.New(apperr.UNAUTHENTICATED, "session required")
+	}
+
+	// Hash the token to look up the session
+	tokenHash := service.HashToken(sessionToken)
+
+	session, err := h.svc.GetSessionByTokenHash(c.Context(), tokenHash)
+	if err != nil {
+		return apperr.New(apperr.UNAUTHENTICATED, "invalid session")
+	}
+
+	if session.SessionType != "full" {
+		return apperr.New(apperr.INVALID_REQUEST, "full session required")
+	}
+
+	// Rate limit per admin (recovery is expensive and sensitive)
+	if h.rateLimiter != nil {
+		adminKey := ratelimit.BuildKey("recovery", "admin", session.UserID.String())
+		decision, err := h.rateLimiter.Allow(c.Context(), adminKey, h.cfg.RateLimitRecoveryAdminPerMin, time.Minute)
+		decision = ratelimit.ApplyShadowMode(h.cfg, "recovery", decision)
+		if err != nil {
+			h.log.Error(c.Context(), err, "recovery rate limit check failed", "admin_id", session.UserID)
+			return apperr.New(apperr.INTERNAL_ERROR, "rate limit check failed")
+		}
+		if !decision.Allowed {
+			h.setRateLimitHeaders(c, decision)
+			return apperr.New(apperr.RATE_LIMITED, "too many recovery attempts")
+		}
+		h.setRateLimitHeaders(c, decision)
+	}
+
+	// Parse target user ID
+	targetUserID, err := uuid.Parse(req.TargetUserID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid target user ID")
+	}
+
+	// Perform account recovery
+	if err := h.svc.RecoverAccount(c.Context(), session.UserID, targetUserID, req.NewEmail, req.Reason); err != nil {
+		metrics.RecordAuthRecovery("failed")
+		return err
+	}
+
+	metrics.RecordAuthRecovery("success")
+	return c.Status(http.StatusOK).JSON(RecoveryResponse{
+		OK:      true,
+		Message: "Account recovered successfully",
+	})
+}
+
 // RegisterRoutes registers auth routes under /api/v1/auth.
 func (h *Handler) RegisterRoutes(auth fiber.Router) {
 	auth.Post("/otp/request", h.RequestOTP)
 	auth.Post("/otp/verify", h.VerifyOTP)
 	auth.Post("/onboard", h.Onboard)
+	auth.Post("/recovery", rbac.RequireAdmin(h.rbacCfg), h.Recovery)
 	auth.Get("/session", h.Session)
 	auth.Post("/logout", h.Logout)
 	auth.Post("/challenge", h.IssueChallenge) // New: PoW/Turnstile challenge endpoint

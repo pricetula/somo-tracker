@@ -82,6 +82,7 @@ type Config struct {
 	RateLimitOnboardUserPerMin int
 	RateLimitOnboardUserPerDay int
 	RateLimitOnboardIPPerMin   int
+	RateLimitRecoveryAdminPerMin int
 	RateLimitSessionUserPerMin int
 	RateLimitSessionIPPerMin   int
 	RateLimitGlobalUserPerMin  int
@@ -207,6 +208,7 @@ func Load() (*Config, error) {
 		RateLimitOnboardUserPerMin: firstNonEmptyInt("RATE_LIMIT_ONBOARD_USER_PER_MIN", 0),
 		RateLimitOnboardUserPerDay: firstNonEmptyInt("RATE_LIMIT_ONBOARD_USER_PER_DAY", 0),
 		RateLimitOnboardIPPerMin:   firstNonEmptyInt("RATE_LIMIT_ONBOARD_IP_PER_MIN", 0),
+		RateLimitRecoveryAdminPerMin: firstNonEmptyInt("RATE_LIMIT_RECOVERY_ADMIN_PER_MIN", 0),
 		RateLimitSessionUserPerMin: firstNonEmptyInt("RATE_LIMIT_SESSION_USER_PER_MIN", 0),
 		RateLimitSessionIPPerMin:   firstNonEmptyInt("RATE_LIMIT_SESSION_IP_PER_MIN", 0),
 		RateLimitGlobalUserPerMin:  firstNonEmptyInt("RATE_LIMIT_GLOBAL_USER_PER_MIN", 0),
@@ -356,6 +358,9 @@ func (c *Config) validate() error {
 	}
 	if c.RateLimitOnboardIPPerMin == 0 {
 		missing = append(missing, "RATE_LIMIT_ONBOARD_IP_PER_MIN")
+	}
+	if c.RateLimitRecoveryAdminPerMin == 0 {
+		missing = append(missing, "RATE_LIMIT_RECOVERY_ADMIN_PER_MIN")
 	}
 	if c.RateLimitSessionUserPerMin == 0 {
 		missing = append(missing, "RATE_LIMIT_SESSION_USER_PER_MIN")

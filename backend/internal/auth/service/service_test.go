@@ -193,9 +193,9 @@ func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.S
 	return args.Get(0).(storegen.School), args.Error(1)
 }
 
-func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
 	args := m.Called(ctx, userID, schoolID)
-	return args.Get(0).(storegen.UserSchool), args.Error(1)
+	return args.Get(0).(*storegen.UserSchool), args.Error(1)
 }
 
 func (m *mockStore) FindExpiredTempSessions(ctx context.Context) ([]store.AbandonedOrgInfo, error) {
@@ -205,6 +205,21 @@ func (m *mockStore) FindExpiredTempSessions(ctx context.Context) ([]store.Abando
 
 func (m *mockStore) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error {
 	args := m.Called(ctx, orgID)
+	return args.Error(0)
+}
+
+func (m *mockStore) UpdateUserEmail(ctx context.Context, userID uuid.UUID, email, normalizedEmail string) error {
+	args := m.Called(ctx, userID, email, normalizedEmail)
+	return args.Error(0)
+}
+
+func (m *mockStore) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UUID, reason string) error {
+	args := m.Called(ctx, userID, reason)
+	return args.Error(0)
+}
+
+func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error {
+	args := m.Called(ctx, userID, adminID, action, reason)
 	return args.Error(0)
 }
 

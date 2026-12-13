@@ -34,6 +34,7 @@ import (
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
+	"somotracker/internal/platform/versioning"
 )
 
 // App is the HTTP API composition root.
@@ -52,6 +53,8 @@ type App struct {
 	outboxWorker      *outbox.Worker
 	cleanupWorker     *cleanup.Worker
 	healthHdl         *health.Handler
+	versionRegistry   *versioning.Registry
+	versioningMiddleware *versioning.DeprecationMiddleware
 }
 
 // New creates the API app with manual DI.
@@ -121,6 +124,13 @@ func New(cfg *config.Config) (*App, error) {
 	// Cleanup worker: removes data from abandoned onboarding flows.
 	cleanupWorker := cleanup.New(authStore, cfg, log)
 
+	// Version registry: tracks API version lifecycle status.
+	versionRegistry := versioning.NewRegistry()
+	versionRegistry.Register("v1", versioning.StatusActive, nil, nil)
+
+	// Versioning middleware: adds Deprecation/Sunset headers for deprecated versions.
+	versioningMiddleware := versioning.NewDeprecationMiddleware(versionRegistry)
+
 	// Auth handler
 	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
 		Store: authStore,
@@ -159,6 +169,8 @@ func New(cfg *config.Config) (*App, error) {
 		outboxWorker:      outboxWorker,
 		cleanupWorker:     cleanupWorker,
 		healthHdl:         healthHdl,
+		versionRegistry:   versionRegistry,
+		versioningMiddleware: versioningMiddleware,
 	}, nil
 }
 
@@ -263,6 +275,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 func (a *App) registerRoutes(app *fiber.App) {
 	// API v1 routes
 	api := app.Group("/api/v1")
+	api.Use(a.versioningMiddleware.Handler())
 
 	// Public auth routes
 	auth := api.Group("/auth")

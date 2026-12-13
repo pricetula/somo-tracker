@@ -18,6 +18,7 @@ import (
 	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
+	"somotracker/internal/platform/rbac"
 )
 
 // swaggerDoc is the subset of the generated OpenAPI document needed to compare
@@ -101,7 +102,7 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 
 	// The handlers are only used to bind route paths; no request is served.
 	authHdl := authHandler.New(nil, cfg, log, nil, nil, nil)
-	eduHdl := eduHandler.New(nil, cfg, log)
+	eduHdl := eduHandler.New(nil, cfg, log, rbac.MiddlewareConfig{})
 	healthHdl := health.New(nil, nil)
 
 	app := httpserver.New(cfg, log).App()

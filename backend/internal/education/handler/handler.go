@@ -436,6 +436,9 @@ func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 	}
 
 	if err := h.svc.UpdateAcademicYear(c.Context(), parsedYearID, schoolID, req.YearLabel, startDate, endDate, req.IsActive); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apperr.New(apperr.NOT_FOUND, "academic year not found")
+		}
 		return err
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})

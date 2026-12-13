@@ -204,6 +204,7 @@ type AcademicYear struct {
 	IsActive  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	DeletedAt sql.NullTime
 }
 
 type Assessment struct {

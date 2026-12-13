@@ -576,12 +576,12 @@ func (s *Service) CheckSchoolAccess(ctx context.Context, userID, schoolID uuid.U
 }
 
 // ListAcademicYears returns a page of academic years for a school.
-func (s *Service) ListAcademicYears(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.AcademicYear, error) {
+func (s *Service) ListAcademicYears(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.ListAcademicYearsPageRow, error) {
 	return s.store.ListAcademicYearsPage(ctx, schoolID, limit, offset)
 }
 
 // CreateAcademicYear creates a new academic year for a school.
-func (s *Service) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.AcademicYear, error) {
+func (s *Service) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.CreateAcademicYearRow, error) {
 	return s.store.CreateAcademicYear(ctx, schoolID, yearLabel, startDate, endDate, isActive)
 }
 
@@ -591,7 +591,7 @@ func (s *Service) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.
 }
 
 // GetAcademicYearByID returns an academic year by ID.
-func (s *Service) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.AcademicYear, error) {
+func (s *Service) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error) {
 	return s.store.GetAcademicYearByID(ctx, yearID)
 }
 

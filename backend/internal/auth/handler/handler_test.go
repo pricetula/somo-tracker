@@ -195,10 +195,6 @@ func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, a
 	return nil
 }
 
-func (m *mockStore) CleanupExpiredSessions(ctx context.Context) (int64, error) {
-	return 0, nil
-}
-
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 

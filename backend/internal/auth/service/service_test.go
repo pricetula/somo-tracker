@@ -223,11 +223,6 @@ func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, a
 	return args.Error(0)
 }
 
-func (m *mockStore) CleanupExpiredSessions(ctx context.Context) (int64, error) {
-	args := m.Called(ctx)
-	return args.Get(0).(int64), args.Error(1)
-}
-
 // mockLimiter implements ratelimit.Limiter for service tests.
 type mockLimiter struct {
 	allowFunc func(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Decision, error)

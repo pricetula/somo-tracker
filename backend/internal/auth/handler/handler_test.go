@@ -175,6 +175,14 @@ func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid
 	return storegen.UserSchool{}, nil
 }
 
+func (m *mockStore) FindExpiredTempSessions(ctx context.Context) ([]store.AbandonedOrgInfo, error) {
+	return nil, nil
+}
+
+func (m *mockStore) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error {
+	return nil
+}
+
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 

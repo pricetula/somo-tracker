@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -304,11 +305,11 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create organization", createOrgErr)
 		}
 
-		_, createSchoolErr := s.store.CreateSchool(ctx, org.ID, "School", uuid.NullUUID{}, uuid.NullUUID{})
-		if createSchoolErr != nil {
-			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create school", createSchoolErr)
-		}
-
+		// NOTE: Do NOT create a school here during JIT provisioning. The school
+		// is created during onboarding (POST /api/v1/auth/onboard) when the user
+		// provides the proper school name. Creating a placeholder "School" here
+		// would leave an orphaned record with no user_school membership if the
+		// user never completes onboarding.
 		user, err = s.store.CreateUser(ctx, org.ID, challenge.EmailNormalized, challenge.EmailNormalized, "")
 		if err != nil {
 			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create user", err)
@@ -425,17 +426,17 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "create session", err)
 	}
 
-	if tx != nil {
-		if err := tx.Commit(); err != nil {
-			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
+	// Seed per-school configuration if education system is specified.
+	// Done inside the transaction so seeding is atomic with onboarding.
+	if educationSystemID.Valid {
+		if err := s.store.SeedSchoolConfigWithTx(ctx, tx, school.ID, educationSystemID.UUID); err != nil {
+			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
 		}
 	}
 
-	// Seed per-school configuration if education system is specified.
-	// Idempotent: safe to re-run; uses its own transaction.
-	if educationSystemID.Valid {
-		if err := s.store.SeedSchoolConfig(ctx, school.ID, educationSystemID.UUID); err != nil {
-			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
 		}
 	}
 
@@ -445,6 +446,74 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 // GetSessionByTokenHash retrieves a session by its token hash.
 func (s *Service) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (storegen.Session, error) {
 	return s.store.GetSessionByTokenHash(ctx, tokenHash)
+}
+
+// RecoverAccount performs account recovery for a user who has lost email
+// access. An administrator of the same organization verifies the user's
+// identity through out-of-band channels, then updates the user's email and
+// invalidates all existing sessions. The new email is NOT logged (PII
+// protection per ADR-0026).
+//
+// All mutations run in a single transaction: email update, session revocation,
+// and audit logging are atomic.
+func (s *Service) RecoverAccount(ctx context.Context, adminID, targetUserID uuid.UUID, newEmail, reason string) error {
+	normalizedEmail := normalizeEmail(newEmail)
+
+	tx, err := s.store.BeginTx(ctx)
+	if err != nil {
+		return apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", err)
+	}
+	if tx != nil {
+		defer func() { _ = tx.Rollback() }()
+	}
+	txStore := s.store.WithTx(tx)
+
+	// Verify the target user exists
+	targetUser, err := txStore.GetUserByID(ctx, targetUserID)
+	if err != nil {
+		return apperr.Wrap(apperr.NOT_FOUND, "target user not found", err)
+	}
+
+	// Verify the admin exists and is an admin on the same organization
+	adminUser, err := txStore.GetUserByID(ctx, adminID)
+	if err != nil {
+		return apperr.Wrap(apperr.NOT_FOUND, "admin user not found", err)
+	}
+	if adminUser.OrganizationID != targetUser.OrganizationID {
+		return apperr.New(apperr.FORBIDDEN, "admin and target user are not in the same organization")
+	}
+
+	// Verify the admin has admin or owner role on at least one school in
+	// the same organization. This is enforced at the handler layer by
+	// rbac.RequireAdmin; here we verify org membership only.
+
+	// Update the user's email
+	if err := txStore.UpdateUserEmail(ctx, targetUserID, newEmail, normalizedEmail); err != nil {
+		return apperr.Wrap(apperr.INTERNAL_ERROR, "update user email", err)
+	}
+
+	// Revoke all existing sessions for the target user
+	if err := txStore.RevokeAllSessionsForUser(ctx, targetUserID, "account_recovery"); err != nil {
+		return apperr.Wrap(apperr.INTERNAL_ERROR, "revoke all sessions", err)
+	}
+
+	// Record the recovery audit event (new email is NOT logged)
+	if err := txStore.CreateAccountRecoveryAuditLog(ctx, targetUserID, adminID, "email_change", reason); err != nil {
+		return apperr.Wrap(apperr.INTERNAL_ERROR, "create audit log", err)
+	}
+
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
+		}
+	}
+
+	return nil
+}
+
+// normalizeEmail lowercases and trims an email address.
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
 }
 
 // RevokeSession marks a session as revoked by token hash.

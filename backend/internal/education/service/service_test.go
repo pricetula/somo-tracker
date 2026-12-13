@@ -121,22 +121,22 @@ func (m *mockEduStore) UpsertSchoolSubject(ctx context.Context, schoolID, educat
 
 // Academic years and terms
 
-func (m *mockEduStore) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.AcademicYear, error) {
+func (m *mockEduStore) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.CreateAcademicYearRow, error) {
 	args := m.Called(ctx, schoolID, yearLabel, startDate, endDate, isActive)
-	return args.Get(0).(*storegen.AcademicYear), args.Error(1)
+	return args.Get(0).(*storegen.CreateAcademicYearRow), args.Error(1)
 }
 
-func (m *mockEduStore) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.AcademicYear, error) {
+func (m *mockEduStore) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.ListAcademicYearsPageRow, error) {
 	args := m.Called(ctx, schoolID, limit, offset)
 	if arg := args.Get(0); arg != nil {
-		return arg.([]storegen.AcademicYear), args.Error(1)
+		return arg.([]storegen.ListAcademicYearsPageRow), args.Error(1)
 	}
 	return nil, args.Error(1)
 }
 
-func (m *mockEduStore) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.AcademicYear, error) {
+func (m *mockEduStore) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error) {
 	args := m.Called(ctx, yearID)
-	return args.Get(0).(*storegen.AcademicYear), args.Error(1)
+	return args.Get(0).(*storegen.GetAcademicYearByIDRow), args.Error(1)
 }
 
 func (m *mockEduStore) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {

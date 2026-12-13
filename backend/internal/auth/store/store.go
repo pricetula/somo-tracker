@@ -17,6 +17,18 @@ type Store struct {
 	pool *db.Pool
 }
 
+// AbandonedOrgInfo describes an organization created during JIT provisioning
+// that was never completed via onboarding.
+type AbandonedOrgInfo struct {
+	OrgID      uuid.UUID
+	OrgName    string
+	UserID     uuid.UUID
+	UserEmail  string
+	SchoolID   uuid.UUID
+	SchoolName string
+	SessionID  uuid.UUID
+}
+
 // New creates a store.
 func New(q *storegen.Queries, pool *db.Pool) *Store {
 	return &Store{q: q, pool: pool}
@@ -108,7 +120,7 @@ func (s *Store) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, 
 }
 
 // SeedSchoolConfig seeds per-school configuration based on the education system.
-// It is idempotent: safe to re-run on an existing school.
+// It creates its own transaction and commits it. Safe to re-run (idempotent).
 // Seeds: grade_years, school_subjects, streams, classes, academic_years,
 // academic_terms, school_grading_scales, school_grading_bands.
 func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
@@ -116,11 +128,27 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
+	if err := s.SeedSchoolConfigWithTx(ctx, tx, schoolID, educationSystemID); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
 
-	// Rollback returns an error if the transaction was already committed,
-	// which is safe to ignore.
-	defer func() { _ = tx.Rollback() }()
+// SeedSchoolConfigWithTx seeds per-school configuration within the given
+// transaction. The caller is responsible for transaction lifecycle management
+// (begin/commit/rollback). This allows seeding to be atomic with the rest of
+// the onboarding mutations.
+func (s *Store) SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	return s.seedSchoolConfigWithTx(ctx, tx, schoolID, educationSystemID)
+}
 
+// seedSchoolConfigWithTx performs the actual seeding work within the given
+// transaction. It does not begin or commit the transaction — the caller is
+// responsible for transaction lifecycle management. This allows SeedSchoolConfig
+// to be called within an existing transaction (e.g. during onboarding) so that
+// seeding is atomic with the rest of the onboarding mutations.
+func (s *Store) seedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
 	// Get education levels for this system
 	levels, err := s.q.ListEducationSystemLevels(ctx, educationSystemID)
 	if err != nil {
@@ -366,7 +394,7 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		}
 	}
 
-	return tx.Commit()
+	return nil
 }
 
 // CreateUserSchool links a user to a school as an owner within their organization.
@@ -392,6 +420,37 @@ func (s *Store) UpdateUser(ctx context.Context, userID uuid.UUID, name string) e
 		Name: sql.NullString{String: name, Valid: true},
 		ID:   userID,
 	})
+}
+
+// UpdateUserEmail updates a user's email and normalized_email during account
+// recovery. The normalized_email is derived from the email by the caller.
+func (s *Store) UpdateUserEmail(ctx context.Context, userID uuid.UUID, email, normalizedEmail string) error {
+	_, err := s.pool.StdlibDB.ExecContext(ctx,
+		`UPDATE users SET email = $1, normalized_email = $2, updated_at = NOW() WHERE id = $3`,
+		email, normalizedEmail, userID,
+	)
+	return err
+}
+
+// RevokeAllSessionsForUser revokes all sessions for a user, used during
+// account recovery to invalidate any existing access.
+func (s *Store) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UUID, reason string) error {
+	_, err := s.pool.StdlibDB.ExecContext(ctx,
+		`UPDATE sessions SET revoked_at = NOW(), revocation_reason = $2 WHERE user_id = $1 AND revoked_at IS NULL`,
+		userID, reason,
+	)
+	return err
+}
+
+// CreateAccountRecoveryAuditLog records an account recovery event. The new
+// email is intentionally NOT logged (PII protection per ADR-0026).
+func (s *Store) CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error {
+	_, err := s.pool.StdlibDB.ExecContext(ctx,
+		`INSERT INTO account_recovery_audit_log (user_id, admin_id, action, reason)
+		 VALUES ($1, $2, $3, $4)`,
+		userID, adminID, action, reason,
+	)
+	return err
 }
 
 // UpdateSessionType upgrades all temporary sessions for a user to full.
@@ -565,11 +624,15 @@ func (s *Store) GetSchoolsByUser(ctx context.Context, userID uuid.UUID) ([]store
 }
 
 // GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
-func (s *Store) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
-	return s.q.GetUserSchoolByID(ctx, storegen.GetUserSchoolByIDParams{
+func (s *Store) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
+	us, err := s.q.GetUserSchoolByID(ctx, storegen.GetUserSchoolByIDParams{
 		UserID:   userID,
 		SchoolID: schoolID,
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &us, nil
 }
 
 // InvalidateChallengesByEmail marks all unused challenges for an email as used.
@@ -626,4 +689,113 @@ func (s *Store) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.Schoo
 		UpdatedAt:      row.UpdatedAt,
 		DeletedAt:      row.DeletedAt,
 	}, nil
+}
+
+// FindExpiredTempSessions returns organizations that were JIT-provisioned
+// (name like 'org-%') with an expired temporary session and no completed
+// onboarding (no user_school membership).
+func (s *Store) FindExpiredTempSessions(ctx context.Context) ([]AbandonedOrgInfo, error) {
+	rows, err := s.pool.StdlibDB.QueryContext(ctx, `
+		SELECT s.id, o.id, o.name, u.id, u.email, sc.id, sc.name
+		FROM sessions s
+		JOIN organizations o ON o.id = s.organization_id
+		JOIN users u ON u.id = s.user_id
+		LEFT JOIN schools sc ON sc.id = s.active_school_id
+		WHERE s.session_type = 'temporary'
+		  AND s.expires_at < NOW()
+		  AND o.name LIKE 'org-%'
+		  AND NOT EXISTS (
+		    SELECT 1 FROM user_schools us WHERE us.user_id = u.id
+		  )
+		ORDER BY s.expires_at ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("find expired temp sessions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var items []AbandonedOrgInfo
+	for rows.Next() {
+		var i AbandonedOrgInfo
+		var schoolID, schoolName sql.NullString
+		if err := rows.Scan(
+			&i.SessionID, &i.OrgID, &i.OrgName, &i.UserID, &i.UserEmail,
+			&schoolID, &schoolName,
+		); err != nil {
+			return nil, fmt.Errorf("scan abandoned org info: %w", err)
+		}
+		if schoolID.Valid {
+			i.SchoolID = uuid.MustParse(schoolID.String)
+			i.SchoolName = schoolName.String
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate abandoned org info: %w", err)
+	}
+	return items, nil
+}
+
+// CleanupAbandonedOrg deletes all data associated with an abandoned
+// organization: sessions, challenges, outbox rows, user-school memberships,
+// schools, users, and the organization itself. Operations run in a single
+// transaction ordered to respect foreign key constraints.
+func (s *Store) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error {
+	tx, err := s.pool.StdlibDB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// 1. Delete sessions for this org
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE organization_id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete sessions: %w", err)
+	}
+
+	// 2. Delete email_outbox rows linked to challenges for emails of users in this org
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM email_outbox eo
+		USING login_challenges lc, users u
+		WHERE eo.challenge_id = lc.id
+		  AND lc.email_normalized = u.normalized_email
+		  AND u.organization_id = $1
+	`, orgID); err != nil {
+		return fmt.Errorf("delete email_outbox: %w", err)
+	}
+
+	// 3. Delete login_challenges for emails of users in this org
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM login_challenges lc
+		USING users u
+		WHERE lc.email_normalized = u.normalized_email
+		  AND u.organization_id = $1
+	`, orgID); err != nil {
+		return fmt.Errorf("delete login_challenges: %w", err)
+	}
+
+	// 4. Delete user-school memberships for this org
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_schools WHERE organization_id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete user_schools: %w", err)
+	}
+
+	// 5. Delete schools for this org
+	if _, err := tx.ExecContext(ctx, `DELETE FROM schools WHERE organization_id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete schools: %w", err)
+	}
+
+	// 6. Delete users for this org
+	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE organization_id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete users: %w", err)
+	}
+
+	// 7. Delete the organization
+	if _, err := tx.ExecContext(ctx, `DELETE FROM organizations WHERE id = $1`, orgID); err != nil {
+		return fmt.Errorf("delete organization: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+
+	return nil
 }

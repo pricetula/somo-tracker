@@ -225,6 +225,70 @@
                 }
             }
         },
+        "/api/v1/auth/recovery": {
+            "post": {
+                "description": "Recover a user account by updating their email and invalidating all sessions.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Recover account",
+                "parameters": [
+                    {
+                        "description": "Account recovery request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.RecoveryRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/handler.RecoveryResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/session": {
             "get": {
                 "description": "Get current session info",
@@ -1051,6 +1115,8 @@
         "handler.OnboardRequest": {
             "type": "object",
             "required": [
+                "country_id",
+                "education_system_id",
                 "organization_name",
                 "school_name",
                 "user_name"
@@ -1092,6 +1158,38 @@
                 "nonce": {
                     "type": "string",
                     "maxLength": 128
+                }
+            }
+        },
+        "handler.RecoveryRequest": {
+            "type": "object",
+            "required": [
+                "new_email",
+                "reason",
+                "target_user_id"
+            ],
+            "properties": {
+                "new_email": {
+                    "type": "string",
+                    "maxLength": 254
+                },
+                "reason": {
+                    "type": "string",
+                    "maxLength": 1024
+                },
+                "target_user_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "handler.RecoveryResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
                 }
             }
         },

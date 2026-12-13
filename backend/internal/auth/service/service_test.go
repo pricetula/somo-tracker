@@ -150,6 +150,11 @@ func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, ed
 	return args.Error(0)
 }
 
+func (m *mockStore) SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	args := m.Called(ctx, tx, schoolID, educationSystemID)
+	return args.Error(0)
+}
+
 func (m *mockStore) UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error {
 	args := m.Called(ctx, activeSchoolID, sessionType, expiresAt, userID)
 	return args.Error(0)
@@ -188,9 +193,34 @@ func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.S
 	return args.Get(0).(storegen.School), args.Error(1)
 }
 
-func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
 	args := m.Called(ctx, userID, schoolID)
-	return args.Get(0).(storegen.UserSchool), args.Error(1)
+	return args.Get(0).(*storegen.UserSchool), args.Error(1)
+}
+
+func (m *mockStore) FindExpiredTempSessions(ctx context.Context) ([]store.AbandonedOrgInfo, error) {
+	args := m.Called(ctx)
+	return args.Get(0).([]store.AbandonedOrgInfo), args.Error(1)
+}
+
+func (m *mockStore) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error {
+	args := m.Called(ctx, orgID)
+	return args.Error(0)
+}
+
+func (m *mockStore) UpdateUserEmail(ctx context.Context, userID uuid.UUID, email, normalizedEmail string) error {
+	args := m.Called(ctx, userID, email, normalizedEmail)
+	return args.Error(0)
+}
+
+func (m *mockStore) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UUID, reason string) error {
+	args := m.Called(ctx, userID, reason)
+	return args.Error(0)
+}
+
+func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error {
+	args := m.Called(ctx, userID, adminID, action, reason)
+	return args.Error(0)
 }
 
 // mockLimiter implements ratelimit.Limiter for service tests.
@@ -741,7 +771,6 @@ func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {
 		Return(storegen.User{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, fmt.Sprintf("org-%s", challengeID.String()[:8])).
 		Return(org, nil).Once()
-	store.On("CreateSchool", ctx, newOrgID, "School", uuid.NullUUID{}, uuid.NullUUID{}).Return(storegen.School{}, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
 		Return(user, nil).Once()
 	store.On("GetSchoolsByUser", ctx, newUserID).Return([]storegen.School{}, nil).Once()
@@ -824,7 +853,6 @@ func TestVerifyOTP_CreatesNewUser(t *testing.T) {
 		Return(storegen.User{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, mock.Anything).
 		Return(org, nil).Once()
-	store.On("CreateSchool", ctx, newOrgID, "School", uuid.NullUUID{}, uuid.NullUUID{}).Return(storegen.School{}, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
 		Return(user, nil).Once()
 	store.On("GetSchoolsByUser", ctx, newUserID).Return([]storegen.School{}, nil).Once()
@@ -862,7 +890,7 @@ func TestOnboard_Success(t *testing.T) {
 	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
 	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
-	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
+	store.On("SeedSchoolConfigWithTx", ctx, mock.Anything, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
@@ -893,7 +921,7 @@ func TestOnboard_WithCountryAndEducationSystem(t *testing.T) {
 	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
 	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
-	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
+	store.On("SeedSchoolConfigWithTx", ctx, mock.Anything, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
@@ -945,7 +973,7 @@ func TestOnboard_SeedSchoolConfigError(t *testing.T) {
 	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
 	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
-	store.On("SeedSchoolConfig", ctx, schoolID, eduSystemID).Return(errors.New("duplicate school grading scale")).Once()
+	store.On("SeedSchoolConfigWithTx", ctx, mock.Anything, schoolID, eduSystemID).Return(errors.New("duplicate school grading scale")).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 

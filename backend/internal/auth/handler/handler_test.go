@@ -139,6 +139,10 @@ func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, ed
 	return nil
 }
 
+func (m *mockStore) SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	return nil
+}
+
 func (m *mockStore) UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error {
 	return nil
 }
@@ -167,8 +171,28 @@ func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.S
 	return storegen.School{}, nil
 }
 
-func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
-	return storegen.UserSchool{}, nil
+func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
+	return &storegen.UserSchool{}, nil
+}
+
+func (m *mockStore) FindExpiredTempSessions(ctx context.Context) ([]store.AbandonedOrgInfo, error) {
+	return nil, nil
+}
+
+func (m *mockStore) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error {
+	return nil
+}
+
+func (m *mockStore) UpdateUserEmail(ctx context.Context, userID uuid.UUID, email, normalizedEmail string) error {
+	return nil
+}
+
+func (m *mockStore) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UUID, reason string) error {
+	return nil
+}
+
+func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error {
+	return nil
 }
 
 // Ensure mockStore satisfies store.StoreInterface.

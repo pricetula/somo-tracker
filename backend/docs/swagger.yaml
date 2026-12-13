@@ -76,6 +76,8 @@ definitions:
         maxLength: 255
         type: string
     required:
+    - country_id
+    - education_system_id
     - organization_name
     - school_name
     - user_name
@@ -90,6 +92,28 @@ definitions:
     required:
     - challenge_id
     - nonce
+    type: object
+  handler.RecoveryRequest:
+    properties:
+      new_email:
+        maxLength: 254
+        type: string
+      reason:
+        maxLength: 1024
+        type: string
+      target_user_id:
+        type: string
+    required:
+    - new_email
+    - reason
+    - target_user_id
+    type: object
+  handler.RecoveryResponse:
+    properties:
+      message:
+        type: string
+      ok:
+        type: boolean
     type: object
   handler.RequestOTPRequest:
     properties:
@@ -638,6 +662,49 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Verify OTP
+      tags:
+      - auth
+  /api/v1/auth/recovery:
+    post:
+      consumes:
+      - application/json
+      description: Recover a user account by updating their email and invalidating
+        all sessions.
+      parameters:
+      - description: Account recovery request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.RecoveryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.RecoveryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Recover account
       tags:
       - auth
   /api/v1/auth/session:

@@ -76,6 +76,17 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 			return c.Next()
 		}
 
+		// Verify user belongs to the session's organization (defense in depth).
+		// Prevents privilege escalation if a user's org changes after session creation.
+		if user.OrganizationID != session.OrganizationID {
+			sr.log.Info(c.Context(), "user organization mismatch with session",
+				"user_id", session.UserID,
+				"user_org", user.OrganizationID,
+				"session_org", session.OrganizationID,
+			)
+			return c.Next()
+		}
+
 		// Revalidate school is still ACTIVE (if session has an active school)
 		if session.ActiveSchoolID.Valid {
 			school, err := sr.store.GetSchoolByID(c.Context(), session.ActiveSchoolID.UUID)

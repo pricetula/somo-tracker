@@ -108,7 +108,7 @@ func (s *Store) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, 
 }
 
 // SeedSchoolConfig seeds per-school configuration based on the education system.
-// It is idempotent: safe to re-run on an existing school.
+// It creates its own transaction and commits it. Safe to re-run (idempotent).
 // Seeds: grade_years, school_subjects, streams, classes, academic_years,
 // academic_terms, school_grading_scales, school_grading_bands.
 func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
@@ -116,11 +116,27 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
+	if err := s.SeedSchoolConfigWithTx(ctx, tx, schoolID, educationSystemID); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
 
-	// Rollback returns an error if the transaction was already committed,
-	// which is safe to ignore.
-	defer func() { _ = tx.Rollback() }()
+// SeedSchoolConfigWithTx seeds per-school configuration within the given
+// transaction. The caller is responsible for transaction lifecycle management
+// (begin/commit/rollback). This allows seeding to be atomic with the rest of
+// the onboarding mutations.
+func (s *Store) SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	return s.seedSchoolConfigWithTx(ctx, tx, schoolID, educationSystemID)
+}
 
+// seedSchoolConfigWithTx performs the actual seeding work within the given
+// transaction. It does not begin or commit the transaction — the caller is
+// responsible for transaction lifecycle management. This allows SeedSchoolConfig
+// to be called within an existing transaction (e.g. during onboarding) so that
+// seeding is atomic with the rest of the onboarding mutations.
+func (s *Store) seedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
 	// Get education levels for this system
 	levels, err := s.q.ListEducationSystemLevels(ctx, educationSystemID)
 	if err != nil {
@@ -366,7 +382,7 @@ func (s *Store) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educat
 		}
 	}
 
-	return tx.Commit()
+	return nil
 }
 
 // CreateUserSchool links a user to a school as an owner within their organization.

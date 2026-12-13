@@ -150,6 +150,11 @@ func (m *mockStore) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, ed
 	return args.Error(0)
 }
 
+func (m *mockStore) SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	args := m.Called(ctx, tx, schoolID, educationSystemID)
+	return args.Error(0)
+}
+
 func (m *mockStore) UpdateSession(ctx context.Context, activeSchoolID uuid.NullUUID, sessionType string, expiresAt time.Time, userID uuid.UUID) error {
 	args := m.Called(ctx, activeSchoolID, sessionType, expiresAt, userID)
 	return args.Error(0)
@@ -862,7 +867,7 @@ func TestOnboard_Success(t *testing.T) {
 	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
 	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
-	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
+	store.On("SeedSchoolConfigWithTx", ctx, mock.Anything, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
@@ -893,7 +898,7 @@ func TestOnboard_WithCountryAndEducationSystem(t *testing.T) {
 	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
 	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
-	store.On("SeedSchoolConfig", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
+	store.On("SeedSchoolConfigWithTx", ctx, mock.Anything, mock.MatchedBy(func(id uuid.UUID) bool { return id != uuid.Nil }), eduSystemID).Return(nil).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 
@@ -945,7 +950,7 @@ func TestOnboard_SeedSchoolConfigError(t *testing.T) {
 	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
 	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
-	store.On("SeedSchoolConfig", ctx, schoolID, eduSystemID).Return(errors.New("duplicate school grading scale")).Once()
+	store.On("SeedSchoolConfigWithTx", ctx, mock.Anything, schoolID, eduSystemID).Return(errors.New("duplicate school grading scale")).Once()
 
 	svc := newTestService(store, &mockBrevoSender{}, testConfig(), nil, nil)
 

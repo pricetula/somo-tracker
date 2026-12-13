@@ -304,11 +304,11 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create organization", createOrgErr)
 		}
 
-		_, createSchoolErr := s.store.CreateSchool(ctx, org.ID, "School", uuid.NullUUID{}, uuid.NullUUID{})
-		if createSchoolErr != nil {
-			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create school", createSchoolErr)
-		}
-
+		// NOTE: Do NOT create a school here during JIT provisioning. The school
+		// is created during onboarding (POST /api/v1/auth/onboard) when the user
+		// provides the proper school name. Creating a placeholder "School" here
+		// would leave an orphaned record with no user_school membership if the
+		// user never completes onboarding.
 		user, err = s.store.CreateUser(ctx, org.ID, challenge.EmailNormalized, challenge.EmailNormalized, "")
 		if err != nil {
 			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create user", err)

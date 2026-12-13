@@ -2,8 +2,11 @@ package logger
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
+
+	"github.com/gofiber/fiber/v3"
 )
 
 // Logger wraps slog with structured logging.
@@ -60,4 +63,14 @@ func toAttrs(attrs []any) []slog.Attr {
 // Default returns the default slog-based logger.
 func Default() *Logger {
 	return New("info")
+}
+
+// WithRequestID returns a new logger with request_id from Fiber context
+// added as a log attribute. Use this in handlers to include request_id in
+// all subsequent log entries.
+func (l *Logger) WithRequestID(c fiber.Ctx) *Logger {
+	if rid := c.Locals("requestID"); rid != nil {
+		return &Logger{l.With(slog.String("request_id", fmt.Sprint(rid)))}
+	}
+	return l
 }

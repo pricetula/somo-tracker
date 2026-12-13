@@ -101,7 +101,7 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 	log := logger.Default()
 
 	// The handlers are only used to bind route paths; no request is served.
-	authHdl := authHandler.New(nil, cfg, log, nil, nil, nil)
+	authHdl := authHandler.New(nil, cfg, log, nil, nil, nil, rbac.MiddlewareConfig{})
 	eduHdl := eduHandler.New(nil, cfg, log, rbac.MiddlewareConfig{})
 	healthHdl := health.New(nil, nil)
 

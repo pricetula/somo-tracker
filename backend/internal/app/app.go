@@ -28,9 +28,9 @@ import (
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/metrics"
+	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/outbox"
-	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
@@ -122,7 +122,10 @@ func New(cfg *config.Config) (*App, error) {
 	cleanupWorker := cleanup.New(authStore, cfg, log)
 
 	// Auth handler
-	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient)
+	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
+		Store: authStore,
+		Log:   log,
+	})
 
 	// Education store, service, handler
 	eduStoreInst := eduStore.New(queries)

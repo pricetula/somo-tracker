@@ -32,6 +32,15 @@ var (
 		},
 		[]string{"result"}, // success, invalid_session, rate_limited, internal_error
 	)
+
+	// AuthRecoveryTotal tracks account recovery outcomes.
+	AuthRecoveryTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "auth_recovery_total",
+			Help: "Total number of account recovery attempts",
+		},
+		[]string{"result"}, // success, failed, rate_limited, internal_error
+	)
 )
 
 // RecordAuthOTPRequest records an OTP request outcome.
@@ -47,4 +56,9 @@ func RecordAuthOTPVerifyAttempt(result string) {
 // RecordAuthOnboarding records an onboarding attempt.
 func RecordAuthOnboarding(result string) {
 	AuthOnboardingTotal.WithLabelValues(result).Inc()
+}
+
+// RecordAuthRecovery records an account recovery attempt.
+func RecordAuthRecovery(result string) {
+	AuthRecoveryTotal.WithLabelValues(result).Inc()
 }

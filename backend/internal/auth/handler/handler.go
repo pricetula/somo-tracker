@@ -170,8 +170,8 @@ type OnboardRequest struct {
 	OrganizationName  string       `json:"organization_name" validate:"required,max=255"`
 	SchoolName        string       `json:"school_name" validate:"required,max=255"`
 	UserName          string       `json:"user_name" validate:"required,max=255"`
-	CountryID         string       `json:"country_id,omitempty" validate:"omitempty,uuid"`
-	EducationSystemID string       `json:"education_system_id,omitempty" validate:"omitempty,uuid"`
+	CountryID         string       `json:"country_id" validate:"required,uuid"`
+	EducationSystemID string       `json:"education_system_id" validate:"required,uuid"`
 	PowSolution       *PowSolution `json:"pow_solution,omitempty" validate:"omitempty"`
 	HoneypotField     string       `json:"-"`
 }
@@ -657,15 +657,11 @@ func (h *Handler) Onboard(c fiber.Ctx) error {
 	// temporary session is revoked and a new full session is created with
 	// the active school set and an extended expiry.
 	var countryID, educationSystemID uuid.NullUUID
-	if req.CountryID != "" {
-		if parsed, err := uuid.Parse(req.CountryID); err == nil {
-			countryID = uuid.NullUUID{UUID: parsed, Valid: true}
-		}
+	if parsed, err := uuid.Parse(req.CountryID); err == nil {
+		countryID = uuid.NullUUID{UUID: parsed, Valid: true}
 	}
-	if req.EducationSystemID != "" {
-		if parsed, err := uuid.Parse(req.EducationSystemID); err == nil {
-			educationSystemID = uuid.NullUUID{UUID: parsed, Valid: true}
-		}
+	if parsed, err := uuid.Parse(req.EducationSystemID); err == nil {
+		educationSystemID = uuid.NullUUID{UUID: parsed, Valid: true}
 	}
 	newToken, err := h.svc.Onboard(c.Context(), session.UserID, session.OrganizationID, tokenHash, req.OrganizationName, req.SchoolName, req.UserName, countryID, educationSystemID)
 	if err != nil {

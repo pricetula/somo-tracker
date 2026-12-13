@@ -1059,6 +1059,8 @@ const docTemplate = `{
         "handler.OnboardRequest": {
             "type": "object",
             "required": [
+                "country_id",
+                "education_system_id",
                 "organization_name",
                 "school_name",
                 "user_name"

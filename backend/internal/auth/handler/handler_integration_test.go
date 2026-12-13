@@ -32,6 +32,7 @@ import (
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/redis"
+	"somotracker/internal/platform/seed"
 	"somotracker/internal/platform/validation"
 )
 
@@ -141,6 +142,10 @@ func setupAuthIntegrationTest(t *testing.T) (context.Context, *db.Pool, *redis.C
 	})
 
 	require.NoError(t, runIntegrationMigrations(ctx, t, pool.StdlibDB), "failed to apply migrations")
+
+	// Seed reference data (countries, education systems, levels, etc.) so
+	// that onboard tests can look up valid country and education system IDs.
+	require.NoError(t, seed.Run(ctx, pool.StdlibDB, logger.Default()), "failed to seed reference data")
 
 	// --- Redis 7 ---
 	redisContainer, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
@@ -521,13 +526,23 @@ func TestAuthOnboard_Success(t *testing.T) {
 	sessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
 	require.NotEmpty(t, sessionToken, "session cookie must be set after verify")
 
-	// --- Step 4: Onboard — upgrade temporary session to full ---
+	// --- Step 4: Fetch valid country and education system IDs ---
+	// Required by the onboard request schema (required,uuid validation)
+	var countryID string
+	err = pool.StdlibDB.QueryRowContext(ctx, `SELECT id FROM countries LIMIT 1`).Scan(&countryID)
+	require.NoError(t, err, "countries should be seeded")
+
+	var educationSystemID string
+	err = pool.StdlibDB.QueryRowContext(ctx, `SELECT id FROM education_systems LIMIT 1`).Scan(&educationSystemID)
+	require.NoError(t, err, "education systems should be seeded")
+
+	// --- Step 5: Onboard — upgrade temporary session to full ---
 	onboardBody := `{
 		"organization_name":"Acme School District",
 		"school_name":"Lincoln High School",
 		"user_name":"Jane Doe",
-		"country_id":"",
-		"education_system_id":""
+		"country_id":"` + countryID + `",
+		"education_system_id":"` + educationSystemID + `"
 	}`
 	resp, err = postJSONWithCookie(t, app, "/api/v1/auth/onboard", onboardBody, cfg.SessionCookieName, sessionToken)
 	require.NoError(t, err)
@@ -627,12 +642,21 @@ func TestAuthOnboard_AlreadyOnboarded(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	sessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
 
+	// --- Fetch valid country and education system IDs ---
+	var countryID string
+	err = pool.StdlibDB.QueryRowContext(ctx, `SELECT id FROM countries LIMIT 1`).Scan(&countryID)
+	require.NoError(t, err, "countries should be seeded")
+
+	var educationSystemID string
+	err = pool.StdlibDB.QueryRowContext(ctx, `SELECT id FROM education_systems LIMIT 1`).Scan(&educationSystemID)
+	require.NoError(t, err, "education systems should be seeded")
+
 	onboardBody := `{
 		"organization_name":"Acme School District",
 		"school_name":"Lincoln High School",
 		"user_name":"Jane Doe",
-		"country_id":"",
-		"education_system_id":""
+		"country_id":"` + countryID + `",
+		"education_system_id":"` + educationSystemID + `"
 	}`
 	resp, err = postJSONWithCookie(t, app, "/api/v1/auth/onboard", onboardBody, cfg.SessionCookieName, sessionToken)
 	require.NoError(t, err)
@@ -681,12 +705,21 @@ func TestAuthOnboard_RateLimited(t *testing.T) {
 	require.NoError(t, err)
 	sessionToken := extractSessionCookie(t, resp, cfg.SessionCookieName)
 
+	// --- Fetch valid country and education system IDs ---
+	var countryID string
+	err = pool.StdlibDB.QueryRowContext(ctx, `SELECT id FROM countries LIMIT 1`).Scan(&countryID)
+	require.NoError(t, err, "countries should be seeded")
+
+	var educationSystemID string
+	err = pool.StdlibDB.QueryRowContext(ctx, `SELECT id FROM education_systems LIMIT 1`).Scan(&educationSystemID)
+	require.NoError(t, err, "education systems should be seeded")
+
 	onboardBody := `{
 		"organization_name":"Acme School District",
 		"school_name":"Lincoln High School",
 		"user_name":"Jane Doe",
-		"country_id":"",
-		"education_system_id":""
+		"country_id":"` + countryID + `",
+		"education_system_id":"` + educationSystemID + `"
 	}`
 
 	// --- First onboard should succeed ---
@@ -719,12 +752,21 @@ func TestAuthOnboard_WithoutSession(t *testing.T) {
 	h := buildAuthHandler(t, ctx, pool, redisClient, cfg)
 	app := setupAuthApp(t, h)
 
+	// Fetch valid country and education system IDs
+	var countryID string
+	var err error
+	err = pool.StdlibDB.QueryRowContext(ctx, `SELECT id FROM countries LIMIT 1`).Scan(&countryID)
+	require.NoError(t, err, "countries should be seeded")
+	var educationSystemID string
+	err = pool.StdlibDB.QueryRowContext(ctx, `SELECT id FROM education_systems LIMIT 1`).Scan(&educationSystemID)
+	require.NoError(t, err, "education systems should be seeded")
+
 	onboardBody := `{
 		"organization_name":"Acme School District",
 		"school_name":"Lincoln High School",
 		"user_name":"Jane Doe",
-		"country_id":"",
-		"education_system_id":""
+		"country_id":"` + countryID + `",
+		"education_system_id":"` + educationSystemID + `"
 	}`
 
 	resp, err := postJSON(t, app, "/api/v1/auth/onboard", onboardBody)

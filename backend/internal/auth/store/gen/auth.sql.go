@@ -93,7 +93,18 @@ type CreateAcademicYearParams struct {
 	IsActive  bool
 }
 
-func (q *Queries) CreateAcademicYear(ctx context.Context, arg CreateAcademicYearParams) (AcademicYear, error) {
+type CreateAcademicYearRow struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) CreateAcademicYear(ctx context.Context, arg CreateAcademicYearParams) (CreateAcademicYearRow, error) {
 	row := q.db.QueryRowContext(ctx, createAcademicYear,
 		arg.SchoolID,
 		arg.YearLabel,
@@ -101,7 +112,7 @@ func (q *Queries) CreateAcademicYear(ctx context.Context, arg CreateAcademicYear
 		arg.EndDate,
 		arg.IsActive,
 	)
-	var i AcademicYear
+	var i CreateAcademicYearRow
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
@@ -387,9 +398,20 @@ FROM academic_years ay
 WHERE ay.id = $1 AND ay.deleted_at IS NULL
 `
 
-func (q *Queries) GetAcademicYearByID(ctx context.Context, id uuid.UUID) (AcademicYear, error) {
+type GetAcademicYearByIDRow struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) GetAcademicYearByID(ctx context.Context, id uuid.UUID) (GetAcademicYearByIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getAcademicYearByID, id)
-	var i AcademicYear
+	var i GetAcademicYearByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
@@ -821,15 +843,26 @@ type ListAcademicYearsPageParams struct {
 	Offset   int32
 }
 
-func (q *Queries) ListAcademicYearsPage(ctx context.Context, arg ListAcademicYearsPageParams) ([]AcademicYear, error) {
+type ListAcademicYearsPageRow struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) ListAcademicYearsPage(ctx context.Context, arg ListAcademicYearsPageParams) ([]ListAcademicYearsPageRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAcademicYearsPage, arg.SchoolID, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AcademicYear
+	var items []ListAcademicYearsPageRow
 	for rows.Next() {
-		var i AcademicYear
+		var i ListAcademicYearsPageRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.SchoolID,

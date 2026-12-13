@@ -172,7 +172,7 @@ func (s *Store) UpsertSchoolSubject(ctx context.Context, schoolID, educationLeve
 }
 
 // CreateAcademicYear creates a new academic year for a school.
-func (s *Store) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.AcademicYear, error) {
+func (s *Store) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.CreateAcademicYearRow, error) {
 	year, err := s.q.CreateAcademicYear(ctx, storegen.CreateAcademicYearParams{
 		SchoolID:  schoolID,
 		YearLabel: yearLabel,
@@ -187,7 +187,7 @@ func (s *Store) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, year
 }
 
 // ListAcademicYearsPage returns a page of academic years for a school.
-func (s *Store) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.AcademicYear, error) {
+func (s *Store) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.ListAcademicYearsPageRow, error) {
 	return s.q.ListAcademicYearsPage(ctx, storegen.ListAcademicYearsPageParams{
 		SchoolID: schoolID,
 		Limit:    limit,
@@ -214,7 +214,7 @@ func (s *Store) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UU
 }
 
 // GetAcademicYearByID returns an academic year by ID, used for ownership checks.
-func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.AcademicYear, error) {
+func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error) {
 	year, err := s.q.GetAcademicYearByID(ctx, yearID)
 	if err != nil {
 		return nil, err

@@ -746,7 +746,6 @@ func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {
 		Return(storegen.User{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, fmt.Sprintf("org-%s", challengeID.String()[:8])).
 		Return(org, nil).Once()
-	store.On("CreateSchool", ctx, newOrgID, "School", uuid.NullUUID{}, uuid.NullUUID{}).Return(storegen.School{}, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
 		Return(user, nil).Once()
 	store.On("GetSchoolsByUser", ctx, newUserID).Return([]storegen.School{}, nil).Once()
@@ -829,7 +828,6 @@ func TestVerifyOTP_CreatesNewUser(t *testing.T) {
 		Return(storegen.User{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, mock.Anything).
 		Return(org, nil).Once()
-	store.On("CreateSchool", ctx, newOrgID, "School", uuid.NullUUID{}, uuid.NullUUID{}).Return(storegen.School{}, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
 		Return(user, nil).Once()
 	store.On("GetSchoolsByUser", ctx, newUserID).Return([]storegen.School{}, nil).Once()

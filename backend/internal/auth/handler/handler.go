@@ -118,7 +118,7 @@ func deriveOnboardingCookieName(sessionCookieName string) string {
 // RequestOTPRequest is the request body for POST /api/v1/auth/otp/request.
 type RequestOTPRequest struct {
 	Email          string       `json:"email" validate:"required,email,max=254"`
-	TurnstileToken string       `json:"turnstile_token" validate:"required,max=2048"`
+	TurnstileToken string       `json:"turnstile_token,omitempty" validate:"omitempty,max=2048"`
 	PowSolution    *PowSolution `json:"pow_solution,omitempty" validate:"omitempty"`
 	HoneypotField  string       `json:"honeypot_field,omitempty"` // Hidden honeypot field, bots may fill it in
 }
@@ -200,9 +200,10 @@ type SessionResponse struct {
 	NeedsOnboarding bool   `json:"needs_onboarding,omitempty"`
 }
 
-// botDefenseMiddleware runs the bot defense pipeline before OTP request processing.
-// It validates the request body, checks honeypot/dwell/Turnstile/PoW, assesses risk,
-// and sets context locals. Short-circuits with an error response for high/critical risk.
+// botDefenseMiddleware runs step-up bot defense before OTP request processing.
+// Low-risk requests proceed without Turnstile; medium/high-risk requests are
+// challenged with Turnstile. Short-circuits with an error response for
+// critical risk.
 func (h *Handler) botDefenseMiddleware() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		var req RequestOTPRequest
@@ -221,6 +222,9 @@ func (h *Handler) botDefenseMiddleware() fiber.Handler {
 		c.Locals("turnstileToken", req.TurnstileToken)
 		c.Locals("powSolution", req.PowSolution)
 		c.Locals("honeypotField", req.HoneypotField)
+
+		// --- Phase 1: Quick risk signals (no Turnstile required yet) ---
+		turnstileVerified := false
 
 		// Honeypot validation
 		if h.botDefense != nil && h.botDefense.HoneypotVal() != nil {
@@ -256,29 +260,83 @@ func (h *Handler) botDefenseMiddleware() fiber.Handler {
 			}
 		}
 
-		// Turnstile verification (required)
-		turnstileVerified := false
-		if req.TurnstileToken == "" {
-			return apperr.New(apperr.INVALID_REQUEST, "turnstile token required")
+		// Preliminary risk assessment WITHOUT Turnstile
+		preliminaryScore := 0
+		if h.botDefense != nil {
+			preliminarySignals := botdefense.BaselineSignals{
+				TurnstileSuccess:  false,
+				DwellTimeMs:       dwellTimeMs,
+				HoneypotTriggered: c.Locals("honeypotTriggered") != nil,
+				PoWSolved:         false,
+				DisposableDomain:  c.Locals("disposableDomain") != nil,
+			}
+			preliminaryScore, _, _ = h.botDefense.AssessRisk(c.Context(), preliminarySignals)
 		}
-		if h.turnstile != nil {
-			remoteIP := c.Get("CF-Connecting-IP")
-			if remoteIP == "" {
-				remoteIP = c.IP()
-			}
-			result, err := h.turnstile.Verify(c.Context(), req.TurnstileToken, remoteIP)
-			if err != nil {
-				if errors.Is(err, turnstile.ErrUpstream) {
-					return apperr.New(apperr.BAD_GATEWAY, "turnstile verification unavailable")
+
+		// --- Phase 2: Step-up decision ---
+		// When botDefense is not configured (e.g., tests), fall back to
+		// always requiring Turnstile when a verifier is present.
+		if h.botDefense == nil {
+			if h.turnstile != nil {
+				if req.TurnstileToken == "" {
+					return apperr.New(apperr.INVALID_REQUEST, "turnstile token required")
 				}
-				h.log.Error(c.Context(), err, "turnstile verification failed",
-					"error_codes", result.ErrorCodes,
-					"hostname", result.Hostname,
-				)
-				metrics.RecordAuthOTPRequest("turnstile_failed")
-				return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
+				remoteIP := c.Get("CF-Connecting-IP")
+				if remoteIP == "" {
+					remoteIP = c.IP()
+				}
+				result, err := h.turnstile.Verify(c.Context(), req.TurnstileToken, remoteIP)
+				if err != nil {
+					if errors.Is(err, turnstile.ErrUpstream) {
+						return apperr.New(apperr.BAD_GATEWAY, "turnstile verification unavailable")
+					}
+					h.log.Error(c.Context(), err, "turnstile verification failed",
+						"error_codes", result.ErrorCodes,
+						"hostname", result.Hostname,
+					)
+					metrics.RecordAuthOTPRequest("turnstile_failed")
+					return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
+				}
+				turnstileVerified = true
 			}
-			turnstileVerified = true
+			c.Locals("turnstileVerified", turnstileVerified)
+			return c.Next()
+		}
+
+		// Low risk: skip Turnstile entirely, proceed with minimal friction.
+		// Medium/high risk: require Turnstile verification.
+		// Critical risk: block immediately.
+		if preliminaryScore >= int(h.cfg.BotRiskBlockThreshold) {
+			metrics.RecordAuthOTPRequest("blocked")
+			metrics.RecordBotStepUp("critical")
+			h.log.Warn("critical preliminary risk - blocking request", "score", preliminaryScore, "email", h.keyBuilder.EmailLogID(normalizedEmail))
+			return apperr.New(apperr.RATE_LIMITED, "request blocked due to high risk")
+		}
+
+		if preliminaryScore >= int(h.cfg.BotRiskStepUpThreshold) {
+			// Require Turnstile for medium/high preliminary risk
+			if req.TurnstileToken == "" {
+				return apperr.New(apperr.INVALID_REQUEST, "turnstile token required")
+			}
+			if h.turnstile != nil {
+				remoteIP := c.Get("CF-Connecting-IP")
+				if remoteIP == "" {
+					remoteIP = c.IP()
+				}
+				result, err := h.turnstile.Verify(c.Context(), req.TurnstileToken, remoteIP)
+				if err != nil {
+					if errors.Is(err, turnstile.ErrUpstream) {
+						return apperr.New(apperr.BAD_GATEWAY, "turnstile verification unavailable")
+					}
+					h.log.Error(c.Context(), err, "turnstile verification failed",
+						"error_codes", result.ErrorCodes,
+						"hostname", result.Hostname,
+					)
+					metrics.RecordAuthOTPRequest("turnstile_failed")
+					return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
+				}
+				turnstileVerified = true
+			}
 		}
 		c.Locals("turnstileVerified", turnstileVerified)
 
@@ -300,7 +358,7 @@ func (h *Handler) botDefenseMiddleware() fiber.Handler {
 		}
 		c.Locals("powSolved", powSolved)
 
-		// Build baseline signals and assess risk
+		// --- Phase 3: Full risk assessment WITH Turnstile result ---
 		signals := botdefense.BaselineSignals{
 			TurnstileSuccess:  turnstileVerified,
 			DwellTimeMs:       dwellTimeMs,

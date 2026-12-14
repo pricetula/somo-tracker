@@ -1204,8 +1204,7 @@ const docTemplate = `{
         "handler.RequestOTPRequest": {
             "type": "object",
             "required": [
-                "email",
-                "turnstile_token"
+                "email"
             ],
             "properties": {
                 "email": {

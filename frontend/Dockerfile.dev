@@ -29,4 +29,9 @@ ENV WATCHPACK_POLLING=true
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
+# Copy entrypoint script that chowns anonymous volumes to the node user
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["sh", "-c", "pnpm install --frozen-lockfile && pnpm run dev"]

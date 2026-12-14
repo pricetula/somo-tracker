@@ -29,8 +29,7 @@ ENV WATCHPACK_POLLING=true
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
-# Run as non-root
-RUN adduser -D -u 1000 appuser
-USER appuser
+# Run as non-root (node:20-alpine already provides a `node` user with UID 1000)
+USER node
 
 CMD ["sh", "-c", "pnpm install --frozen-lockfile && pnpm run dev"]

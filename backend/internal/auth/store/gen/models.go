@@ -263,6 +263,19 @@ type AttendanceRecord struct {
 	UpdatedAt           time.Time
 }
 
+type BackupStatus struct {
+	ID           uuid.UUID
+	BackupType   string
+	OrgID        uuid.NullUUID
+	Status       string
+	StartedAt    time.Time
+	CompletedAt  sql.NullTime
+	ErrorMessage sql.NullString
+	BackupPath   sql.NullString
+	SizeBytes    sql.NullInt64
+	CreatedAt    time.Time
+}
+
 type Class struct {
 	ID          uuid.UUID
 	SchoolID    uuid.UUID

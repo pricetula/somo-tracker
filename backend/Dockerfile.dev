@@ -6,11 +6,15 @@ WORKDIR /app
 RUN go install github.com/air-verse/air@latest
 
 # Install build deps for CGO if needed
-RUN apk add --no-cache gcc musl-dev
+RUN apk add --no-cache gcc musl-dev wget
 
 # Cache go modules
 COPY go.mod go.sum ./
 RUN go mod download
+
+# Run as non-root
+RUN adduser -D -u 1000 appuser
+USER appuser
 
 # Default command runs air (watches for changes)
 CMD ["air", "-c", ".air.toml"]

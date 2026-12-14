@@ -139,34 +139,6 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return s.app.Shutdown()
 }
 
-// RequireAuth is a placeholder for authentication middleware.
-func RequireAuth() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		return c.Next()
-	}
-}
-
-// TenantMiddleware is a placeholder for tenant/school context middleware.
-func TenantMiddleware() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		return c.Next()
-	}
-}
-
-// CSRFMiddleware is a placeholder for CSRF protection.
-func CSRFMiddleware() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		return c.Next()
-	}
-}
-
-// Public marks a route as public (no auth required).
-func Public() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		return c.Next()
-	}
-}
-
 // Helper to build CORS origins from comma-separated string.
 func ParseOrigins(origins string) []string {
 	if origins == "" {

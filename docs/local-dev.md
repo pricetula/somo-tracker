@@ -117,14 +117,63 @@ Startup integration test:
 cd backend && go test -tags=integration -v -run TestStartup ./internal/app/
 ```
 
-## Step 7: Verify End-to-End
+## Step 7: Verify End-to-End Auth Flow
+
+### Scenario A: New User (Signup → Onboarding → Dashboard)
 
 1. Open `http://localhost:3000/login`
-2. Enter an email → Turnstile widget appears → click "Send code"
-3. Check that the request reaches the Go backend (look at backend logs)
-4. Since email is fire-and-forget via Brevo, check the `email_outbox` table for a `pending` record
-5. The frontend switches to "Verify code" step
-6. Enter a 6-digit code → session cookie is set → redirect to `/onboarding` or `/dashboard`
+2. Enter a new email (not previously registered) → Turnstile widget appears → click "Send code"
+3. Check backend logs: `POST /api/v1/auth/otp/request` received
+4. Check the `email_outbox` table for a `pending` record (email is delivered asynchronously via Brevo)
+5. Enter the 6-digit code from the email → click "Verify"
+6. Frontend redirects to `/onboarding` (new user → `needs_onboarding=true`)
+7. Fill the onboarding form:
+   - Organization name: `Acme School District`
+   - School name: `Lincoln High School`
+   - Your name: `Jane Doe`
+   - Country: select from dropdown
+   - Education system: select from dropdown
+8. Click "Create organization & school"
+9. Frontend redirects to `/dashboard` (temporary session upgraded to full)
+10. Verify in database:
+    - `organizations.name = 'Acme School District'`, `onboarding_completed_at` is set
+    - `users.name = 'Jane Doe'`
+    - `schools.name = 'Lincoln High School'` under the new organization
+    - `user_schools` row: user → school, role=`owner`
+    - `sessions` row: `session_type = 'full'`, `active_school_id` = new school
+
+### Scenario B: Existing User (Signin → Dashboard)
+
+1. Open `http://localhost:3000/login`
+2. Enter the email from Scenario A (now registered) → click "Send code"
+3. Enter the 6-digit code → click "Verify"
+4. Frontend redirects directly to `/dashboard` (existing user → `needs_onboarding=false`, no onboarding needed)
+5. Verify in database:
+    - `sessions` row: `session_type = 'full'`, `active_school_id` set (if user has one school)
+
+### Scenario C: Verify Cookies
+
+After successful OTP verify (Scenario A, before onboarding):
+
+| Cookie | Value | Purpose |
+|--------|-------|---------|
+| `session` | `<opaque-token>` | Temporary session, HttpOnly |
+| `needs_onboarding` | `"true"` | Flag for proxy to route to `/onboarding` |
+
+After successful onboarding (Scenario A, step 9):
+
+| Cookie | Value | Purpose |
+|--------|-------|---------|
+| `session` | `<new-opaque-token>` | Full session (rotated token), HttpOnly |
+| `needs_onboarding` | *(cleared, MaxAge=-1)* | Onboarding complete |
+
+### Scenario D: Returning User (Session Restore)
+
+1. Close the browser tab
+2. Reopen `http://localhost:3000/` (or any protected route)
+3. Proxy middleware reads `session` cookie → allows access (no backend call)
+4. If `needs_onboarding=true` → redirects to `/onboarding`
+5. If `needs_onboarding=false` → allows access to dashboard
 
 ## Troubleshooting
 

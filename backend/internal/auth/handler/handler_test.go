@@ -380,7 +380,7 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 func setupApp(t *testing.T, h *Handler) *fiber.App {
 	t.Helper()
 	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
-	app.Post("/api/v1/auth/otp/request", h.RequestOTP)
+	app.Post("/api/v1/auth/otp/request", h.botDefenseMiddleware(), h.RequestOTP)
 	app.Post("/api/v1/auth/otp/verify", h.VerifyOTP)
 	app.Post("/api/v1/auth/challenge", h.IssueChallenge)
 	app.Post("/api/v1/auth/onboard", h.Onboard)

@@ -17,6 +17,7 @@ import (
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
+	"somotracker/internal/platform/botdefense"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
@@ -363,6 +364,15 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 
 	svc := service.New(&mockStore{}, &mockCodeSender{}, nil, nil, cfg, log)
 
+	// Bot defense middleware (nil botDefense is handled gracefully by middleware).
+	botDefenseMW := botdefense.NewBotDefenseMiddleware(
+		nil,
+		ts,
+		cfg,
+		kb,
+		log,
+	)
+
 	return &Handler{
 		svc:                  svc,
 		cfg:                  cfg,
@@ -370,6 +380,7 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 		turnstile:            ts,
 		rateLimiter:          rl,
 		keyBuilder:           kb,
+		botDefenseMW:         botDefenseMW,
 		validator:            validation.New(),
 		sessionCookieName:    "session",
 		onboardingCookieName: "needs_onboarding",
@@ -380,7 +391,7 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 func setupApp(t *testing.T, h *Handler) *fiber.App {
 	t.Helper()
 	app := httpserver.New(&config.Config{CORSOrigins: "*"}, logger.Default()).App()
-	app.Post("/api/v1/auth/otp/request", h.botDefenseMiddleware(), h.RequestOTP)
+	app.Post("/api/v1/auth/otp/request", h.botDefenseMW.AssessRisk(h.extractOTPRequest), h.botDefenseMW.RequireTurnstile(), h.botDefenseMW.VerifyPoW(), h.botDefenseMW.FinalRiskAssessment(), h.RequestOTP)
 	app.Post("/api/v1/auth/otp/verify", h.VerifyOTP)
 	app.Post("/api/v1/auth/challenge", h.IssueChallenge)
 	app.Post("/api/v1/auth/onboard", h.Onboard)

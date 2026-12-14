@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -35,6 +34,7 @@ type Handler struct {
 	rateLimiter          ratelimit.Limiter
 	keyBuilder           ratelimit.KeyBuilder
 	botDefense           *botdefense.BotDefenseManager
+	botDefenseMW         *botdefense.BotDefenseMiddleware
 	validator            *validation.Validator
 	sessionCookieName    string
 	onboardingCookieName string
@@ -81,6 +81,15 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 	// Shared request validator.
 	val := validation.New()
 
+	// Bot defense middleware (composable, reusable across handlers).
+	botDefenseMW := botdefense.NewBotDefenseMiddleware(
+		botDefense,
+		ts,
+		cfg,
+		keyBuilder,
+		log,
+	)
+
 	log.Info(context.Background(), "auth handler initialized",
 		"session_cookie", sessionCookieName,
 		"onboarding_cookie", onboardingCookieName,
@@ -99,6 +108,7 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		rateLimiter:          rateLimiter,
 		keyBuilder:           keyBuilder,
 		botDefense:           botDefense,
+		botDefenseMW:         botDefenseMW,
 		validator:            val,
 		sessionCookieName:    sessionCookieName,
 		onboardingCookieName: onboardingCookieName,
@@ -200,201 +210,22 @@ type SessionResponse struct {
 	NeedsOnboarding bool   `json:"needs_onboarding,omitempty"`
 }
 
-// botDefenseMiddleware runs step-up bot defense before OTP request processing.
-// Low-risk requests proceed without Turnstile; medium/high-risk requests are
-// challenged with Turnstile. Short-circuits with an error response for
-// critical risk.
-func (h *Handler) botDefenseMiddleware() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		var req RequestOTPRequest
-		if err := h.validator.BindAndValidate(c, &req); err != nil {
-			return err
-		}
-
-		normalizedEmail := email.NormalizeEmail(req.Email)
-		if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
-			metrics.RecordAuthOTPRequest("invalid_email")
-			return apperr.New(apperr.INVALID_REQUEST, "invalid email address")
-		}
-
-		// Set parsed values for handler
-		c.Locals("normalizedEmail", normalizedEmail)
-		c.Locals("turnstileToken", req.TurnstileToken)
-		c.Locals("powSolution", req.PowSolution)
-		c.Locals("honeypotField", req.HoneypotField)
-
-		// --- Phase 1: Quick risk signals (no Turnstile required yet) ---
-		turnstileVerified := false
-
-		// Honeypot validation
-		if h.botDefense != nil && h.botDefense.HoneypotVal() != nil {
-			if h.botDefense.HoneypotVal().Validate(map[string]string{h.cfg.BotHoneypotFieldPrefix: req.HoneypotField}) {
-				h.log.Warn("honeypot triggered", "email", h.keyBuilder.EmailLogID(normalizedEmail))
-				c.Locals("honeypotTriggered", true)
-			}
-		}
-
-		// Dwell time validation
-		dwellTimeMs := int64(0)
-		if h.botDefense != nil && h.botDefense.DwellValidator() != nil {
-			cookieVal := c.Cookies(h.cfg.BFFDwellCookieName)
-			if cookieVal != "" {
-				if d, _, _, err := h.botDefense.DwellValidator().ValidateCookie(cookieVal); err == nil {
-					dwellTimeMs = d
-				}
-			}
-		}
-		c.Locals("dwellTimeMs", dwellTimeMs)
-
-		// Disposable domain check
-		if h.cfg.RateLimitDisposableDomains != "" {
-			if atIdx := strings.Index(normalizedEmail, "@"); atIdx > 0 {
-				domain := normalizedEmail[atIdx+1:]
-				for _, d := range strings.Split(h.cfg.RateLimitDisposableDomains, ",") {
-					d = strings.TrimSpace(strings.ToLower(d))
-					if d == domain {
-						c.Locals("disposableDomain", true)
-						break
-					}
-				}
-			}
-		}
-
-		// Preliminary risk assessment WITHOUT Turnstile
-		preliminaryScore := 0
-		if h.botDefense != nil {
-			preliminarySignals := botdefense.BaselineSignals{
-				TurnstileSuccess:  false,
-				DwellTimeMs:       dwellTimeMs,
-				HoneypotTriggered: c.Locals("honeypotTriggered") != nil,
-				PoWSolved:         false,
-				DisposableDomain:  c.Locals("disposableDomain") != nil,
-			}
-			preliminaryScore, _, _ = h.botDefense.AssessRisk(c.Context(), preliminarySignals)
-		}
-
-		// --- Phase 2: Step-up decision ---
-		// When botDefense is not configured (e.g., tests), fall back to
-		// always requiring Turnstile when a verifier is present.
-		if h.botDefense == nil {
-			if h.turnstile != nil {
-				if req.TurnstileToken == "" {
-					return apperr.New(apperr.INVALID_REQUEST, "turnstile token required")
-				}
-				remoteIP := c.Get("CF-Connecting-IP")
-				if remoteIP == "" {
-					remoteIP = c.IP()
-				}
-				result, err := h.turnstile.Verify(c.Context(), req.TurnstileToken, remoteIP)
-				if err != nil {
-					if errors.Is(err, turnstile.ErrUpstream) {
-						return apperr.New(apperr.BAD_GATEWAY, "turnstile verification unavailable")
-					}
-					h.log.Error(c.Context(), err, "turnstile verification failed",
-						"error_codes", result.ErrorCodes,
-						"hostname", result.Hostname,
-					)
-					metrics.RecordAuthOTPRequest("turnstile_failed")
-					return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
-				}
-				turnstileVerified = true
-			}
-			c.Locals("turnstileVerified", turnstileVerified)
-			return c.Next()
-		}
-
-		// Low risk: skip Turnstile entirely, proceed with minimal friction.
-		// Medium/high risk: require Turnstile verification.
-		// Critical risk: block immediately.
-		if preliminaryScore >= int(h.cfg.BotRiskBlockThreshold) {
-			metrics.RecordAuthOTPRequest("blocked")
-			metrics.RecordBotStepUp("critical")
-			h.log.Warn("critical preliminary risk - blocking request", "score", preliminaryScore, "email", h.keyBuilder.EmailLogID(normalizedEmail))
-			return apperr.New(apperr.RATE_LIMITED, "request blocked due to high risk")
-		}
-
-		if preliminaryScore >= int(h.cfg.BotRiskStepUpThreshold) {
-			// Require Turnstile for medium/high preliminary risk
-			if req.TurnstileToken == "" {
-				return apperr.New(apperr.INVALID_REQUEST, "turnstile token required")
-			}
-			if h.turnstile != nil {
-				remoteIP := c.Get("CF-Connecting-IP")
-				if remoteIP == "" {
-					remoteIP = c.IP()
-				}
-				result, err := h.turnstile.Verify(c.Context(), req.TurnstileToken, remoteIP)
-				if err != nil {
-					if errors.Is(err, turnstile.ErrUpstream) {
-						return apperr.New(apperr.BAD_GATEWAY, "turnstile verification unavailable")
-					}
-					h.log.Error(c.Context(), err, "turnstile verification failed",
-						"error_codes", result.ErrorCodes,
-						"hostname", result.Hostname,
-					)
-					metrics.RecordAuthOTPRequest("turnstile_failed")
-					return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
-				}
-				turnstileVerified = true
-			}
-		}
-		c.Locals("turnstileVerified", turnstileVerified)
-
-		// PoW verification
-		powSolved := false
-		if req.PowSolution != nil && h.botDefense != nil {
-			verifyReq := botdefense.VerifyRequest{
-				ChallengeID:  req.PowSolution.ChallengeID,
-				Type:         "pow",
-				Solution:     botdefense.PowSolution{Nonce: req.PowSolution.Nonce},
-				EmailHash:    h.keyBuilder.EmailKey(normalizedEmail),
-				ClientSubnet: middleware.ClientIPFromContext(c),
-			}
-			powResult, _ := h.botDefense.VerifyChallenge(c.Context(), verifyReq)
-			powSolved = powResult.Valid
-			if !powResult.Valid && req.PowSolution != nil {
-				h.log.Warn("pow verification failed", "error", powResult.Error)
-			}
-		}
-		c.Locals("powSolved", powSolved)
-
-		// --- Phase 3: Full risk assessment WITH Turnstile result ---
-		signals := botdefense.BaselineSignals{
-			TurnstileSuccess:  turnstileVerified,
-			DwellTimeMs:       dwellTimeMs,
-			HoneypotTriggered: c.Locals("honeypotTriggered") != nil,
-			PoWSolved:         powSolved,
-			DisposableDomain:  c.Locals("disposableDomain") != nil,
-		}
-
-		if h.botDefense != nil {
-			riskScore, riskLevel, _ := h.botDefense.AssessRisk(c.Context(), signals)
-			metrics.RecordBotRiskScore("otp_request", float64(riskScore))
-
-			switch riskLevel {
-			case botdefense.RiskLevelCritical:
-				metrics.RecordAuthOTPRequest("blocked")
-				metrics.RecordBotStepUp("critical")
-				h.log.Warn("critical risk level - blocking request", "score", riskScore, "email", h.keyBuilder.EmailLogID(normalizedEmail))
-				return apperr.New(apperr.RATE_LIMITED, "request blocked due to high risk")
-			case botdefense.RiskLevelHigh:
-				metrics.RecordBotStepUp("high")
-				h.log.Warn("high risk level - step-up required", "score", riskScore)
-				return apperr.New(apperr.CHALLENGE_REQUIRED, "additional verification required").WithDetails(fiber.Map{
-					"type":    "webauthn",
-					"message": "Please use your passkey to continue",
-				})
-			case botdefense.RiskLevelMedium:
-				h.log.Info(c.Context(), "medium risk level - increased PoW", "score", riskScore)
-				c.Locals("increasedPoW", true)
-			}
-
-			c.Locals("riskScore", riskScore)
-			c.Locals("riskLevel", string(riskLevel))
-		}
-
-		return c.Next()
+// extractOTPRequest implements botdefense.RequestExtractor for the OTP request endpoint.
+// It parses the request body and returns the signals needed by bot defense middleware.
+func (h *Handler) extractOTPRequest(c fiber.Ctx) (string, string, string, string, string, error) {
+	var req RequestOTPRequest
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
+		return "", "", "", "", "", err
 	}
+
+	normalizedEmail := email.NormalizeEmail(req.Email)
+	var powChallengeID, powNonce string
+	if req.PowSolution != nil {
+		powChallengeID = req.PowSolution.ChallengeID
+		powNonce = req.PowSolution.Nonce
+	}
+
+	return normalizedEmail, req.TurnstileToken, powChallengeID, powNonce, req.HoneypotField, nil
 }
 
 // @Summary      Request OTP
@@ -944,7 +775,12 @@ func (h *Handler) RegisterRoutes(auth fiber.Router) {
 	// Individual handlers still call BindAndValidate for field-level checks.
 	auth.Use(validation.ContentTypeMiddleware())
 
-	auth.Post("/otp/request", h.botDefenseMiddleware(), h.RequestOTP)
+	auth.Post("/otp/request",
+		h.botDefenseMW.AssessRisk(h.extractOTPRequest),
+		h.botDefenseMW.RequireTurnstile(),
+		h.botDefenseMW.VerifyPoW(),
+		h.botDefenseMW.FinalRiskAssessment(),
+		h.RequestOTP)
 	auth.Post("/otp/verify", h.VerifyOTP)
 	auth.Post("/onboard", h.Onboard)
 	auth.Post("/recovery", rbac.RequireAdmin(h.rbacCfg), h.Recovery)

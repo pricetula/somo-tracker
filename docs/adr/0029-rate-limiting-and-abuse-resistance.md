@@ -153,6 +153,81 @@ All limits ship in `shadow` mode first and are tuned against real traffic before
 
 ---
 
+### 4.5 Middleware Ordering & Cumulative Limits
+
+Rate limiting is enforced in two layers: a global middleware applied to all `/api/v1/*` routes, and per-endpoint limits inside individual handlers. Understanding the order of application and the cumulative effect is critical for operations.
+
+#### Middleware Order
+
+Rate limit checks execute in this order on every request to `/api/v1/*`:
+
+1. **Global middleware** (`internal/platform/ratelimit/global_limiter.go`):
+   - Keys on backend-resolved `userID` when an active session exists, falling back to normalized client `IP` when unauthenticated.
+   - Quota: `RATE_LIMIT_GLOBAL_USER_PER_MIN` / `RATE_LIMIT_GLOBAL_IP_PER_MIN` (1-minute window).
+   - Redis keys: `rl:global:user:{userID}` or `rl:global:ip:{ip}`.
+   - Runs before all per-endpoint logic. If denied, returns `429` immediately — no handler logic runs.
+
+2. **Per-endpoint limits** (inside each handler):
+   - **OTP Request** (`POST /api/v1/auth/otp/request`):
+     - Per email: `rl:otp_request:email:{hmac}` — `RATE_LIMIT_OTP_REQUEST_EMAIL` per 15 min.
+     - Per IP: `rl:otp_request:ip:{ip}` — `RATE_LIMIT_OTP_REQUEST_IP` per 15 min.
+     - Per domain: `rl:otp_request:domain:{domain}` — `RATE_LIMIT_OTPDOMAIN_VELOCITY_PER_HOUR` per hour (logs, does not block).
+   - **OTP Verify** (`POST /api/v1/auth/otp/verify`):
+     - Per challenge: `rl:otp_verify:challenge:{challengeID}` — `OTP_VERIFY_MAX_ATTEMPTS_PER_CHALLENGE` per challenge.
+     - Per email: `rl:otp_verify:email:{hmac}` — `RATE_LIMIT_OTP_VERIFY_EMAIL_PER_DAY` per 24 h.
+     - Per IP: `rl:otp_verify:ip:{ip}` — `RATE_LIMIT_OTP_VERIFY_IP_PER_MIN` per 1 min.
+   - **Onboard** (`POST /api/v1/auth/onboard`):
+     - Per user: `rl:onboard:user:{id}` — `RATE_LIMIT_ONBOARD_USER_PER_MIN` per 1 min, `RATE_LIMIT_ONBOARD_USER_PER_DAY` per 24 h.
+     - Per IP: `rl:onboard:ip:{ip}` — `RATE_LIMIT_ONBOARD_IP_PER_MIN` per 1 min.
+   - **Recovery** (`POST /api/v1/auth/recovery`):
+     - Per admin: `rl:recovery:admin:{id}` — `RATE_LIMIT_RECOVERY_ADMIN_PER_MIN` per 1 min.
+   - **Session** (`GET /api/v1/auth/session`):
+     - Per user: `rl:session:user:{id}` — `RATE_LIMIT_SESSION_USER_PER_MIN` per 1 min.
+     - Per IP: `rl:session:ip:{ip}` — `RATE_LIMIT_SESSION_IP_PER_MIN` per 1 min.
+
+3. **Global send budget** (inside `RequestOTP` handler, runs last before service call):
+   - `rl:otp_request:global` — `RATE_LIMIT_OTP_SEND_BUDGET_PER_DAY` per 24 h.
+   - Protects Brevo's free-tier email cap (300/day shared with non-OTP mail).
+   - Checked only after all earlier limits pass and Turnstile/PoW verification completes.
+
+#### Cumulative Effect
+
+Each tier uses an **independent Redis key namespace**. Limits do not share keys:
+- Global requests do not consume endpoint-specific allowances.
+- Endpoint-specific requests do not consume the global allowance.
+- A request can be rejected by any tier; the first denial wins.
+
+For example, an authenticated user making an OTP request is checked against:
+1. Global user limit (`rl:global:user:{id}`) — middleware
+2. OTP request email limit (`rl:otp_request:email:{hmac}`) — handler
+3. OTP request IP limit (`rl:otp_request:ip:{ip}`) — handler
+4. Global send budget (`rl:otp_request:global`) — handler (last)
+
+All four must pass for the request to proceed.
+
+#### Key Namespace Reference
+
+| Prefix | Scope | Example Key | Config Variable |
+|--------|-------|-------------|-----------------|
+| `rl:global:user:` | Global, authenticated | `rl:global:user:abc123` | `RATE_LIMIT_GLOBAL_USER_PER_MIN` |
+| `rl:global:ip:` | Global, unauthenticated | `rl:global:ip:10.0.0.1/32` | `RATE_LIMIT_GLOBAL_IP_PER_MIN` |
+| `rl:otp_request:email:` | OTP request, per email | `rl:otp_request:email:a1b2c3...` | `RATE_LIMIT_OTP_REQUEST_EMAIL` |
+| `rl:otp_request:ip:` | OTP request, per IP | `rl:otp_request:ip:10.0.0.1/32` | `RATE_LIMIT_OTP_REQUEST_IP` |
+| `rl:otp_request:domain:` | OTP request, per domain | `rl:otp_request:domain:example.com` | `RATE_LIMIT_OTPDOMAIN_VELOCITY_PER_HOUR` |
+| `rl:otp_request:global` | Global send budget | `rl:otp_request:global` | `RATE_LIMIT_OTP_SEND_BUDGET_PER_DAY` |
+| `rl:otp_verify:challenge:` | OTP verify, per challenge | `rl:otp_verify:challenge:abc123` | `OTP_VERIFY_MAX_ATTEMPTS_PER_CHALLENGE` |
+| `rl:otp_verify:email:` | OTP verify, per email | `rl:otp_verify:email:a1b2c3...` | `RATE_LIMIT_OTP_VERIFY_EMAIL_PER_DAY` |
+| `rl:otp_verify:ip:` | OTP verify, per IP | `rl:otp_verify:ip:10.0.0.1/32` | `RATE_LIMIT_OTP_VERIFY_IP_PER_MIN` |
+| `rl:onboard:user:` | Onboard, per user | `rl:onboard:user:abc123` | `RATE_LIMIT_ONBOARD_USER_PER_MIN` |
+| `rl:onboard:ip:` | Onboard, per IP | `rl:onboard:ip:10.0.0.1/32` | `RATE_LIMIT_ONBOARD_IP_PER_MIN` |
+| `rl:recovery:admin:` | Recovery, per admin | `rl:recovery:admin:abc123` | `RATE_LIMIT_RECOVERY_ADMIN_PER_MIN` |
+| `rl:session:user:` | Session, per user | `rl:session:user:abc123` | `RATE_LIMIT_SESSION_USER_PER_MIN` |
+| `rl:session:ip:` | Session, per IP | `rl:session:ip:10.0.0.1/32` | `RATE_LIMIT_SESSION_IP_PER_MIN` |
+
+Email addresses and raw IPs are never stored in Redis keys — emails are HMAC'd (`hmac-sha256(secret, email)`) and IPs are normalized (`/32` IPv4, `/64` IPv6).
+
+---
+
 ### 5. OTP-Specific Controls & Brevo Free-Tier Protection
 
 Because Brevo's free tier is capped at **300 emails/day** across all application mail, OTP issuance is tightly guarded:

@@ -104,12 +104,20 @@ func VerifyBFFServiceSecret(cfg *config.Config) fiber.Handler {
 }
 
 // VerifyTrustedBFFCIDR returns middleware that verifies the client IP is in trusted BFF CIDRs.
-// This is an optional additional layer of defense.
+// In production, TrustedBFFCIDRs is required at startup (see config.validate), so this middleware
+// always has at least one CIDR. In non-production environments, the check is skipped when no CIDRs
+// are configured to allow local development without network restrictions.
 func VerifyTrustedBFFCIDR(cfg *config.Config) fiber.Handler {
 	authCfg := DefaultBFFAuthConfig(cfg)
 
-	// If no CIDRs configured, skip this check
+	// If no CIDRs configured, skip in non-production only. In production this is unreachable
+	// because config.validate requires TrustedBFFCIDRs, but we fail closed defensively.
 	if len(authCfg.TrustedCIDRs) == 0 {
+		if cfg.IsProduction() {
+			return func(c fiber.Ctx) error {
+				return apperr.New(apperr.INTERNAL_ERROR, "Trusted BFF CIDRs not configured in production")
+			}
+		}
 		return func(c fiber.Ctx) error { return c.Next() }
 	}
 

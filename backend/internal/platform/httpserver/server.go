@@ -51,32 +51,7 @@ func New(cfg *config.Config, log *logger.Logger) *Server {
 					}
 				}
 			} else if errors.As(err, &appErr) {
-				switch appErr.Code {
-				case apperr.INVALID_REQUEST, apperr.INVALID_EMAIL:
-					code = http.StatusBadRequest
-				case apperr.RATE_LIMITED:
-					code = http.StatusTooManyRequests
-				case apperr.CHALLENGE_REQUIRED:
-					code = http.StatusPreconditionRequired
-				case apperr.UNAUTHENTICATED:
-					code = http.StatusUnauthorized
-				case apperr.FORBIDDEN:
-					code = http.StatusForbidden
-				case apperr.NOT_FOUND:
-					code = http.StatusNotFound
-				case apperr.CONFLICT:
-					code = http.StatusConflict
-				case apperr.VALIDATION_FAILED:
-					code = http.StatusUnprocessableEntity
-				case apperr.INVALID_TOKEN:
-					code = http.StatusUnauthorized
-				case apperr.BAD_GATEWAY:
-					code = http.StatusBadGateway
-				case apperr.SERVICE_UNAVAILABLE:
-					code = http.StatusServiceUnavailable
-				default:
-					code = http.StatusInternalServerError
-				}
+				code = appErr.Code.HTTPStatus()
 				appCode = appErr.Code
 				message = appErr.Message
 				if appErr.Errors != nil {

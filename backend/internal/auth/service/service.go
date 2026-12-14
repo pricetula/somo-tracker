@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/apperr"
@@ -35,11 +36,18 @@ type Service struct {
 	keyBuilder  ratelimit.KeyBuilder
 	cfg         *config.Config
 	log         *logger.Logger
+	redisClient *redis.Client
 }
 
 // New creates an auth service.
 func New(s store.StoreInterface, cs brevo.CodeSender, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, cfg *config.Config, log *logger.Logger) *Service {
 	return &Service{store: s, codeSender: cs, rateLimiter: rateLimiter, keyBuilder: keyBuilder, cfg: cfg, log: log}
+}
+
+// WithRedis sets the Redis client for session cache invalidation.
+func (s *Service) WithRedis(redisClient *redis.Client) *Service {
+	s.redisClient = redisClient
+	return s
 }
 
 // RequestOTPRequest is the input for requesting an OTP.
@@ -409,6 +417,12 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 	if err := txStore.RevokeSession(ctx, oldTokenHash, "onboarded"); err != nil {
 		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "revoke old session", err)
 	}
+	// Invalidate the old session from Redis cache
+	if s.redisClient != nil {
+		if err := s.redisClient.Del(ctx, "session:"+hex.EncodeToString(oldTokenHash)).Err(); err != nil {
+			s.log.Error(ctx, err, "session cache invalidation failed on onboard")
+		}
+	}
 
 	// Generate a new session token for the upgraded full session
 	rawToken, err := generateSessionToken()
@@ -516,7 +530,16 @@ func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-// RevokeSession marks a session as revoked by token hash.
+// RevokeSession marks a session as revoked by token hash and invalidates
+// the session cache so revoked sessions cannot be served from Redis.
 func (s *Service) RevokeSession(ctx context.Context, tokenHash []byte, reason string) error {
-	return s.store.RevokeSession(ctx, tokenHash, reason)
+	if err := s.store.RevokeSession(ctx, tokenHash, reason); err != nil {
+		return err
+	}
+	if s.redisClient != nil {
+		if err := s.redisClient.Del(ctx, "session:"+hex.EncodeToString(tokenHash)).Err(); err != nil {
+			s.log.Error(ctx, err, "session cache invalidation failed")
+		}
+	}
+	return nil
 }

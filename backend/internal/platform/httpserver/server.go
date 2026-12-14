@@ -51,32 +51,7 @@ func New(cfg *config.Config, log *logger.Logger) *Server {
 					}
 				}
 			} else if errors.As(err, &appErr) {
-				switch appErr.Code {
-				case apperr.INVALID_REQUEST, apperr.INVALID_EMAIL:
-					code = http.StatusBadRequest
-				case apperr.RATE_LIMITED:
-					code = http.StatusTooManyRequests
-				case apperr.CHALLENGE_REQUIRED:
-					code = http.StatusPreconditionRequired
-				case apperr.UNAUTHENTICATED:
-					code = http.StatusUnauthorized
-				case apperr.FORBIDDEN:
-					code = http.StatusForbidden
-				case apperr.NOT_FOUND:
-					code = http.StatusNotFound
-				case apperr.CONFLICT:
-					code = http.StatusConflict
-				case apperr.VALIDATION_FAILED:
-					code = http.StatusUnprocessableEntity
-				case apperr.INVALID_TOKEN:
-					code = http.StatusUnauthorized
-				case apperr.BAD_GATEWAY:
-					code = http.StatusBadGateway
-				case apperr.SERVICE_UNAVAILABLE:
-					code = http.StatusServiceUnavailable
-				default:
-					code = http.StatusInternalServerError
-				}
+				code = appErr.Code.HTTPStatus()
 				appCode = appErr.Code
 				message = appErr.Message
 				if appErr.Errors != nil {
@@ -137,34 +112,6 @@ func (s *Server) Start(ctx context.Context, port string) error {
 // Shutdown gracefully stops the server.
 func (s *Server) Shutdown(ctx context.Context) error {
 	return s.app.Shutdown()
-}
-
-// RequireAuth is a placeholder for authentication middleware.
-func RequireAuth() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		return c.Next()
-	}
-}
-
-// TenantMiddleware is a placeholder for tenant/school context middleware.
-func TenantMiddleware() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		return c.Next()
-	}
-}
-
-// CSRFMiddleware is a placeholder for CSRF protection.
-func CSRFMiddleware() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		return c.Next()
-	}
-}
-
-// Public marks a route as public (no auth required).
-func Public() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		return c.Next()
-	}
 }
 
 // Helper to build CORS origins from comma-separated string.

@@ -130,7 +130,6 @@ definitions:
         type: string
     required:
     - email
-    - turnstile_token
     type: object
   handler.RequestOTPResponse:
     properties:

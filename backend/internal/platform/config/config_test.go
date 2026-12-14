@@ -53,6 +53,12 @@ func baseEnv() map[string]string {
 		"RATE_LIMIT_SESSION_IP_PER_MIN":           "100",
 		"RATE_LIMIT_GLOBAL_USER_PER_MIN":          "300",
 		"RATE_LIMIT_GLOBAL_IP_PER_MIN":            "600",
+		"RATE_LIMIT_MODE":                         "shadow",
+		"RATE_LIMIT_MODE_OTP_REQUEST":             "shadow",
+		"RATE_LIMIT_MODE_OTP_VERIFY":              "shadow",
+		"RATE_LIMIT_MODE_ONBOARD":                 "shadow",
+		"RATE_LIMIT_MODE_SESSION":                 "shadow",
+		"RATE_LIMIT_MODE_GLOBAL":                  "shadow",
 		"BODY_LIMIT_MB":                           "10",
 		"READ_TIMEOUT_SECONDS":                    "30",
 		"WRITE_TIMEOUT_SECONDS":                   "30",
@@ -230,6 +236,40 @@ func TestConfig_Production_SessionCookieRequiresHostPrefix(t *testing.T) {
 	assert.Contains(t, err.Error(), "__Host-")
 }
 
+func TestConfig_Production_RequiresTrustedBFfCIDRs(t *testing.T) {
+	env := baseEnv()
+	env["APP_ENV"] = "production"
+	env["SESSION_COOKIE_NAME"] = "__Host-session"
+	env["CORS_ORIGINS"] = "https://example.com"
+	delete(env, "TRUSTED_BFF_CIDRS")
+	_, err := LoadWithEnvForTest(env)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "TRUSTED_BFF_CIDRS")
+	assert.Contains(t, err.Error(), "production")
+}
+
+func TestConfig_Production_AcceptsTrustedBFfCIDRs(t *testing.T) {
+	env := baseEnv()
+	env["APP_ENV"] = "production"
+	env["SESSION_COOKIE_NAME"] = "__Host-session"
+	env["CORS_ORIGINS"] = "https://example.com"
+	env["TRUSTED_BFF_CIDRS"] = "10.0.0.0/8,172.16.0.0/12"
+	cfg, err := LoadWithEnvForTest(env)
+	require.NoError(t, err)
+	require.NotNil(t, cfg)
+	assert.Equal(t, "10.0.0.0/8,172.16.0.0/12", cfg.TrustedBFFCIDRs)
+}
+
+func TestConfig_Development_AcceptsMissingTrustedBFfCIDRs(t *testing.T) {
+	env := baseEnv()
+	env["APP_ENV"] = "development"
+	delete(env, "TRUSTED_BFF_CIDRS")
+	cfg, err := LoadWithEnvForTest(env)
+	require.NoError(t, err)
+	require.NotNil(t, cfg)
+	assert.Empty(t, cfg.TrustedBFFCIDRs)
+}
+
 // LoadWithEnvForTest loads config with the given environment variables, clearing all others first.
 func LoadWithEnvForTest(env map[string]string) (*Config, error) {
 	// Clear all known env vars first
@@ -238,6 +278,7 @@ func LoadWithEnvForTest(env map[string]string) (*Config, error) {
 		"EMAIL_HMAC_KEY", "SESSION_COOKIE_NAME", "TURNSTILE_SECRET_KEY",
 		"CORS_ORIGINS", "BFF_SERVICE_SECRET", "POW_SECRET",
 		"RATE_LIMIT_KEY_HMAC_SECRET", "TURNSTILE_SITE_KEY", "TURNSTILE_EXPECTED_HOST",
+		"TRUSTED_BFF_CIDRS",
 		"RATE_LIMIT_REDIS_TIMEOUT_MS", "RATE_LIMIT_OTP_REQUEST_EMAIL",
 		"RATE_LIMIT_OTP_REQUEST_IP", "RATE_LIMIT_OTP_SEND_BUDGET_PER_DAY",
 		"RATE_LIMIT_OTP_RESERVED_RETURNING_PCT",
@@ -253,6 +294,12 @@ func LoadWithEnvForTest(env map[string]string) (*Config, error) {
 		"RATE_LIMIT_SESSION_USER_PER_MIN",
 		"RATE_LIMIT_SESSION_IP_PER_MIN", "RATE_LIMIT_GLOBAL_USER_PER_MIN",
 		"RATE_LIMIT_GLOBAL_IP_PER_MIN",
+		"RATE_LIMIT_MODE",
+		"RATE_LIMIT_MODE_OTP_REQUEST",
+		"RATE_LIMIT_MODE_OTP_VERIFY",
+		"RATE_LIMIT_MODE_ONBOARD",
+		"RATE_LIMIT_MODE_SESSION",
+		"RATE_LIMIT_MODE_GLOBAL",
 		"BODY_LIMIT_MB",
 		"READ_TIMEOUT_SECONDS",
 		"WRITE_TIMEOUT_SECONDS",

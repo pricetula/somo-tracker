@@ -385,6 +385,11 @@ func (c *Config) validate() error {
 		missing = append(missing, "CORS_ORIGINS (must not be wildcard '*' in production)")
 	}
 
+	// In production, TrustedBFFCIDRs is required to restrict API access to known BFF IPs.
+	if c.AppEnv == "production" && c.TrustedBFFCIDRs == "" {
+		missing = append(missing, "TRUSTED_BFF_CIDRS (required in production to restrict API access to trusted BFF IPs)")
+	}
+
 	// Validate secret minimum lengths
 	if len(c.EmailHMACKey) < 32 {
 		missing = append(missing, "EMAIL_HMAC_KEY (must be at least 32 characters)")

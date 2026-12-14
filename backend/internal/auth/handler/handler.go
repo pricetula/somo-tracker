@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -35,6 +34,7 @@ type Handler struct {
 	rateLimiter          ratelimit.Limiter
 	keyBuilder           ratelimit.KeyBuilder
 	botDefense           *botdefense.BotDefenseManager
+	botDefenseMW         *botdefense.BotDefenseMiddleware
 	validator            *validation.Validator
 	sessionCookieName    string
 	onboardingCookieName string
@@ -81,6 +81,15 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 	// Shared request validator.
 	val := validation.New()
 
+	// Bot defense middleware (composable, reusable across handlers).
+	botDefenseMW := botdefense.NewBotDefenseMiddleware(
+		botDefense,
+		ts,
+		cfg,
+		keyBuilder,
+		log,
+	)
+
 	log.Info(context.Background(), "auth handler initialized",
 		"session_cookie", sessionCookieName,
 		"onboarding_cookie", onboardingCookieName,
@@ -99,6 +108,7 @@ func New(svc *service.Service, cfg *config.Config, log *logger.Logger, rateLimit
 		rateLimiter:          rateLimiter,
 		keyBuilder:           keyBuilder,
 		botDefense:           botDefense,
+		botDefenseMW:         botDefenseMW,
 		validator:            val,
 		sessionCookieName:    sessionCookieName,
 		onboardingCookieName: onboardingCookieName,
@@ -118,7 +128,7 @@ func deriveOnboardingCookieName(sessionCookieName string) string {
 // RequestOTPRequest is the request body for POST /api/v1/auth/otp/request.
 type RequestOTPRequest struct {
 	Email          string       `json:"email" validate:"required,email,max=254"`
-	TurnstileToken string       `json:"turnstile_token" validate:"required,max=2048"`
+	TurnstileToken string       `json:"turnstile_token,omitempty" validate:"omitempty,max=2048"`
 	PowSolution    *PowSolution `json:"pow_solution,omitempty" validate:"omitempty"`
 	HoneypotField  string       `json:"honeypot_field,omitempty"` // Hidden honeypot field, bots may fill it in
 }
@@ -200,6 +210,24 @@ type SessionResponse struct {
 	NeedsOnboarding bool   `json:"needs_onboarding,omitempty"`
 }
 
+// extractOTPRequest implements botdefense.RequestExtractor for the OTP request endpoint.
+// It parses the request body and returns the signals needed by bot defense middleware.
+func (h *Handler) extractOTPRequest(c fiber.Ctx) (string, string, string, string, string, error) {
+	var req RequestOTPRequest
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
+		return "", "", "", "", "", err
+	}
+
+	normalizedEmail := email.NormalizeEmail(req.Email)
+	var powChallengeID, powNonce string
+	if req.PowSolution != nil {
+		powChallengeID = req.PowSolution.ChallengeID
+		powNonce = req.PowSolution.Nonce
+	}
+
+	return normalizedEmail, req.TurnstileToken, powChallengeID, powNonce, req.HoneypotField, nil
+}
+
 // @Summary      Request OTP
 // @Description  Request a verification code via email
 // @Tags         auth
@@ -212,16 +240,18 @@ type SessionResponse struct {
 // @Failure      429 {object} apperr.ErrorResponse
 // @Router       /api/v1/auth/otp/request [post]
 func (h *Handler) RequestOTP(c fiber.Ctx) error {
-	var req RequestOTPRequest
-	if err := h.validator.BindAndValidate(c, &req); err != nil {
-		return err
-	}
-
-	normalizedEmail := email.NormalizeEmail(req.Email)
-
-	if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
-		metrics.RecordAuthOTPRequest("invalid_email")
-		return apperr.New(apperr.INVALID_REQUEST, "invalid email address")
+	// Read values set by botDefenseMiddleware, or parse directly if called standalone
+	normalizedEmail, _ := c.Locals("normalizedEmail").(string)
+	if normalizedEmail == "" {
+		var req RequestOTPRequest
+		if err := h.validator.BindAndValidate(c, &req); err != nil {
+			return err
+		}
+		normalizedEmail = email.NormalizeEmail(req.Email)
+		if normalizedEmail == "" || !strings.Contains(normalizedEmail, "@") {
+			metrics.RecordAuthOTPRequest("invalid_email")
+			return apperr.New(apperr.INVALID_REQUEST, "invalid email address")
+		}
 	}
 
 	// Rate limit per email (before any OTP generation or DB access).
@@ -248,12 +278,9 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	}
 
 	// Rate limit per IP (from BFF via X-Client-IP header).
-	// Use a dedicated otp_request:ip key so it doesn't share the global:ip
-	// key with the global middleware (which has a different limit/window).
 	if h.rateLimiter != nil {
 		clientIP := middleware.ClientIPFromContext(c)
 		if clientIP == "" {
-			// Fallback for direct requests (should not happen with BFF auth)
 			remoteIP := c.Get("CF-Connecting-IP")
 			if remoteIP == "" {
 				remoteIP = c.IP()
@@ -281,10 +308,9 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 		h.setRateLimitHeaders(c, decision)
 	}
 
-	// Domain velocity check (20 requests per hour per domain)
+	// Domain velocity check
 	if h.rateLimiter != nil {
-		atIdx := strings.Index(normalizedEmail, "@")
-		if atIdx > 0 {
+		if atIdx := strings.Index(normalizedEmail, "@"); atIdx > 0 {
 			domain := normalizedEmail[atIdx+1:]
 			domainKey := h.keyBuilder.DomainKey(domain)
 			start := time.Now()
@@ -296,142 +322,12 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 			} else if !decision.Allowed {
 				metrics.RecordRateLimitDecision("otp_request_domain", "denied")
 				h.setRateLimitHeaders(c, decision)
-				// Don't block, just flag for step-up challenge in bot defense
 				c.Locals("domainVelocityExceeded", true)
 			} else {
 				metrics.RecordRateLimitDecision("otp_request_domain", "allowed")
 				h.setRateLimitHeaders(c, decision)
 			}
 		}
-	}
-
-	// Disposable domain check
-	if h.cfg.RateLimitDisposableDomains != "" {
-		atIdx := strings.Index(normalizedEmail, "@")
-		if atIdx > 0 {
-			domain := normalizedEmail[atIdx+1:]
-			disposable := strings.Split(h.cfg.RateLimitDisposableDomains, ",")
-			for _, d := range disposable {
-				d = strings.TrimSpace(strings.ToLower(d))
-				if d == domain {
-					c.Locals("disposableDomain", true)
-					break
-				}
-			}
-		}
-	}
-
-	// Honeypot validation — bots may fill in hidden honeypot field, humans won't.
-	if h.botDefense != nil && h.botDefense.HoneypotVal() != nil {
-		if h.botDefense.HoneypotVal().Validate(map[string]string{h.cfg.BotHoneypotFieldPrefix: req.HoneypotField}) {
-			h.log.Warn("honeypot triggered", "email", h.keyBuilder.EmailLogID(normalizedEmail))
-			c.Locals("honeypotTriggered", true)
-		}
-	}
-
-	// Dwell time validation (from BFF cookie)
-	dwellTimeMs := int64(0)
-	if h.botDefense != nil && h.botDefense.DwellValidator() != nil {
-		cookieName := h.cfg.BFFDwellCookieName
-		cookieVal := c.Cookies(cookieName)
-		if cookieVal != "" {
-			if d, sub, stale, err := h.botDefense.DwellValidator().ValidateCookie(cookieVal); err == nil {
-				dwellTimeMs = d
-				_ = sub
-				_ = stale
-			}
-		}
-	}
-
-	// Track whether Turnstile was actually verified (not just configured).
-	turnstileVerified := false
-
-	// Require a Turnstile token before doing anything else.
-	if req.TurnstileToken == "" {
-		return apperr.New(apperr.INVALID_REQUEST, "turnstile token required")
-	}
-
-	// Verify the Turnstile token with Cloudflare before generating an OTP,
-	// touching the DB, or sending any email.
-	if h.turnstile != nil {
-		// Use CF-Connecting-IP when behind Cloudflare, otherwise fall back to
-		// the connection's remote IP.
-		remoteIP := c.Get("CF-Connecting-IP")
-		if remoteIP == "" {
-			remoteIP = c.IP()
-		}
-
-		result, err := h.turnstile.Verify(c.Context(), req.TurnstileToken, remoteIP)
-		if err != nil {
-			if errors.Is(err, turnstile.ErrUpstream) {
-				return apperr.New(apperr.BAD_GATEWAY, "turnstile verification unavailable")
-			}
-			// Verification failed (success: false or hostname mismatch).
-			// Log error codes for debugging but do not return them to the client.
-			h.log.Error(c.Context(), err, "turnstile verification failed",
-				"error_codes", result.ErrorCodes,
-				"hostname", result.Hostname,
-			)
-			metrics.RecordAuthOTPRequest("turnstile_failed")
-			return apperr.New(apperr.FORBIDDEN, "turnstile verification failed")
-		}
-		turnstileVerified = true
-	}
-
-	// PoW verification if provided
-	powSolved := false
-	if req.PowSolution != nil && h.botDefense != nil {
-		verifyReq := botdefense.VerifyRequest{
-			ChallengeID:  req.PowSolution.ChallengeID,
-			Type:         "pow",
-			Solution:     botdefense.PowSolution{Nonce: req.PowSolution.Nonce},
-			EmailHash:    h.keyBuilder.EmailKey(normalizedEmail),
-			ClientSubnet: middleware.ClientIPFromContext(c),
-		}
-		powResult, _ := h.botDefense.VerifyChallenge(c.Context(), verifyReq)
-		powSolved = powResult.Valid
-		if !powResult.Valid && req.PowSolution != nil {
-			h.log.Warn("pow verification failed", "error", powResult.Error)
-		}
-	}
-
-	// Build baseline signals for risk scoring
-	signals := botdefense.BaselineSignals{
-		TurnstileSuccess:  turnstileVerified, // Actual verification result, not just presence
-		DwellTimeMs:       dwellTimeMs,
-		HoneypotTriggered: c.Locals("honeypotTriggered") != nil,
-		PoWSolved:         powSolved,
-		DisposableDomain:  c.Locals("disposableDomain") != nil,
-		UnseenDomain:      false, // Would need domain allowlist
-		NoPriorSession:    false, // Would need session check
-	}
-
-	// Assess risk if bot defense is available
-	if h.botDefense != nil {
-		riskScore, riskLevel, _ := h.botDefense.AssessRisk(c.Context(), signals)
-		metrics.RecordBotRiskScore("otp_request", float64(riskScore))
-
-		// Handle escalation based on risk level
-		switch riskLevel {
-		case botdefense.RiskLevelCritical:
-			metrics.RecordAuthOTPRequest("blocked")
-			metrics.RecordBotStepUp("critical")
-			h.log.Warn("critical risk level - blocking request", "score", riskScore, "email", h.keyBuilder.EmailLogID(normalizedEmail))
-			return apperr.New(apperr.RATE_LIMITED, "request blocked due to high risk")
-		case botdefense.RiskLevelHigh:
-			metrics.RecordBotStepUp("high")
-			h.log.Warn("high risk level - step-up required", "score", riskScore)
-			return apperr.New(apperr.CHALLENGE_REQUIRED, "additional verification required").WithDetails(fiber.Map{
-				"type":    "webauthn",
-				"message": "Please use your passkey to continue",
-			})
-		case botdefense.RiskLevelMedium:
-			h.log.Info(c.Context(), "medium risk level - increased PoW", "score", riskScore)
-			c.Locals("increasedPoW", true)
-		}
-
-		c.Locals("riskScore", riskScore)
-		c.Locals("riskLevel", string(riskLevel))
 	}
 
 	// Consume the provider-send budget only after request validation,
@@ -463,7 +359,7 @@ func (h *Handler) RequestOTP(c fiber.Ctx) error {
 	}
 
 	resp, err := h.svc.RequestOTP(c.Context(), service.RequestOTPRequest{
-		Email: req.Email,
+		Email: normalizedEmail,
 	})
 	if err != nil {
 		metrics.RecordAuthOTPRequest("internal_error")
@@ -800,7 +696,9 @@ func (h *Handler) Logout(c fiber.Ctx) error {
 
 // @Summary      Recover account
 // @Description  Recover a user account by updating their email and invalidating all sessions.
-//               Requires admin role. The admin must be in the same organization as the target user.
+//
+//	Requires admin role. The admin must be in the same organization as the target user.
+//
 // @Tags         auth
 // @Accept       json
 // @Produce      json
@@ -873,7 +771,16 @@ func (h *Handler) Recovery(c fiber.Ctx) error {
 
 // RegisterRoutes registers auth routes under /api/v1/auth.
 func (h *Handler) RegisterRoutes(auth fiber.Router) {
-	auth.Post("/otp/request", h.RequestOTP)
+	// Content-Type validation applies to all auth routes as a safety net.
+	// Individual handlers still call BindAndValidate for field-level checks.
+	auth.Use(validation.ContentTypeMiddleware())
+
+	auth.Post("/otp/request",
+		h.botDefenseMW.AssessRisk(h.extractOTPRequest),
+		h.botDefenseMW.RequireTurnstile(),
+		h.botDefenseMW.VerifyPoW(),
+		h.botDefenseMW.FinalRiskAssessment(),
+		h.RequestOTP)
 	auth.Post("/otp/verify", h.VerifyOTP)
 	auth.Post("/onboard", h.Onboard)
 	auth.Post("/recovery", rbac.RequireAdmin(h.rbacCfg), h.Recovery)

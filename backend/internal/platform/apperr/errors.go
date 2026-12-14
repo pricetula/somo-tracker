@@ -3,6 +3,7 @@ package apperr
 import (
 	"errors"
 	"fmt"
+	"net/http"
 )
 
 // Code is a stable error code returned to clients.
@@ -23,6 +24,38 @@ const (
 	VALIDATION_FAILED   Code = "validation_failed"
 	SERVICE_UNAVAILABLE Code = "service_unavailable"
 )
+
+// HTTPStatus returns the HTTP status code associated with this error code.
+// Adding a new Code requires updating this method so the mapping is explicit
+// and cannot be silently forgotten.
+func (c Code) HTTPStatus() int {
+	switch c {
+	case INVALID_REQUEST, INVALID_EMAIL:
+		return http.StatusBadRequest
+	case INVALID_TOKEN, UNAUTHENTICATED:
+		return http.StatusUnauthorized
+	case INTERNAL_ERROR:
+		return http.StatusInternalServerError
+	case BAD_GATEWAY:
+		return http.StatusBadGateway
+	case RATE_LIMITED:
+		return http.StatusTooManyRequests
+	case CHALLENGE_REQUIRED:
+		return http.StatusPreconditionRequired
+	case FORBIDDEN:
+		return http.StatusForbidden
+	case NOT_FOUND:
+		return http.StatusNotFound
+	case CONFLICT:
+		return http.StatusConflict
+	case VALIDATION_FAILED:
+		return http.StatusUnprocessableEntity
+	case SERVICE_UNAVAILABLE:
+		return http.StatusServiceUnavailable
+	default:
+		return http.StatusInternalServerError
+	}
+}
 
 // ErrorResponse is the canonical error envelope returned by every non-2xx
 // response. It is the documented OpenAPI shape of an error.

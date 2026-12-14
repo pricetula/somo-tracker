@@ -2,10 +2,14 @@
 package middleware
 
 import (
+	"context"
 	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/redis/go-redis/v9"
 
 	"somotracker/internal/auth/store"
 	"somotracker/internal/platform/apperr"
@@ -13,12 +17,25 @@ import (
 	"somotracker/internal/platform/logger"
 )
 
+// CachedSession is the resolved session data stored in Redis cache.
+type CachedSession struct {
+	UserID         string    `json:"user_id"`
+	OrganizationID string    `json:"organization_id"`
+	SessionType    string    `json:"session_type"`
+	ActiveSchoolID *string   `json:"active_school_id,omitempty"`
+	ExpiresAt      time.Time `json:"expires_at"`
+}
+
+// SessionCacheTTL is how long resolved sessions are cached in Redis.
+const SessionCacheTTL = 5 * time.Minute
+
 // SessionResolver resolves session tokens to user IDs and attaches them to context.
 type SessionResolver struct {
 	store      store.StoreInterface
 	cfg        *config.Config
 	log        *logger.Logger
 	cookieName string
+	redis      *redis.Client
 }
 
 // NewSessionResolver creates a new session resolver middleware.
@@ -31,8 +48,60 @@ func NewSessionResolver(store store.StoreInterface, cfg *config.Config, log *log
 	}
 }
 
+// WithRedis sets the Redis client for session caching. When nil, caching is disabled
+// and every request hits the database.
+func (sr *SessionResolver) WithRedis(redisClient *redis.Client) *SessionResolver {
+	sr.redis = redisClient
+	return sr
+}
+
+// cacheKey returns the Redis key for a session token hash.
+func cacheKey(tokenHash []byte) string {
+	return "session:" + hex.EncodeToString(tokenHash)
+}
+
+// getCachedSession looks up a resolved session in Redis. Returns nil if not found or expired.
+func (sr *SessionResolver) getCachedSession(ctx context.Context, tokenHash []byte) *CachedSession {
+	if sr.redis == nil {
+		return nil
+	}
+	val, err := sr.redis.Get(ctx, cacheKey(tokenHash)).Result()
+	if err == redis.Nil {
+		return nil
+	}
+	if err != nil {
+		sr.log.Error(ctx, err, "session cache lookup failed")
+		return nil
+	}
+	var cached CachedSession
+	if err := json.Unmarshal([]byte(val), &cached); err != nil {
+		sr.log.Error(ctx, err, "session cache unmarshal failed")
+		return nil
+	}
+	if time.Now().After(cached.ExpiresAt) {
+		return nil
+	}
+	return &cached
+}
+
+// setCachedSession stores a resolved session in Redis with a TTL.
+func (sr *SessionResolver) setCachedSession(ctx context.Context, tokenHash []byte, cached *CachedSession) {
+	if sr.redis == nil {
+		return
+	}
+	val, err := json.Marshal(cached)
+	if err != nil {
+		sr.log.Error(ctx, err, "session cache marshal failed")
+		return
+	}
+	if err := sr.redis.Set(ctx, cacheKey(tokenHash), val, SessionCacheTTL).Err(); err != nil {
+		sr.log.Error(ctx, err, "session cache write failed")
+	}
+}
+
 // Resolve returns middleware that resolves the session token from cookie
 // and attaches userID to context if valid.
+// Uses Redis read-through cache when available; falls back to database lookup.
 func (sr *SessionResolver) Resolve() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		// Try to get session token from cookie
@@ -45,6 +114,18 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 		// Hash the token to look up the session
 		tokenHash := HashToken(sessionToken)
 
+		// Try Redis cache first
+		if cached := sr.getCachedSession(c.Context(), tokenHash); cached != nil {
+			c.Locals("userID", cached.UserID)
+			c.Locals("organizationID", cached.OrganizationID)
+			c.Locals("sessionType", cached.SessionType)
+			if cached.ActiveSchoolID != nil {
+				c.Locals("activeSchoolID", *cached.ActiveSchoolID)
+			}
+			return c.Next()
+		}
+
+		// Cache miss — do full database lookup
 		session, err := sr.store.GetSessionByTokenHash(c.Context(), tokenHash)
 		if err != nil {
 			// Invalid session, continue without userID
@@ -116,6 +197,20 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 		if session.ActiveSchoolID.Valid {
 			c.Locals("activeSchoolID", session.ActiveSchoolID.UUID.String())
 		}
+
+		// Populate Redis cache
+		activeSchoolID := (*string)(nil)
+		if session.ActiveSchoolID.Valid {
+			s := session.ActiveSchoolID.UUID.String()
+			activeSchoolID = &s
+		}
+		sr.setCachedSession(c.Context(), tokenHash, &CachedSession{
+			UserID:         session.UserID.String(),
+			OrganizationID: session.OrganizationID.String(),
+			SessionType:    session.SessionType,
+			ActiveSchoolID: activeSchoolID,
+			ExpiresAt:      session.ExpiresAt,
+		})
 
 		return c.Next()
 	}

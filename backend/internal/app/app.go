@@ -132,6 +132,9 @@ func New(cfg *config.Config) (*App, error) {
 	// Versioning middleware: adds Deprecation/Sunset headers for deprecated versions.
 	versioningMiddleware := versioning.NewDeprecationMiddleware(versionRegistry)
 
+	// Wire Redis client into auth service for session cache invalidation
+	authSvc.WithRedis(redisClient.Client)
+
 	// Auth handler
 	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
 		Store: authStore,
@@ -149,8 +152,8 @@ func New(cfg *config.Config) (*App, error) {
 	// Global rate limiter (for all /api/v1/* routes)
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
-	// Session resolution middleware
-	sessionResolver := middleware.NewSessionResolver(authStore, cfg, log)
+	// Session resolution middleware with Redis caching
+	sessionResolver := middleware.NewSessionResolver(authStore, cfg, log).WithRedis(redisClient.Client)
 
 	// Health, readiness, and metrics endpoints
 	healthHdl := health.New(dbPool, redisPinger{client: redisClient})

@@ -44,7 +44,18 @@ Frontend API types are generated from the backend OpenAPI spec (`backend/docs/sw
 - `make generate-check` runs in the pre-push hook and fails if generated frontend types have uncommitted changes — commit them before pushing.
 - Never hand-edit `frontend/src/lib/generated/api.ts` — changes will be overwritten on regeneration.
 
-### Commands
+### Middleware Architecture
+
+Prevent tight coupling and bloat in middleware. Follow these rules:
+
+- **Middleware is transport-layer only.** Pure `fiber.Handler` functions live in `backend/internal/platform/middleware/`. Domain/business logic (risk scoring, challenge issuance, crypto, Redis storage) lives in dedicated packages under `backend/internal/platform/` (e.g., `botdefense/`, `versioning/`, `ratelimit/`), not in middleware.
+- **Never define middleware as a method on a handler.** Do not write `func (h *Handler) someMiddleware() fiber.Handler`. This couples the middleware to that handler's dependencies and prevents reuse. Construct middleware with explicit dependencies via a constructor function (e.g., `NewBotDefenseMiddleware(...)`), like `SessionResolver`.
+- **Avoid coupling middleware to specific request DTOs.** If middleware needs request fields, use a callback/extractor pattern (e.g., `RequestExtractor func(c fiber.Ctx) (...)`) provided by the handler, so the middleware package doesn't import handler types.
+- **Communicate via `c.Locals`, not return values.** Middleware stores results in fiber context locals; handlers read only what they need. This keeps middleware composable and decoupled from downstream handler logic.
+- **Decompose into small, single-responsibility middleware.** One middleware should do one thing (e.g., assess risk, require Turnstile, verify PoW). Compose them on routes rather than building one monolithic middleware that parses, validates, scores, challenges, and blocks.
+- **When adding bot defense (or similar cross-cutting concerns) to a new route, reuse the existing middleware chain** rather than duplicating logic inline in the handler.
+
+## Commands
 
 - Run backend tests with: `cd backend && go test ./...`
 - Run frontend typecheck with: `cd frontend && pnpm typecheck`

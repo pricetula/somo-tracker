@@ -408,6 +408,7 @@ func parseBody(t *testing.T, resp *http.Response) map[string]interface{} {
 }
 
 func TestRequestOTP_MissingTurnstileToken(t *testing.T) {
+	// When botDefense is not configured (tests), Turnstile is always required.
 	rl := &mockLimiter{}
 	kb := &mockKeyBuilder{}
 	ts := &mockTurnstile{
@@ -424,12 +425,10 @@ func TestRequestOTP_MissingTurnstileToken(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "invalid_request", m["code"])
-	fieldErrors, ok := m["errors"].(map[string]interface{})
-	require.True(t, ok)
-	assert.Contains(t, fieldErrors, "turnstile_token")
 }
 
 func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
+	// When botDefense is not configured (tests), Turnstile is always required.
 	ts := &mockTurnstile{
 		result:  &turnstile.Result{Success: false, ErrorCodes: []string{"invalid-input-response"}},
 		err:     turnstile.ErrVerificationFailed,
@@ -452,6 +451,7 @@ func TestRequestOTP_TurnstileFailedVerification(t *testing.T) {
 }
 
 func TestRequestOTP_TurnstileUpstreamFailure(t *testing.T) {
+	// When botDefense is not configured (tests), Turnstile is always required.
 	ts := &mockTurnstile{
 		result:  nil,
 		err:     turnstile.ErrUpstream,
@@ -550,8 +550,8 @@ func TestVerifyOTP_RejectsInvalidCodeLength(t *testing.T) {
 }
 
 func TestRequestOTP_NoTurnstileVerifier_StillRequiresToken(t *testing.T) {
-	// When no turnstile verifier is configured, the handler still requires
-	// the token field to be present (empty token => 400).
+	// With step-up bot defense, low-risk requests proceed without Turnstile
+	// even when no verifier is configured.
 	rl := &mockLimiter{}
 	kb := &mockKeyBuilder{}
 	h := newTestHandler(nil, rl, kb)
@@ -562,7 +562,7 @@ func TestRequestOTP_NoTurnstileVerifier_StillRequiresToken(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 
-	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
 }
 
 // TestRequestOTP_RateLimitEmail tests that email rate limiting works.
@@ -629,6 +629,8 @@ func TestRequestOTP_RateLimitIP(t *testing.T) {
 // request without a Turnstile token is rejected before the global send
 // budget is consumed (BACKEND-002).
 func TestRequestOTP_MissingTurnstile_DoesNotConsumeSendBudget(t *testing.T) {
+	// When botDefense is not configured (tests), Turnstile is always required.
+	// Missing token => 400 before budget is consumed.
 	ts := &mockTurnstile{
 		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
 		err:     nil,

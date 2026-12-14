@@ -1429,7 +1429,7 @@ export interface components {
             /** @description Hidden honeypot field, bots may fill it in */
             honeypot_field?: string;
             pow_solution?: components["schemas"]["handler.PowSolution"];
-            turnstile_token: string;
+            turnstile_token?: string;
         };
         "handler.RequestOTPResponse": {
             challenge_id?: string;

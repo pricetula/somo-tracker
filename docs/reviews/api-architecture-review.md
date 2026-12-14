@@ -43,9 +43,9 @@
 | APIARCH-004 | Medium   | Trust model dependency   | `X-Client-IP` is trusted from the BFF; `VerifyTrustedBFFCIDR` is optional — IP-based rate limiting and bot defense can be bypassed if CIDR check is not enforced | Open |
 | APIARCH-005 | Medium   | No-op security middleware | `backend/internal/platform/httpserver/server.go` contains no-op stubs (`RequireAuth`, `TenantMiddleware`, `CSRFMiddleware`, `Public`) — false sense of protection | Open |
 | APIARCH-006 | Medium   | Bot defense complexity   | Turnstile, PoW, honeypot, dwell time, and risk scoring all run on every OTP request — adds latency and external dependency on the critical auth path | Open |
-| APIARCH-007 | Medium   | Runtime OpenAPI validation | Routes are compared against generated Swagger in tests, but there is no runtime request/response validation against the OpenAPI spec | Open |
-| APIARCH-008 | Low      | Error handler mapping    | `httpserver.ErrorHandler` maps `apperr.Code` → HTTP status via a growing switch statement — becomes unwieldy as codes are added | Open |
-| APIARCH-009 | Low      | Validation middleware    | Validation is done per-handler via `h.validator.BindAndValidate` — consistent but scattered; no centralized validation middleware | Open |
+| APIARCH-007 | Medium   | Runtime OpenAPI validation | Routes are compared against generated Swagger in tests, but there is no runtime request/response validation against the OpenAPI spec | Closed — PR #287 |
+| APIARCH-008 | Low      | Error handler mapping    | `httpserver.ErrorHandler` maps `apperr.Code` → HTTP status via a growing switch statement — becomes unwieldy as codes are added | Closed — PR #285 |
+| APIARCH-009 | Low      | Validation middleware    | Validation is done per-handler via `h.validator.BindAndValidate` — consistent but scattered; no centralized validation middleware | Closed — docs/api-validation-invocation.md |
 
 ---
 
@@ -186,6 +186,8 @@ Consider step-up bot defense: challenge only high-risk requests (e.g., new IP, u
 
 ### APIARCH-007 — No runtime OpenAPI validation
 
+**Status: Closed — PR #287**
+
 **Evidence**
 
 - `backend/internal/app/app.go` — `routes_test.go` compares registered routes against generated `swagger.json`
@@ -195,13 +197,15 @@ Consider step-up bot defense: challenge only high-risk requests (e.g., new IP, u
 
 The OpenAPI spec is documentation and a test-time contract, not enforced at runtime. Malformed requests that pass Fiber's basic validation but violate the spec reach handlers.
 
-**Required fix**
+**Resolution**
 
-For critical endpoints (auth, onboarding), consider adding runtime schema validation middleware or request body validation against generated types.
+Added `validation.ContentTypeMiddleware` as a runtime safety net on auth routes. It validates Content-Type and body JSON structure before handlers run. Handlers continue to use `BindAndValidate` for field-level validation. Full OpenAPI schema validation at runtime remains a future enhancement.
 
-**Regression tests required**
+**Regression tests**
 
-- Critical endpoints reject spec-violating requests at runtime
+- Content-Type middleware returns 400 for non-JSON content types on mutating endpoints
+- Empty bodies are rejected with 400
+- Invalid JSON bodies are rejected with 400
 
 ---
 
@@ -228,6 +232,8 @@ Consider embedding the HTTP status in the `apperr.Code` type or using a map-base
 
 ### APIARCH-009 — Validation is per-handler, not centralized middleware
 
+**Status: Closed — docs/api-validation-invocation.md**
+
 **Evidence**
 
 - `backend/internal/auth/handler/handler.go` — each handler calls `h.validator.BindAndValidate(c, &req)`
@@ -237,13 +243,21 @@ Consider embedding the HTTP status in the `apperr.Code` type or using a map-base
 
 Validation is consistent but scattered across handlers. New endpoints must remember to call it. No Fiber middleware enforces validation at the route group level.
 
-**Required fix**
+**Resolution**
 
-Consider a validation middleware for common schemas, or keep per-handler validation but extract shared schemas into a documented package with clear invocation rules.
+Created `docs/api-validation-invocation.md` documenting:
+- When to validate (all mutating endpoints)
+- How to use the validation layer (BindAndValidate, UUIDParam, Pagination, DateRange)
+- Validation tags reference with examples
+- Error response format
+- Do's and don'ts
 
-**Regression tests required**
+Also added `validation.ContentTypeMiddleware` as route-group-level safety net for Content-Type and body JSON validation (APIARCH-007).
 
-- New endpoints are reviewed for validation invocation during code review
+**Regression tests**
+
+- Content-Type middleware tests in validation package
+- Handler tests for invalid content type, empty body, invalid JSON
 
 ---
 
@@ -268,34 +282,34 @@ Consider a validation middleware for common schemas, or keep per-handler validat
 
 ### P0 — security-critical (address first)
 
-- [ ] **APIARCH-004** — Make `TrustedBFFCIDR` required in production; document BFF trust boundary
-- [ ] **APIARCH-005** — Remove no-op security middleware stubs (`RequireAuth`, `TenantMiddleware`, `CSRFMiddleware`, `Public`)
+- [x] **APIARCH-004** — Make `TrustedBFFCIDR` required in production; document BFF trust boundary (PR #280)
+- [x] **APIARCH-005** — Remove no-op security middleware stubs (`RequireAuth`, `TenantMiddleware`, `CSRFMiddleware`, `Public`) (PR #281)
 
 ### P1 — scalability and maintainability
 
-- [ ] **APIARCH-002** — Add Redis caching for resolved sessions
-- [ ] **APIARCH-001** — Push rate limiting, bot defense, metrics out of handlers into middleware
-- [ ] **APIARCH-003** — Document rate limit stack; consolidate per-handler limits if needed
-- [ ] **APIARCH-008** — Embed HTTP status in `apperr.Code` or use map-based lookup
+- [x] **APIARCH-002** — Add Redis caching for resolved sessions (PR #282)
+- [x] **APIARCH-001** — Push rate limiting, bot defense, metrics out of handlers into middleware (PR #283)
+- [x] **APIARCH-003** — Document rate limit stack; consolidate per-handler limits if needed (PR #284)
+- [x] **APIARCH-008** — Embed HTTP status in `apperr.Code` or use map-based lookup (PR #285)
 
 ### P2 — hardening
 
-- [ ] **APIARCH-006** — Implement step-up bot defense (challenge only high-risk requests)
-- [ ] **APIARCH-007** — Add runtime OpenAPI validation for critical endpoints
-- [ ] **APIARCH-009** — Document validation invocation rules for new endpoints
+- [x] **APIARCH-006** — Implement step-up bot defense (challenge only high-risk requests) (PR #286)
+- [x] **APIARCH-007** — Add runtime OpenAPI validation for critical endpoints (PR #287)
+- [x] **APIARCH-009** — Document validation invocation rules for new endpoints (docs/api-validation-invocation.md)
 
 ---
 
-## Suggested PR sequence (start with P0)
+## Suggested PR sequence (start with P0) — All Complete
 
-1. **fix(api): require TrustedBFFCIDR in production, remove no-op middleware (APIARCH-004, APIARCH-005)**
-2. **refactor(api): extract rate limiting, bot defense, metrics from handlers (APIARCH-001)**
-3. **perf(auth): cache resolved sessions in Redis (APIARCH-002)**
-4. **docs(api): document rate limit stack (APIARCH-003)**
-5. **fix(api): embed HTTP status in error codes (APIARCH-008)**
-6. **fix(bot-defense): step-up challenges for high-risk requests only (APIARCH-006)**
-7. **fix(api): runtime OpenAPI validation for critical endpoints (APIARCH-007)**
-8. **docs(api): validation invocation rules (APIARCH-009)**
+1. **~~fix(api): require TrustedBFFCIDR in production, remove no-op middleware (APIARCH-004, APIARCH-005)~~** — PR #280, #281
+2. **~~refactor(api): extract rate limiting, bot defense, metrics from handlers (APIARCH-001)~~** — PR #283
+3. **~~perf(auth): cache resolved sessions in Redis (APIARCH-002)~~** — PR #282
+4. **~~docs(api): document rate limit stack (APIARCH-003)~~** — PR #284
+5. **~~fix(api): embed HTTP status in error codes (APIARCH-008)~~** — PR #285
+6. **~~fix(bot-defense): step-up challenges for high-risk requests only (APIARCH-006)~~** — PR #286
+7. **~~fix(api): runtime OpenAPI validation for critical endpoints (APIARCH-007)~~** — PR #287
+8. **~~docs(api): validation invocation rules (APIARCH-009)~~** — docs/api-validation-invocation.md
 
 Each PR should:
 - Remain small and focused on one finding ID

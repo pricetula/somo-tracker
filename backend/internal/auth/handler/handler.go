@@ -940,6 +940,10 @@ func (h *Handler) Recovery(c fiber.Ctx) error {
 
 // RegisterRoutes registers auth routes under /api/v1/auth.
 func (h *Handler) RegisterRoutes(auth fiber.Router) {
+	// Content-Type validation applies to all auth routes as a safety net.
+	// Individual handlers still call BindAndValidate for field-level checks.
+	auth.Use(validation.ContentTypeMiddleware())
+
 	auth.Post("/otp/request", h.botDefenseMiddleware(), h.RequestOTP)
 	auth.Post("/otp/verify", h.VerifyOTP)
 	auth.Post("/onboard", h.Onboard)

@@ -177,3 +177,55 @@ func (q *Queries) UpdateAcademicYear(ctx context.Context, arg UpdateAcademicYear
 	)
 	return err
 }
+
+const upsertAcademicYear = `-- name: UpsertAcademicYear :one
+INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (school_id, year_label) DO UPDATE SET
+  start_date = EXCLUDED.start_date,
+  end_date = EXCLUDED.end_date,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id, school_id, year_label, start_date, end_date, is_active, created_at, updated_at
+`
+
+type UpsertAcademicYearParams struct {
+	SchoolID  uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+}
+
+type UpsertAcademicYearRow struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) UpsertAcademicYear(ctx context.Context, arg UpsertAcademicYearParams) (UpsertAcademicYearRow, error) {
+	row := q.db.QueryRowContext(ctx, upsertAcademicYear,
+		arg.SchoolID,
+		arg.YearLabel,
+		arg.StartDate,
+		arg.EndDate,
+		arg.IsActive,
+	)
+	var i UpsertAcademicYearRow
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.YearLabel,
+		&i.StartDate,
+		&i.EndDate,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

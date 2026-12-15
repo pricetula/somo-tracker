@@ -24,6 +24,8 @@ import (
 	"somotracker/internal/platform/ratelimit"
 	"somotracker/internal/platform/turnstile"
 	"somotracker/internal/platform/validation"
+	schoolsSvc "somotracker/internal/schools/service"
+	schoolsSvcGen "somotracker/internal/schools/store/gen"
 )
 
 // mockResult implements sql.Result for testing MarkChallengeUsed.
@@ -199,6 +201,28 @@ func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, a
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 
+// mockSchoolsSvc implements schoolsSvc.ServiceInterface for handler tests.
+type mockSchoolsSvc struct{}
+
+func (m *mockSchoolsSvc) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (*schoolsSvcGen.School, error) {
+	return &schoolsSvcGen.School{ID: uuid.New()}, nil
+}
+
+func (m *mockSchoolsSvc) CreateSchoolWithTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (*schoolsSvcGen.School, error) {
+	return &schoolsSvcGen.School{ID: uuid.New()}, nil
+}
+
+func (m *mockSchoolsSvc) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	return nil
+}
+
+func (m *mockSchoolsSvc) SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	return nil
+}
+
+// Ensure mockSchoolsSvc satisfies schoolsSvc.ServiceInterface.
+var _ schoolsSvc.ServiceInterface = (*mockSchoolsSvc)(nil)
+
 // mockTurnstile implements turnstile.Verifier for testing.
 type mockTurnstile struct {
 	result  *turnstile.Result
@@ -362,7 +386,7 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 	}
 	log := logger.New("info")
 
-	svc := service.New(&mockStore{}, &mockCodeSender{}, nil, nil, cfg, log)
+	svc := service.New(&mockStore{}, &mockCodeSender{}, nil, nil, cfg, log, &mockSchoolsSvc{})
 
 	// Bot defense middleware (nil botDefense is handled gracefully by middleware).
 	botDefenseMW := botdefense.NewBotDefenseMiddleware(

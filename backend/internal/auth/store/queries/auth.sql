@@ -125,11 +125,6 @@ INSERT INTO sessions (token_hash, user_id, organization_id, active_school_id, se
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, token_hash, user_id, organization_id, active_school_id, session_type, created_at, last_seen_at, expires_at, revoked_at, revocation_reason;
 
--- name: CreateSchool :one
-INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
-VALUES ($1, $2, $3, $4, 'ACTIVE')
-RETURNING id, organization_id, name, country_id, education_system_id, status, created_at, updated_at, deleted_at;
-
 -- name: GetSchoolsByUser :many
 -- Bounded to two rows: callers only need to distinguish zero, one, or many schools.
 SELECT s.id, s.organization_id, s.name, s.status, s.created_at, s.updated_at, s.deleted_at
@@ -143,25 +138,3 @@ LIMIT 2;
 SELECT us.id, us.organization_id, us.user_id, us.school_id, us.role, us.status, us.created_at, us.revoked_at
 FROM user_schools us
 WHERE us.user_id = $1 AND us.school_id = $2 AND us.status = 'ACTIVE' AND us.revoked_at IS NULL;
-
--- name: GetSchoolByID :one
-SELECT s.id, s.organization_id, s.name, s.country_id, s.education_system_id,
-       s.school_type, s.language_of_instruction, s.registration_number,
-       s.status, s.created_at, s.updated_at, s.deleted_at
-FROM schools s
-WHERE s.id = $1 AND s.deleted_at IS NULL;
-
--- name: ListEducationSystemLevels :many
-SELECT el.id, el.education_system_id, el.id AS education_level_id, el.year_count, el.created_at,
-       el.id AS education_level_id__1, el.name AS level_name, el.sort_order, el.created_at AS level_created_at
-FROM education_levels el
-WHERE el.education_system_id = $1
-ORDER BY el.sort_order;
-
--- name: ListEducationSystemSubjects :many
-SELECT s.id, s.education_system_id, s.education_level_id, s.code, s.name, s.is_compulsory_default, s.created_at,
-       el.id AS education_level_id__1, el.name AS level_name, el.sort_order
-FROM subjects s
-JOIN education_levels el ON el.id = s.education_level_id
-WHERE s.education_system_id = $1
-ORDER BY el.sort_order, s.code;

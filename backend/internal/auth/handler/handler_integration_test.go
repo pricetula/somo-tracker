@@ -24,16 +24,27 @@ import (
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
-	"somotracker/internal/platform/botdefense"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/crypto"
 	"somotracker/internal/platform/db"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
+	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
-	"somotracker/internal/platform/validation"
+	schoolsSvc "somotracker/internal/schools/service"
+	schoolsStore "somotracker/internal/schools/store"
+	schoolsStoreGen "somotracker/internal/schools/store/gen"
+	systemsSvc "somotracker/internal/systems/service"
+	systemsStore "somotracker/internal/systems/store"
+	systemsStoreGen "somotracker/internal/systems/store/gen"
+	termsSvc "somotracker/internal/terms/service"
+	termsStore "somotracker/internal/terms/store"
+	termsStoreGen "somotracker/internal/terms/store/gen"
+	yearsSvc "somotracker/internal/years/service"
+	yearsStore "somotracker/internal/years/store"
+	yearsStoreGen "somotracker/internal/years/store/gen"
 )
 
 // recordingCodeSender implements brevo.CodeSender and records the last
@@ -176,55 +187,55 @@ func setupAuthIntegrationTest(t *testing.T) (context.Context, *db.Pool, *redis.C
 
 	// --- Config ---
 	cfg := &config.Config{
-		AppEnv:                        "development",
-		LogLevel:                      "debug",
-		ServerPort:                    "3030",
-		DatabaseURL:                   pgDSN,
-		RedisURL:                      redisURL,
-		SessionCookieName:             "session",
-		BrevoAPIKey:                   "test-brevo-key",
-		BrevoSenderEmail:              "noreply@somotracker.com",
-		BrevoSenderName:               "Somotracker",
-		EmailHMACKey:                  "test-hmac-key-32-bytes-long!!",
-		CORSOrigins:                   "*",
-		BodyLimitMB:                   1,
-		ReadTimeoutSeconds:            30,
-		WriteTimeoutSeconds:           30,
-		IdleTimeoutSeconds:            120,
-		DefaultPageSize:               20,
-		MaxPageSize:                   100,
-		MaxBatchSize:                  100,
-		RateLimitOTPRequestEmail:      100,
-		RateLimitOTPRequestIP:         100,
-		RateLimitOTPSendBudgetPerDay:  1000,
+		AppEnv:                            "development",
+		LogLevel:                          "debug",
+		ServerPort:                        "3030",
+		DatabaseURL:                       pgDSN,
+		RedisURL:                          redisURL,
+		SessionCookieName:                 "session",
+		BrevoAPIKey:                       "test-brevo-key",
+		BrevoSenderEmail:                  "noreply@somotracker.com",
+		BrevoSenderName:                   "Somotracker",
+		EmailHMACKey:                      "test-hmac-key-32-bytes-long!!",
+		CORSOrigins:                       "*",
+		BodyLimitMB:                       1,
+		ReadTimeoutSeconds:                30,
+		WriteTimeoutSeconds:               30,
+		IdleTimeoutSeconds:                120,
+		DefaultPageSize:                   20,
+		MaxPageSize:                       100,
+		MaxBatchSize:                      100,
+		RateLimitOTPRequestEmail:          100,
+		RateLimitOTPRequestIP:             100,
+		RateLimitOTPSendBudgetPerDay:      1000,
 		RateLimitOTPDomainVelocityPerHour: 100,
-		OTPVerifyMaxAttemptsPerChallenge: 5,
-		RateLimitOTPVerifyEmailPerDay:   100,
-		RateLimitOTPVerifyIPPerMin:      100,
-		POWSecret:                     "test-pow-secret-32-bytes-long!!",
-		POWBaseDifficulty:             4,
-		POWChallengeTTLSeconds:        120,
-		BotRiskStepUpThreshold:        50,
-		BotRiskBlockThreshold:         85,
-		BotRiskCriticalThreshold:      95,
-		BFFDwellCookieName:            "__Host-dwell_ts",
-		BFFDwellSubHumanMS:            800,
-		BFFDwellStaleMS:               14400000,
-		BotHoneypotFieldPrefix:        "hp_",
-		RateLimitCriticalBudgetPct:    90,
-		RateLimitOnboardUserPerMin:    5,
-		RateLimitOnboardUserPerDay:    20,
-		RateLimitOnboardIPPerMin:      50,
-		RateLimitSessionUserPerMin:    30,
-		RateLimitSessionIPPerMin:      100,
-		RateLimitGlobalUserPerMin:     300,
-		RateLimitGlobalIPPerMin:       600,
-		RateLimitKeyHMACSecret:        "test-hmac-secret-32-bytes-long!!",
-		BFFServiceSecret:              "test-bff-secret-32-bytes-long!!",
-		TrustedProxyHops:              1,
-		TurnstileSecretKey:            "", // nil verifier: token required but not verified
-		TurnstileExpectedHost:         "example.com",
-		TurnstileSiteKey:              "test-site-key",
+		OTPVerifyMaxAttemptsPerChallenge:  5,
+		RateLimitOTPVerifyEmailPerDay:     100,
+		RateLimitOTPVerifyIPPerMin:        100,
+		POWSecret:                         "test-pow-secret-32-bytes-long!!",
+		POWBaseDifficulty:                 4,
+		POWChallengeTTLSeconds:            120,
+		BotRiskStepUpThreshold:            50,
+		BotRiskBlockThreshold:             85,
+		BotRiskCriticalThreshold:          95,
+		BFFDwellCookieName:                "__Host-dwell_ts",
+		BFFDwellSubHumanMS:                800,
+		BFFDwellStaleMS:                   14400000,
+		BotHoneypotFieldPrefix:            "hp_",
+		RateLimitCriticalBudgetPct:        90,
+		RateLimitOnboardUserPerMin:        5,
+		RateLimitOnboardUserPerDay:        20,
+		RateLimitOnboardIPPerMin:          50,
+		RateLimitSessionUserPerMin:        30,
+		RateLimitSessionIPPerMin:          100,
+		RateLimitGlobalUserPerMin:         300,
+		RateLimitGlobalIPPerMin:           600,
+		RateLimitKeyHMACSecret:            "test-hmac-secret-32-bytes-long!!",
+		BFFServiceSecret:                  "test-bff-secret-32-bytes-long!!",
+		TrustedProxyHops:                  1,
+		TurnstileSecretKey:                "", // nil verifier: token required but not verified
+		TurnstileExpectedHost:             "example.com",
+		TurnstileSiteKey:                  "test-site-key",
 	}
 
 	return ctx, pool, redisClient, cfg
@@ -251,42 +262,23 @@ func buildAuthHandler(t *testing.T, ctx context.Context, pool *db.Pool, redisCli
 	// which we don't run in this test. We decrypt the payload directly.
 	codeSender := &recordingCodeSender{}
 
-	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, logger.Default())
+	// Real schools service, so onboarding creates a school through the
+	// schools domain and seeds its configuration.
+	systemsSvcInst := systemsSvc.New(systemsStore.New(systemsStoreGen.New(pool.StdlibDB)), cfg, logger.Default())
+	yearsSvcInst := yearsSvc.New(yearsStore.New(yearsStoreGen.New(pool.StdlibDB)), cfg, logger.Default())
+	termsSvcInst := termsSvc.New(termsStore.New(termsStoreGen.New(pool.StdlibDB)), cfg, logger.Default())
+	schoolsStoreInst := schoolsStore.New(schoolsStoreGen.New(pool.StdlibDB), pool)
+	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, systemsSvcInst, yearsSvcInst, termsSvcInst, cfg, logger.Default())
 
-	// Bot defense manager backed by real Redis.
-	botDefense := botdefense.NewBotDefenseManagerWithSiteKey(
-		redisClient,
-		cfg.POWSecret,
-		cfg.POWBaseDifficulty,
-		cfg.POWChallengeTTLSeconds,
-		nil, // turnstile verifier (nil: disabled for test)
-		cfg.TurnstileSiteKey,
-		cfg.BFFDwellCookieName,
-		cfg.RateLimitKeyHMACSecret,
-		cfg.BFFDwellSubHumanMS,
-		cfg.BFFDwellStaleMS,
-		cfg.BotHoneypotFieldPrefix,
-		cfg.BotRiskStepUpThreshold,
-		cfg.BotRiskBlockThreshold,
-		cfg.BotRiskCriticalThreshold,
-		cfg.RateLimitCriticalBudgetPct,
-		keyBuilder,
-		cfg.RateLimitOTPSendBudgetPerDay,
-	)
+	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, logger.Default(), schoolsSvcInst)
 
-	h := &Handler{
-		svc:                  authSvc,
-		cfg:                  cfg,
-		log:                  logger.Default(),
-		turnstile:            nil, // nil: token required but not verified
-		rateLimiter:          rateLimiter,
-		keyBuilder:           keyBuilder,
-		botDefense:           botDefense,
-		validator:            validation.New(),
-		sessionCookieName:    cfg.SessionCookieName,
-		onboardingCookieName: "needs_onboarding",
-	}
-	return h
+	// Build the handler through its constructor so the full middleware wiring
+	// (bot defense, rate limiting, validation) is exercised. Turnstile is
+	// disabled because cfg.TurnstileSecretKey is empty, so the nil verifier
+	// path is used and no Cloudflare call is made.
+	return New(authSvc, cfg, logger.Default(), rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
+		Log: logger.Default(),
+	})
 }
 
 // setupAuthApp mounts the auth routes on a fiber app for testing.
@@ -331,12 +323,12 @@ func decryptOutboxCode(t *testing.T, ctx context.Context, stdlibDB *sql.DB, chal
 // TestAuthOTPFlow_Success verifies the full end-to-end OTP flow against real
 // Postgres 18 and Redis:
 //
-//   1. POST /api/v1/auth/otp/request creates a login_challenge + email_outbox
-//   2. The outbox payload is encrypted (never plaintext)
-//   3. Decrypting the payload yields the 6-digit OTP code
-//   4. POST /api/v1/auth/otp/verify with the code succeeds
-//   5. A session cookie is set
-//   6. GET /api/v1/auth/session returns authenticated: true
+//  1. POST /api/v1/auth/otp/request creates a login_challenge + email_outbox
+//  2. The outbox payload is encrypted (never plaintext)
+//  3. Decrypting the payload yields the 6-digit OTP code
+//  4. POST /api/v1/auth/otp/verify with the code succeeds
+//  5. A session cookie is set
+//  6. GET /api/v1/auth/session returns authenticated: true
 func TestAuthOTPFlow_Success(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")
@@ -480,12 +472,12 @@ func TestAuthOTPFlow_InvalidChallengeFails(t *testing.T) {
 
 // TestAuthOnboard_Success verifies the full onboarding flow for a new user:
 //
-//   1. POST /api/v1/auth/otp/request creates a login_challenge + email_outbox
-//   2. Decrypt the outbox payload to recover the OTP code
-//   3. POST /api/v1/auth/otp/verify issues a temporary session (needs_onboarding=true)
-//   4. POST /api/v1/auth/onboard upgrades the session to full, creates the school,
-//      updates org/user names, clears the onboarding cookie
-//   5. GET /api/v1/auth/session reports authenticated with session_type=full
+//  1. POST /api/v1/auth/otp/request creates a login_challenge + email_outbox
+//  2. Decrypt the outbox payload to recover the OTP code
+//  3. POST /api/v1/auth/otp/verify issues a temporary session (needs_onboarding=true)
+//  4. POST /api/v1/auth/onboard upgrades the session to full, creates the school,
+//     updates org/user names, clears the onboarding cookie
+//  5. GET /api/v1/auth/session reports authenticated with session_type=full
 func TestAuthOnboard_Success(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")

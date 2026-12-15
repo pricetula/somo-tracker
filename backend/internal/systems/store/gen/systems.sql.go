@@ -52,6 +52,33 @@ func (q *Queries) GetEducationSystem(ctx context.Context, id uuid.UUID) (GetEduc
 	return i, err
 }
 
+const getEducationSystemDefaultGradingScale = `-- name: GetEducationSystemDefaultGradingScale :one
+SELECT gs.id, gs.education_system_id, gs.name, gs.is_default
+FROM grading_scales gs
+WHERE gs.education_system_id = $1 AND gs.school_id IS NULL
+ORDER BY gs.is_default DESC, gs.name
+LIMIT 1
+`
+
+type GetEducationSystemDefaultGradingScaleRow struct {
+	ID                uuid.UUID
+	EducationSystemID uuid.UUID
+	Name              string
+	IsDefault         bool
+}
+
+func (q *Queries) GetEducationSystemDefaultGradingScale(ctx context.Context, educationSystemID uuid.UUID) (GetEducationSystemDefaultGradingScaleRow, error) {
+	row := q.db.QueryRowContext(ctx, getEducationSystemDefaultGradingScale, educationSystemID)
+	var i GetEducationSystemDefaultGradingScaleRow
+	err := row.Scan(
+		&i.ID,
+		&i.EducationSystemID,
+		&i.Name,
+		&i.IsDefault,
+	)
+	return i, err
+}
+
 const listEducationSystemGradingBands = `-- name: ListEducationSystemGradingBands :many
 SELECT gb.id, gb.grading_scale_id, gb.grade, gb.scale_type, gb.rubric_level, gb.min_score, gb.max_score, gb.sort_order, gb.created_at,
        gs.id AS grading_scale_id__1, gs.name AS scale_name, gs.is_default
@@ -268,6 +295,47 @@ func (q *Queries) ListEducationSystems(ctx context.Context, arg ListEducationSys
 			&i.CountryCode,
 			&i.CountryCreatedAt,
 			&i.CountryUpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGradingBandsByScale = `-- name: ListGradingBandsByScale :many
+SELECT gb.id, gb.grading_scale_id, gb.grade, gb.scale_type, gb.rubric_level,
+       gb.min_score, gb.max_score, gb.sort_order, gb.created_at
+FROM grading_bands gb
+WHERE gb.grading_scale_id = $1
+ORDER BY gb.sort_order
+`
+
+func (q *Queries) ListGradingBandsByScale(ctx context.Context, gradingScaleID uuid.UUID) ([]GradingBand, error) {
+	rows, err := q.db.QueryContext(ctx, listGradingBandsByScale, gradingScaleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GradingBand
+	for rows.Next() {
+		var i GradingBand
+		if err := rows.Scan(
+			&i.ID,
+			&i.GradingScaleID,
+			&i.Grade,
+			&i.ScaleType,
+			&i.RubricLevel,
+			&i.MinScore,
+			&i.MaxScore,
+			&i.SortOrder,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

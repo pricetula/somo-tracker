@@ -9,6 +9,7 @@ import (
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/systems/store"
+	storegen "somotracker/internal/systems/store/gen"
 )
 
 // Service handles education system business logic.
@@ -194,4 +195,26 @@ func (s *Service) GetEducationSystem(ctx context.Context, systemID uuid.UUID) (E
 	}
 
 	return resp, nil
+}
+
+// ListEducationSystemLevels returns all levels for an education system.
+func (s *Service) ListEducationSystemLevels(ctx context.Context, educationSystemID uuid.UUID) ([]storegen.ListEducationSystemLevelsRow, error) {
+	return s.store.ListEducationSystemLevels(ctx, educationSystemID)
+}
+
+// ListEducationSystemSubjects returns all subjects for an education system.
+func (s *Service) ListEducationSystemSubjects(ctx context.Context, educationSystemID uuid.UUID) ([]storegen.ListEducationSystemSubjectsRow, error) {
+	return s.store.ListEducationSystemSubjects(ctx, educationSystemID)
+}
+
+// GetEducationSystemDefaultGradingScale returns the default grading scale
+// defined at the education-system level. It returns sql.ErrNoRows when the
+// system has no such scale.
+func (s *Service) GetEducationSystemDefaultGradingScale(ctx context.Context, educationSystemID uuid.UUID) (*storegen.GetEducationSystemDefaultGradingScaleRow, error) {
+	return s.store.GetEducationSystemDefaultGradingScale(ctx, educationSystemID)
+}
+
+// ListGradingBandsByScale returns all grading bands belonging to a grading scale.
+func (s *Service) ListGradingBandsByScale(ctx context.Context, scaleID uuid.UUID) ([]storegen.GradingBand, error) {
+	return s.store.ListGradingBandsByScale(ctx, scaleID)
 }

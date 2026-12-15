@@ -3,14 +3,15 @@ package service
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/years/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/years/store"
+	storegen "somotracker/internal/years/store/gen"
 )
 
 // Service handles academic year business logic.
@@ -119,4 +120,27 @@ func (s *Service) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.
 // GetAcademicYearByID returns an academic year by ID (for cross-package use).
 func (s *Service) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error) {
 	return s.store.GetAcademicYearByID(ctx, yearID)
+}
+
+// EnsureDefaultAcademicYear creates the school's default academic year for
+// the given calendar year if it does not exist yet, and returns its ID. It is
+// idempotent, so it can be re-run safely.
+//
+// When tx is non-nil the write runs inside that transaction, which keeps it
+// atomic with the rest of the onboarding mutations.
+func (s *Service) EnsureDefaultAcademicYear(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, year time.Time) (uuid.UUID, error) {
+	yearLabel := fmt.Sprintf("%d-%d", year.Year(), year.Year()+1)
+	startDate := time.Date(year.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	endDate := time.Date(year.Year()+1, 12, 31, 0, 0, 0, 0, time.UTC)
+
+	store := s.store
+	if tx != nil {
+		store = s.store.WithTx(tx)
+	}
+
+	academicYear, err := store.UpsertAcademicYear(ctx, schoolID, yearLabel, startDate, endDate, true)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return academicYear.ID, nil
 }

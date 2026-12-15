@@ -21,3 +21,12 @@ SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
        ay.is_active, ay.created_at, ay.updated_at
 FROM academic_years ay
 WHERE ay.id = $1 AND ay.deleted_at IS NULL;
+
+-- name: UpsertAcademicTerm :one
+INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (school_id, academic_year_id, sort_order) DO UPDATE SET
+  term_name = EXCLUDED.term_name,
+  start_date = EXCLUDED.start_date,
+  end_date = EXCLUDED.end_date
+RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort_order, created_at;

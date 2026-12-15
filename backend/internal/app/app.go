@@ -16,7 +16,7 @@ import (
 	"somotracker/internal/auth/handler"
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
-	storegen "somotracker/internal/auth/store/gen"
+	authStoreGen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/backup"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/cleanup"
@@ -36,18 +36,23 @@ import (
 	countriesHdl "somotracker/internal/countries/handler"
 	countriesSvc "somotracker/internal/countries/service"
 	countriesStore "somotracker/internal/countries/store"
+	countriesStoreGen "somotracker/internal/countries/store/gen"
 	schoolsHdl "somotracker/internal/schools/handler"
 	schoolsSvc "somotracker/internal/schools/service"
 	schoolsStore "somotracker/internal/schools/store"
+	schoolsStoreGen "somotracker/internal/schools/store/gen"
 	systemsHdl "somotracker/internal/systems/handler"
 	systemsSvc "somotracker/internal/systems/service"
 	systemsStore "somotracker/internal/systems/store"
+	systemsStoreGen "somotracker/internal/systems/store/gen"
 	termsHdl "somotracker/internal/terms/handler"
 	termsSvc "somotracker/internal/terms/service"
 	termsStore "somotracker/internal/terms/store"
+	termsStoreGen "somotracker/internal/terms/store/gen"
 	yearsHdl "somotracker/internal/years/handler"
 	yearsSvc "somotracker/internal/years/service"
 	yearsStore "somotracker/internal/years/store"
+	yearsStoreGen "somotracker/internal/years/store/gen"
 )
 
 // App is the HTTP API composition root.
@@ -76,6 +81,40 @@ type App struct {
 	healthHdl            *health.Handler
 	versionRegistry      *versioning.Registry
 	versioningMiddleware *versioning.DeprecationMiddleware
+}
+
+// rbacSchoolStore adapts schoolsStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacSchoolStore struct {
+	store schoolsStore.StoreInterface
+}
+
+func (s *rbacSchoolStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:  us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacAuthStore adapts authStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacAuthStore struct {
+	store store.StoreInterface
+}
+
+func (s *rbacAuthStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:  us.Role,
+		Status: us.Status,
+	}, nil
 }
 
 // New creates the API app with manual DI.
@@ -116,10 +155,15 @@ func New(cfg *config.Config) (*App, error) {
 	codeSender := brevo.New(cfg.BrevoAPIKey, cfg.BrevoSenderEmail, cfg.BrevoSenderName)
 
 	// SQL queries (sqlc uses stdlib DBTX interface)
-	queries := storegen.New(dbPool.StdlibDB)
+	authQueries := authStoreGen.New(dbPool.StdlibDB)
+	countriesQueries := countriesStoreGen.New(dbPool.StdlibDB)
+	systemsQueries := systemsStoreGen.New(dbPool.StdlibDB)
+	schoolsQueries := schoolsStoreGen.New(dbPool.StdlibDB)
+	termsQueries := termsStoreGen.New(dbPool.StdlibDB)
+	yearsQueries := yearsStoreGen.New(dbPool.StdlibDB)
 
 	// Auth store
-	authStore := store.New(queries, dbPool)
+	authStore := store.New(authQueries, dbPool)
 
 	// Rate limiter (Redis-backed sliding window with in-memory fallback)
 	rateLimitStore := ratelimit.NewRedisStore(redisClient)
@@ -157,41 +201,41 @@ func New(cfg *config.Config) (*App, error) {
 
 	// Auth handler
 	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
-		Store: authStore,
+		Store: &rbacAuthStore{store: authStore},
 		Log:   log,
 	})
 
 	// Countries store, service, handler
-	countriesStoreInst := countriesStore.New(queries)
+	countriesStoreInst := countriesStore.New(countriesQueries)
 	countriesSvcInst := countriesSvc.New(countriesStoreInst, cfg, log)
 	countriesHdlInst := countriesHdl.New(countriesSvcInst, cfg, log)
 
 	// Schools store, service, handler
-	schoolsStoreInst := schoolsStore.New(queries)
+	schoolsStoreInst := schoolsStore.New(schoolsQueries)
 	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, cfg, log)
 	schoolsHdlInst := schoolsHdl.New(schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
-		Store: schoolsStoreInst,
+		Store: &rbacSchoolStore{store: schoolsStoreInst},
 		Log:   log,
 	})
 
 	// Systems store, service, handler
-	systemsStoreInst := systemsStore.New(queries)
+	systemsStoreInst := systemsStore.New(systemsQueries)
 	systemsSvcInst := systemsSvc.New(systemsStoreInst, cfg, log)
 	systemsHdlInst := systemsHdl.New(systemsSvcInst, cfg, log)
 
 	// Terms store, service, handler (depends on schools service for access checks)
-	termsStoreInst := termsStore.New(queries)
+	termsStoreInst := termsStore.New(termsQueries)
 	termsSvcInst := termsSvc.New(termsStoreInst, cfg, log)
 	termsHdlInst := termsHdl.New(termsSvcInst, schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
-		Store: schoolsStoreInst,
+		Store: &rbacSchoolStore{store: schoolsStoreInst},
 		Log:   log,
 	})
 
 	// Years store, service, handler (depends on schools service for access checks)
-	yearsStoreInst := yearsStore.New(queries)
+	yearsStoreInst := yearsStore.New(yearsQueries)
 	yearsSvcInst := yearsSvc.New(yearsStoreInst, cfg, log)
 	yearsHdlInst := yearsHdl.New(yearsSvcInst, schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
-		Store: schoolsStoreInst,
+		Store: &rbacSchoolStore{store: schoolsStoreInst},
 		Log:   log,
 	})
 

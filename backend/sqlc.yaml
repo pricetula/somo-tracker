@@ -7,3 +7,43 @@ sql:
       go:
         out: "internal/auth/store/gen"
         package: "store"
+
+  - engine: postgresql
+    queries: "internal/countries/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/countries/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/systems/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/systems/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/schools/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/schools/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/years/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/years/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/terms/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/terms/store/gen"
+        package: "store"

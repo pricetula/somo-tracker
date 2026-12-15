@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/auth/store/gen"
+	storegen "somotracker/internal/years/store/gen"
 )
 
 // StoreInterface defines the methods the years service needs from the store.

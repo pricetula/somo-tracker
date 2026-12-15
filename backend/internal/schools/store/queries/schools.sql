@@ -1,0 +1,81 @@
+-- name: ListSchoolsByUser :many
+SELECT s.id, s.organization_id, s.name, s.status, s.created_at, s.updated_at, s.deleted_at
+FROM schools s
+JOIN user_schools us ON us.school_id = s.id AND us.organization_id = s.organization_id
+WHERE us.user_id = $1 AND us.status = 'ACTIVE' AND s.deleted_at IS NULL
+ORDER BY s.name
+LIMIT $2 OFFSET $3;
+
+-- name: GetUserSchoolByID :one
+SELECT us.id, us.organization_id, us.user_id, us.school_id, us.role, us.status, us.created_at, us.revoked_at
+FROM user_schools us
+WHERE us.user_id = $1 AND us.school_id = $2 AND us.status = 'ACTIVE' AND us.revoked_at IS NULL;
+
+-- name: GetSchoolByID :one
+SELECT s.id, s.organization_id, s.name, s.country_id, s.education_system_id,
+       s.school_type, s.language_of_instruction, s.registration_number,
+       s.status, s.created_at, s.updated_at, s.deleted_at
+FROM schools s
+WHERE s.id = $1 AND s.deleted_at IS NULL;
+
+-- name: UpdateSchool :exec
+UPDATE schools
+SET name = $2,
+    school_type = $3,
+    language_of_instruction = $4,
+    updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: GetSchoolGradingScale :one
+SELECT sgs.id, sgs.school_id, sgs.education_system_id, sgs.name,
+       sgs.is_default, sgs.is_active, sgs.created_at, sgs.updated_at
+FROM school_grading_scales sgs
+WHERE sgs.school_id = $1 AND sgs.is_active = TRUE
+LIMIT 1;
+
+-- name: ListSchoolGradingBands :many
+SELECT sgb.id, sgb.school_grading_scale_id, sgb.grade, sgb.scale_type,
+       sgb.rubric_level, sgb.min_score, sgb.max_score, sgb.sort_order,
+       sgb.created_at, sgb.updated_at
+FROM school_grading_bands sgb
+JOIN school_grading_scales sgs ON sgs.id = sgb.school_grading_scale_id
+WHERE sgs.school_id = $1 AND sgs.is_active = TRUE
+ORDER BY sgb.sort_order;
+
+-- name: UpsertSchoolGradingScale :one
+INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (school_id, name) DO UPDATE SET
+  is_default = EXCLUDED.is_default,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id, school_id, education_system_id, name, is_default, is_active, created_at, updated_at;
+
+-- name: UpsertSchoolGradingBand :one
+INSERT INTO school_grading_bands (school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (school_grading_scale_id, grade) DO UPDATE SET
+  scale_type = EXCLUDED.scale_type,
+  rubric_level = EXCLUDED.rubric_level,
+  min_score = EXCLUDED.min_score,
+  max_score = EXCLUDED.max_score,
+  sort_order = EXCLUDED.sort_order,
+  updated_at = NOW()
+RETURNING id, school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order, created_at, updated_at;
+
+-- name: ListSchoolSubjects :many
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at
+FROM school_subjects ss
+WHERE ss.school_id = $1 AND ss.is_active = TRUE
+ORDER BY ss.code
+LIMIT $2 OFFSET $3;
+
+-- name: UpsertSchoolSubject :one
+INSERT INTO school_subjects (school_id, education_level_id, code, name, is_compulsory, is_active)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (school_id, education_level_id, code) DO UPDATE SET
+  name = EXCLUDED.name,
+  is_compulsory = EXCLUDED.is_compulsory,
+  is_active = EXCLUDED.is_active
+RETURNING id, school_id, education_level_id, code, name, is_compulsory, is_active, created_at;

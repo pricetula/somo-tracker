@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	storegen "somotracker/internal/auth/store/gen"
+	storegen "somotracker/internal/countries/store/gen"
 )
 
 // StoreInterface defines the methods the countries service needs from the store.

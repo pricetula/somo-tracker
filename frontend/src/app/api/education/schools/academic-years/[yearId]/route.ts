@@ -9,7 +9,7 @@ export async function PUT(
   const { yearId } = await params;
 
   return apiRequest(
-    `/api/v1/education/schools/academic-years/${encodeURIComponent(yearId)}`,
+    `/api/v1/academic-years/${encodeURIComponent(yearId)}`,
     await proxyBodyInit(req, "PUT"),
     req,
   );

@@ -93,7 +93,7 @@ func requireSchoolAccess(c fiber.Ctx, svc *service.Service) error {
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} service.CountryListResponse
-// @Router       /api/v1/education/countries [get]
+// @Router       /api/v1/countries [get]
 func (h *Handler) ListCountries(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -113,7 +113,7 @@ func (h *Handler) ListCountries(c fiber.Ctx) error {
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} service.EducationSystemListResponse
-// @Router       /api/v1/education/systems [get]
+// @Router       /api/v1/systems [get]
 func (h *Handler) ListEducationSystems(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -134,7 +134,7 @@ func (h *Handler) ListEducationSystems(c fiber.Ctx) error {
 // @Success      200 {object} service.EducationSystemResponse
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      404 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/systems/{id} [get]
+// @Router       /api/v1/systems/{id} [get]
 func (h *Handler) GetEducationSystem(c fiber.Ctx) error {
 	systemID, err := h.validator.UUIDParam(c, "id")
 	if err != nil {
@@ -155,7 +155,7 @@ func (h *Handler) GetEducationSystem(c fiber.Ctx) error {
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} service.SchoolListResponse
-// @Router       /api/v1/education/schools [get]
+// @Router       /api/v1/schools [get]
 func (h *Handler) ListSchools(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -180,7 +180,7 @@ func (h *Handler) ListSchools(c fiber.Ctx) error {
 // @Success      200 {object} service.SchoolConfigResponse
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      404 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/config [get]
+// @Router       /api/v1/schools/config [get]
 func (h *Handler) GetSchool(c fiber.Ctx) error {
 	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
@@ -202,7 +202,7 @@ func (h *Handler) GetSchool(c fiber.Ctx) error {
 // @Param        request body object true "School update request"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/config [put]
+// @Router       /api/v1/schools/config [put]
 func (h *Handler) UpdateSchool(c fiber.Ctx) error {
 	if err := requireSchoolAccess(c, h.svc); err != nil {
 		return err
@@ -237,7 +237,7 @@ func (h *Handler) UpdateSchool(c fiber.Ctx) error {
 // @Param        request body []service.GradingBandInput true "Grading bands"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/grading-bands [put]
+// @Router       /api/v1/schools/grading-bands [put]
 func (h *Handler) UpdateSchoolGradingBands(c fiber.Ctx) error {
 	if err := requireSchoolAccess(c, h.svc); err != nil {
 		return err
@@ -267,7 +267,7 @@ func (h *Handler) UpdateSchoolGradingBands(c fiber.Ctx) error {
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} []service.SchoolSubjectResponse
 // @Failure      404 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/subjects [get]
+// @Router       /api/v1/schools/subjects [get]
 func (h *Handler) GetSchoolSubjects(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -293,7 +293,7 @@ func (h *Handler) GetSchoolSubjects(c fiber.Ctx) error {
 // @Param        request body service.SchoolSubjectInput true "School subject"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/subjects [put]
+// @Router       /api/v1/schools/subjects [put]
 func (h *Handler) UpsertSchoolSubject(c fiber.Ctx) error {
 	if err := requireSchoolAccess(c, h.svc); err != nil {
 		return err
@@ -323,7 +323,7 @@ func (h *Handler) UpsertSchoolSubject(c fiber.Ctx) error {
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} []service.AcademicYearResponse
 // @Failure      404 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/academic-years [get]
+// @Router       /api/v1/academic-years [get]
 func (h *Handler) ListAcademicYears(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -349,7 +349,7 @@ func (h *Handler) ListAcademicYears(c fiber.Ctx) error {
 // @Param        request body object true "Academic year request"
 // @Success      201 {object} service.AcademicYearResponse
 // @Failure      400 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/academic-years [post]
+// @Router       /api/v1/academic-years [post]
 func (h *Handler) CreateAcademicYear(c fiber.Ctx) error {
 	if err := requireSchoolAccess(c, h.svc); err != nil {
 		return err
@@ -399,7 +399,7 @@ func (h *Handler) CreateAcademicYear(c fiber.Ctx) error {
 // @Param        request body object true "Academic year update request"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/academic-years/{yearId} [put]
+// @Router       /api/v1/academic-years/{yearId} [put]
 func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
 	if err != nil {
@@ -452,15 +452,26 @@ func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        yearId path string true "Academic Year ID"
 // @Param        request body object true "Academic term request"
 // @Success      201 {object} service.AcademicTermResponse
 // @Failure      400 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/academic-years/{yearId}/terms [post]
+// @Router       /api/v1/terms [post]
 func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
-	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
-	if err != nil {
+	type CreateAcademicTermRequest struct {
+		YearID    string `json:"year_id" validate:"required,uuid"`
+		TermName  string `json:"term_name" validate:"required,max=128"`
+		StartDate string `json:"start_date" validate:"required,datetime=2006-01-02"`
+		EndDate   string `json:"end_date" validate:"required,datetime=2006-01-02"`
+		SortOrder int32  `json:"sort_order" validate:"gte=0,lte=1000"`
+	}
+	var req CreateAcademicTermRequest
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
 		return err
+	}
+
+	parsedYearID, err := uuid.Parse(req.YearID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid year_id")
 	}
 
 	if err := requireSchoolAccess(c, h.svc); err != nil {
@@ -479,17 +490,6 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 	}
 	if year.SchoolID != schoolID {
 		return apperr.New(apperr.INVALID_REQUEST, "academic year does not belong to this school")
-	}
-
-	type CreateAcademicTermRequest struct {
-		TermName  string `json:"term_name" validate:"required,max=128"`
-		StartDate string `json:"start_date" validate:"required,datetime=2006-01-02"`
-		EndDate   string `json:"end_date" validate:"required,datetime=2006-01-02"`
-		SortOrder int32  `json:"sort_order" validate:"gte=0,lte=1000"`
-	}
-	var req CreateAcademicTermRequest
-	if err := h.validator.BindAndValidate(c, &req); err != nil {
-		return err
 	}
 
 	startDate, err := time.Parse("2006-01-02", req.StartDate)
@@ -515,13 +515,13 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 // @Description  Get all academic terms for an academic year
 // @Tags         schools
 // @Produce      json
-// @Param        yearId path string true "Academic Year ID"
+// @Param        yearId query string true "Academic Year ID"
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
 // @Success      200 {object} []service.AcademicTermResponse
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      404 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/academic-years/{yearId}/terms [get]
+// @Router       /api/v1/terms [get]
 func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
 	page, err := h.validator.Pagination(c, h.cfg.DefaultPageSize, h.cfg.MaxPageSize)
 	if err != nil {
@@ -532,9 +532,14 @@ func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
 		return err
 	}
 
-	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
+	yearIDStr := c.Query("yearId")
+	if yearIDStr == "" {
+		return apperr.New(apperr.INVALID_REQUEST, "yearId is required")
+	}
+
+	parsedYearID, err := uuid.Parse(yearIDStr)
 	if err != nil {
-		return err
+		return apperr.New(apperr.INVALID_REQUEST, "invalid yearId")
 	}
 
 	// Verify the academic year belongs to the active school (BOLA check)
@@ -558,21 +563,32 @@ func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
 // @Tags         schools
 // @Accept       json
 // @Produce      json
-// @Param        yearId path string true "Academic Year ID"
 // @Param        termId path string true "Term ID"
 // @Param        request body object true "Academic term update request"
 // @Success      200 {object} map[string]interface{}
 // @Failure      400 {object} apperr.ErrorResponse
-// @Router       /api/v1/education/schools/academic-years/{yearId}/terms/{termId} [put]
+// @Router       /api/v1/terms/{termId} [put]
 func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
-	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
+	parsedTermID, err := h.validator.UUIDParam(c, "termId")
 	if err != nil {
 		return err
 	}
 
-	parsedTermID, err := h.validator.UUIDParam(c, "termId")
-	if err != nil {
+	type UpdateAcademicTermRequest struct {
+		YearID    string `json:"year_id" validate:"required,uuid"`
+		TermName  string `json:"term_name" validate:"required,max=128"`
+		StartDate string `json:"start_date" validate:"required,datetime=2006-01-02"`
+		EndDate   string `json:"end_date" validate:"required,datetime=2006-01-02"`
+		SortOrder int32  `json:"sort_order" validate:"gte=0,lte=1000"`
+	}
+	var req UpdateAcademicTermRequest
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
 		return err
+	}
+
+	parsedYearID, err := uuid.Parse(req.YearID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid year_id")
 	}
 
 	if err := requireSchoolAccess(c, h.svc); err != nil {
@@ -581,17 +597,6 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 
 	schoolID, err := getActiveSchoolID(c)
 	if err != nil {
-		return err
-	}
-
-	type UpdateAcademicTermRequest struct {
-		TermName  string `json:"term_name" validate:"required,max=128"`
-		StartDate string `json:"start_date" validate:"required,datetime=2006-01-02"`
-		EndDate   string `json:"end_date" validate:"required,datetime=2006-01-02"`
-		SortOrder int32  `json:"sort_order" validate:"gte=0,lte=1000"`
-	}
-	var req UpdateAcademicTermRequest
-	if err := h.validator.BindAndValidate(c, &req); err != nil {
 		return err
 	}
 
@@ -616,28 +621,30 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
 }
 
-// RegisterRoutes registers education routes under /api/v1/education.
+// RegisterRoutes registers education routes under /api/v1.
+// All school-scoped operations use the activeSchoolID from the session context,
+// not from URL parameters (see ADR-0028).
+// Route depth is limited to 2 levels (/api/v1/{resource}/{id}) per API design rules.
 func (h *Handler) RegisterRoutes(edu fiber.Router) {
 	edu.Get("/countries", h.ListCountries)
 	edu.Get("/systems", h.ListEducationSystems)
 	edu.Get("/systems/:id", h.GetEducationSystem)
 
 	// School configuration routes
-	// All school-scoped operations use the activeSchoolID from the session context,
-	// not from URL parameters (see ADR-0028).
-	// Read operations require at least the viewer role; write operations require admin.
-	schools := edu.Group("/schools")
-	schools.Use(rbac.RequireViewer(h.rbacCfg))
-	schools.Get("/", h.ListSchools)
-	schools.Get("/config", h.GetSchool)
-	schools.Put("/config", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchool)
-	schools.Put("/grading-bands", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchoolGradingBands)
-	schools.Get("/subjects", h.GetSchoolSubjects)
-	schools.Put("/subjects", rbac.RequireAdmin(h.rbacCfg), h.UpsertSchoolSubject)
-	schools.Get("/academic-years", h.ListAcademicYears)
-	schools.Post("/academic-years", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicYear)
-	schools.Put("/academic-years/:yearId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicYear)
-	schools.Get("/academic-years/:yearId/terms", h.ListAcademicTerms)
-	schools.Post("/academic-years/:yearId/terms", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicTerm)
-	schools.Put("/academic-years/:yearId/terms/:termId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicTerm)
+	edu.Get("/schools", h.ListSchools)
+	edu.Get("/schools/config", h.GetSchool)
+	edu.Put("/schools/config", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchool)
+	edu.Put("/schools/grading-bands", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchoolGradingBands)
+	edu.Get("/schools/subjects", h.GetSchoolSubjects)
+	edu.Put("/schools/subjects", rbac.RequireAdmin(h.rbacCfg), h.UpsertSchoolSubject)
+
+	// Academic years (scoped to active school from session)
+	edu.Get("/academic-years", h.ListAcademicYears)
+	edu.Post("/academic-years", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicYear)
+	edu.Put("/academic-years/:yearId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicYear)
+
+	// Terms (scoped to active school from session, yearId as query/body param)
+	edu.Get("/terms", h.ListAcademicTerms)
+	edu.Post("/terms", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicTerm)
+	edu.Put("/terms/:termId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicTerm)
 }

@@ -299,9 +299,8 @@ func (a *App) registerRoutes(app *fiber.App) {
 	auth := api.Group("/auth")
 	a.authHdl.RegisterRoutes(auth)
 
-	// Education routes (public read)
-	edu := api.Group("/education")
-	a.eduHdl.RegisterRoutes(edu)
+	// Education routes (flat resource paths under /api/v1)
+	a.eduHdl.RegisterRoutes(api)
 
 	// Health, readiness, and metrics endpoints (exempt from auth).
 	a.healthHdl.RegisterRoutes(app)

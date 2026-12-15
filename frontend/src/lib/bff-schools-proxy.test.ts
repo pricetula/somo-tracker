@@ -4,13 +4,11 @@ import { join, relative, sep } from "node:path";
 
 /**
  * The BFF proxy routes under frontend/src/app/api/ mirror the backend route
- * table one-to-one: the directory path below /api maps to the backend path
- * below /api/v1, with [param] segments becoming {param}.
+ * table one-to-one.
  *
  * This test asserts that every school route in the generated backend OpenAPI
  * spec has a matching BFF proxy route, and that no proxy route points at a
- * backend route that does not exist. It guards the gap where the frontend
- * called school endpoints that the BFF never proxied.
+ * backend route that does not exist.
  */
 
 const repoRoot = join(__dirname, "..", "..", "..");
@@ -28,13 +26,27 @@ function loadSwaggerDoc(): SwaggerDoc {
   return JSON.parse(readFileSync(swaggerPath, "utf8")) as SwaggerDoc;
 }
 
-/** backendSchoolRoutes returns the "METHOD path" keys of the backend school routes. */
+/**
+ * backendSchoolRoutes returns the "METHOD path" keys of the backend school
+ * and education routes (everything under /api/v1 except auth and backup).
+ */
 function backendSchoolRoutes(): Set<string> {
   const doc = loadSwaggerDoc();
   const routes = new Set<string>();
 
   for (const [path, operations] of Object.entries(doc.paths)) {
-    if (!path.startsWith("/api/v1/education/schools")) continue;
+    // Skip auth, backup, and operational routes
+    if (
+      path.startsWith("/api/v1/auth") ||
+      path.startsWith("/api/v1/backup") ||
+      path.startsWith("/health") ||
+      path.startsWith("/live") ||
+      path.startsWith("/ready") ||
+      path.startsWith("/metr")
+    ) {
+      continue;
+    }
+    if (!path.startsWith("/api/v1")) continue;
     for (const method of Object.keys(operations)) {
       if (!HTTP_METHODS.includes(method.toUpperCase() as (typeof HTTP_METHODS)[number])) {
         continue;
@@ -63,18 +75,57 @@ function listRouteFiles(dir: string): string[] {
 }
 
 /**
- * bffSchoolRoutes maps each BFF school proxy route to the backend paths it
- * serves, keyed by "METHOD backendPath".
+ * normalizePath strips query params and trailing slashes from a path.
+ */
+function normalizePath(path: string): string {
+  let p = path;
+  const qIdx = p.indexOf("?");
+  if (qIdx >= 0) p = p.slice(0, qIdx);
+  if (p.length > 1 && p.endsWith("/")) p = p.slice(0, -1);
+  return p;
+}
+
+/**
+ * extractBackendPath extracts the static path prefix from an apiRequest() call.
+ * Handles single-line and multi-line calls, string and template literals.
+ */
+function extractBackendPath(source: string): string | null {
+  const match = source.match(/apiRequest\(\s*[\s\S]*?([`'"])([^\n`']+?)\1/);
+  if (!match) return null;
+  let path = match[2];
+  const interpolationIdx = path.indexOf("${");
+  if (interpolationIdx >= 0) {
+    path = path.slice(0, interpolationIdx);
+  }
+  return normalizePath(path);
+}
+
+/**
+ * pathParamsFromDir extracts path parameters from directory segments like
+ * [yearId] → {yearId}. Only the last segment is used since earlier segments
+ * (like [yearId] in a terms route) may be passed in the request body,
+ * not as URL path params.
+ */
+function pathParamsFromDir(file: string): string | null {
+  const rel = relative(bffApiDir, file);
+  const parts = rel.split(sep);
+  const last = parts[parts.length - 2]; // segment before route.ts
+  const m = last.match(/^\[(.+)\]$/);
+  if (!m) return null;
+  return `{${m[1]}}`;
+}
+
+/**
+ * bffSchoolRoutes maps each BFF proxy route to the backend paths it
+ * serves, keyed by "METHOD backendPath". The backend path is constructed
+ * by combining the extracted static path prefix with any path parameters
+ * from the directory structure.
  */
 function bffSchoolRoutes(): Map<string, string> {
   const routes = new Map<string, string>();
 
-  for (const file of listRouteFiles(join(bffApiDir, "education", "schools"))) {
+  for (const file of listRouteFiles(join(bffApiDir, "education"))) {
     const source = readFileSync(file, "utf8");
-
-    // Derive the backend path from the BFF directory structure.
-    const bffDir = relative(bffApiDir, file).split(sep).slice(0, -1).join("/");
-    const backendPath = `/api/v1/${bffDir.replace(/\[([^\]]+)\]/g, "{$1}")}`;
 
     for (const method of HTTP_METHODS) {
       const pattern = new RegExp(
@@ -82,7 +133,17 @@ function bffSchoolRoutes(): Map<string, string> {
       );
       if (!pattern.test(source)) continue;
 
-      routes.set(`${method} ${backendPath}`, file);
+      const staticPath = extractBackendPath(source);
+      if (!staticPath) continue;
+
+      let backendPath = staticPath;
+      // Append path param from directory structure (last segment only)
+      const param = pathParamsFromDir(file);
+      if (param && !staticPath.endsWith(param)) {
+        backendPath += "/" + param;
+      }
+
+      routes.set(`${method.toUpperCase()} ${backendPath}`, file);
     }
   }
 

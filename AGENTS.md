@@ -4,7 +4,7 @@
 
 - **Doppler injects all configuration at runtime.** No fallback defaults in `config.go` — every value comes from the environment (`firstNonEmpty` with no default string).
 - Required values (`DATABASE_URL`, `BREVO_API_KEY`, `EMAIL_HMAC_KEY`, `SESSION_COOKIE_NAME`) are validated at startup in `config.validate()`.
-- Do not add real secret values to `.env` (which is gitignored anyway).
+- **`.env` files are strictly forbidden.** Doppler is the only source of configuration. Do not create, edit, or commit any `.env`, `.env.*`, or `*.env` file — locally or in CI. A pre-push compliance check fails if any `.env` file exists.
 
 ## Integration Tests
 
@@ -29,7 +29,7 @@
 - **Pre-push compliance**: A lefthook pre-push hook runs `go vet`, `golangci-lint`, ESLint, `tsc`, and `go test -short`. All must pass before pushing.
 - **CI on push/PR**: GitHub Actions runs unit tests on every push and PR to `main`. Do not push broken code.
 - **Run tests before committing**: Always run `cd backend && go test ./...` and `cd frontend && pnpm typecheck` before committing.
-- **No secrets in git**: Never commit real secret values to `.env` (gitignored) or any tracked file. Secrets are injected by Doppler at runtime.
+- **No secrets in git**: Never commit real secret values to `.env` or any tracked file. Secrets are injected by Doppler at runtime; `.env` files are forbidden.
 - **Push to main**: After local verification and pre-push hook success, push to `origin/main`. GitHub CI will validate.
 
 ## Other Rules

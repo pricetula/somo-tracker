@@ -1,0 +1,20 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	storegen "somotracker/internal/auth/store/gen"
+)
+
+// StoreInterface defines the methods the years service needs from the store.
+type StoreInterface interface {
+	CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.CreateAcademicYearRow, error)
+	ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.ListAcademicYearsPageRow, error)
+	GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error)
+	UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error
+}
+
+// Compile-time check that *Store satisfies StoreInterface.
+var _ StoreInterface = (*Store)(nil)

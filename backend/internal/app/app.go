@@ -17,9 +17,6 @@ import (
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
-	eduHandler "somotracker/internal/education/handler"
-	eduService "somotracker/internal/education/service"
-	eduStore "somotracker/internal/education/store"
 	"somotracker/internal/platform/backup"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/cleanup"
@@ -36,6 +33,21 @@ import (
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
 	"somotracker/internal/platform/versioning"
+	countriesHdl "somotracker/internal/countries/handler"
+	countriesSvc "somotracker/internal/countries/service"
+	countriesStore "somotracker/internal/countries/store"
+	schoolsHdl "somotracker/internal/schools/handler"
+	schoolsSvc "somotracker/internal/schools/service"
+	schoolsStore "somotracker/internal/schools/store"
+	systemsHdl "somotracker/internal/systems/handler"
+	systemsSvc "somotracker/internal/systems/service"
+	systemsStore "somotracker/internal/systems/store"
+	termsHdl "somotracker/internal/terms/handler"
+	termsSvc "somotracker/internal/terms/service"
+	termsStore "somotracker/internal/terms/store"
+	yearsHdl "somotracker/internal/years/handler"
+	yearsSvc "somotracker/internal/years/service"
+	yearsStore "somotracker/internal/years/store"
 )
 
 // App is the HTTP API composition root.
@@ -47,8 +59,16 @@ type App struct {
 	log                  *logger.Logger
 	authSvc              *service.Service
 	authHdl              *handler.Handler
-	eduSvc               *eduService.Service
-	eduHdl               *eduHandler.Handler
+	countriesSvc         *countriesSvc.Service
+	countriesHdl         *countriesHdl.Handler
+	schoolsSvc           *schoolsSvc.Service
+	schoolsHdl           *schoolsHdl.Handler
+	systemsSvc           *systemsSvc.Service
+	systemsHdl           *systemsHdl.Handler
+	termsSvc             *termsSvc.Service
+	termsHdl             *termsHdl.Handler
+	yearsSvc             *yearsSvc.Service
+	yearsHdl             *yearsHdl.Handler
 	globalRateLimiter    *ratelimit.GlobalLimiter
 	sessionResolver      *middleware.SessionResolver
 	outboxWorker         *outbox.Worker
@@ -141,11 +161,37 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
-	// Education store, service, handler
-	eduStoreInst := eduStore.New(queries)
-	eduSvc := eduService.New(eduStoreInst, cfg, log)
-	eduHdl := eduHandler.New(eduSvc, cfg, log, rbac.MiddlewareConfig{
-		Store: eduStoreInst,
+	// Countries store, service, handler
+	countriesStoreInst := countriesStore.New(queries)
+	countriesSvcInst := countriesSvc.New(countriesStoreInst, cfg, log)
+	countriesHdlInst := countriesHdl.New(countriesSvcInst, cfg, log)
+
+	// Schools store, service, handler
+	schoolsStoreInst := schoolsStore.New(queries)
+	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, cfg, log)
+	schoolsHdlInst := schoolsHdl.New(schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: schoolsStoreInst,
+		Log:   log,
+	})
+
+	// Systems store, service, handler
+	systemsStoreInst := systemsStore.New(queries)
+	systemsSvcInst := systemsSvc.New(systemsStoreInst, cfg, log)
+	systemsHdlInst := systemsHdl.New(systemsSvcInst, cfg, log)
+
+	// Terms store, service, handler (depends on schools service for access checks)
+	termsStoreInst := termsStore.New(queries)
+	termsSvcInst := termsSvc.New(termsStoreInst, cfg, log)
+	termsHdlInst := termsHdl.New(termsSvcInst, schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: schoolsStoreInst,
+		Log:   log,
+	})
+
+	// Years store, service, handler (depends on schools service for access checks)
+	yearsStoreInst := yearsStore.New(queries)
+	yearsSvcInst := yearsSvc.New(yearsStoreInst, cfg, log)
+	yearsHdlInst := yearsHdl.New(yearsSvcInst, schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: schoolsStoreInst,
 		Log:   log,
 	})
 
@@ -166,8 +212,16 @@ func New(cfg *config.Config) (*App, error) {
 		log:                  log,
 		authSvc:              authSvc,
 		authHdl:              authHdl,
-		eduSvc:               eduSvc,
-		eduHdl:               eduHdl,
+		countriesSvc:         countriesSvcInst,
+		countriesHdl:         countriesHdlInst,
+		schoolsSvc:           schoolsSvcInst,
+		schoolsHdl:           schoolsHdlInst,
+		systemsSvc:           systemsSvcInst,
+		systemsHdl:           systemsHdlInst,
+		termsSvc:             termsSvcInst,
+		termsHdl:             termsHdlInst,
+		yearsSvc:             yearsSvcInst,
+		yearsHdl:             yearsHdlInst,
 		globalRateLimiter:    globalRateLimiter,
 		sessionResolver:      sessionResolver,
 		outboxWorker:         outboxWorker,
@@ -300,7 +354,11 @@ func (a *App) registerRoutes(app *fiber.App) {
 	a.authHdl.RegisterRoutes(auth)
 
 	// Education routes (flat resource paths under /api/v1)
-	a.eduHdl.RegisterRoutes(api)
+	a.countriesHdl.RegisterRoutes(api)
+	a.schoolsHdl.RegisterRoutes(api)
+	a.systemsHdl.RegisterRoutes(api)
+	a.termsHdl.RegisterRoutes(api)
+	a.yearsHdl.RegisterRoutes(api)
 
 	// Health, readiness, and metrics endpoints (exempt from auth).
 	a.healthHdl.RegisterRoutes(app)

@@ -1,0 +1,70 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	storegen "somotracker/internal/auth/store/gen"
+)
+
+// Store wraps sqlc-generated queries for the academic years domain.
+type Store struct {
+	q *storegen.Queries
+}
+
+// New creates a years store.
+func New(q *storegen.Queries) *Store {
+	return &Store{q: q}
+}
+
+// CreateAcademicYear creates a new academic year for a school.
+func (s *Store) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.CreateAcademicYearRow, error) {
+	year, err := s.q.CreateAcademicYear(ctx, storegen.CreateAcademicYearParams{
+		SchoolID:  schoolID,
+		YearLabel: yearLabel,
+		StartDate: startDate,
+		EndDate:   endDate,
+		IsActive:  isActive,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &year, nil
+}
+
+// ListAcademicYearsPage returns a page of academic years for a school.
+func (s *Store) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.ListAcademicYearsPageRow, error) {
+	return s.q.ListAcademicYearsPage(ctx, storegen.ListAcademicYearsPageParams{
+		SchoolID: schoolID,
+		Limit:    limit,
+		Offset:   offset,
+	})
+}
+
+// UpdateAcademicYear updates an academic year, scoped to the given school.
+func (s *Store) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
+	// Verify the academic year exists before updating, so we can return
+	// sql.ErrNoRows for a non-existent year (the generated UpdateAcademicYear
+	// query uses Exec and does not report rows affected).
+	if _, err := s.q.GetAcademicYearByID(ctx, yearID); err != nil {
+		return err
+	}
+	return s.q.UpdateAcademicYear(ctx, storegen.UpdateAcademicYearParams{
+		ID:        yearID,
+		SchoolID:  schoolID,
+		YearLabel: yearLabel,
+		StartDate: startDate,
+		EndDate:   endDate,
+		IsActive:  isActive,
+	})
+}
+
+// GetAcademicYearByID returns an academic year by ID, used for ownership checks.
+func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error) {
+	year, err := s.q.GetAcademicYearByID(ctx, yearID)
+	if err != nil {
+		return nil, err
+	}
+	return &year, nil
+}

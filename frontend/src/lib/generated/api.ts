@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * List academic years
-         * @description Get all academic years for the active school
+         * @description Get all academic years for a school
          */
         get: {
             parameters: {
@@ -35,11 +35,11 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["service.AcademicYearResponse"][];
+                        "application/json": Record<string, never>[];
                     };
                 };
-                /** @description Not Found */
-                404: {
+                /** @description Bad Request */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -52,7 +52,7 @@ export interface paths {
         put?: never;
         /**
          * Create academic year
-         * @description Create a new academic year for the active school
+         * @description Create a new academic year for a school
          */
         post: {
             parameters: {
@@ -74,7 +74,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["service.AcademicYearResponse"];
+                        "application/json": Record<string, never>;
                     };
                 };
                 /** @description Bad Request */
@@ -104,7 +104,7 @@ export interface paths {
         get?: never;
         /**
          * Update academic year
-         * @description Update an academic year for the active school
+         * @description Update an academic year for a school
          */
         put: {
             parameters: {
@@ -1042,7 +1042,7 @@ export interface paths {
         };
         /**
          * List academic terms
-         * @description Get all academic terms for an academic year
+         * @description Get all academic terms for a school and year
          */
         get: {
             parameters: {
@@ -1066,7 +1066,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["service.AcademicTermResponse"][];
+                        "application/json": Record<string, never>[];
                     };
                 };
                 /** @description Bad Request */
@@ -1092,7 +1092,7 @@ export interface paths {
         put?: never;
         /**
          * Create academic term
-         * @description Create a new academic term for the active school
+         * @description Create a new academic term for a school
          */
         post: {
             parameters: {
@@ -1114,7 +1114,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["service.AcademicTermResponse"];
+                        "application/json": Record<string, never>;
                     };
                 };
                 /** @description Bad Request */
@@ -1144,7 +1144,7 @@ export interface paths {
         get?: never;
         /**
          * Update academic term
-         * @description Update an academic term for the active school
+         * @description Update an academic term for a school
          */
         put: {
             parameters: {
@@ -1454,17 +1454,7 @@ export interface components {
             /** @example healthy */
             message?: string;
         };
-        "service.AcademicTermResponse": {
-            academic_year_id?: string;
-            created_at?: string;
-            end_date?: string;
-            id?: string;
-            school_id?: string;
-            sort_order?: number;
-            start_date?: string;
-            term_name?: string;
-        };
-        "service.AcademicYearResponse": {
+        "internal_schools_service.AcademicYearResponse": {
             created_at?: string;
             end_date?: string;
             id?: string;
@@ -1569,7 +1559,7 @@ export interface components {
             updated_at?: string;
         };
         "service.SchoolConfigResponse": {
-            academic_years?: components["schemas"]["service.AcademicYearResponse"][];
+            academic_years?: components["schemas"]["internal_schools_service.AcademicYearResponse"][];
             grading_bands?: components["schemas"]["service.GradingBandResponse"][];
             grading_scale?: components["schemas"]["service.GradingScaleResponse"];
             school?: components["schemas"]["service.SchoolResponse"];

@@ -9,12 +9,12 @@
     "paths": {
         "/api/v1/academic-years": {
             "get": {
-                "description": "Get all academic years for the active school",
+                "description": "Get all academic years for a school",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "schools"
+                    "academic-years"
                 ],
                 "summary": "List academic years",
                 "parameters": [
@@ -37,12 +37,12 @@
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/service.AcademicYearResponse"
+                                "type": "object"
                             }
                         }
                     },
-                    "404": {
-                        "description": "Not Found",
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/apperr.ErrorResponse"
                         }
@@ -50,7 +50,7 @@
                 }
             },
             "post": {
-                "description": "Create a new academic year for the active school",
+                "description": "Create a new academic year for a school",
                 "consumes": [
                     "application/json"
                 ],
@@ -58,7 +58,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "schools"
+                    "academic-years"
                 ],
                 "summary": "Create academic year",
                 "parameters": [
@@ -76,7 +76,7 @@
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/service.AcademicYearResponse"
+                            "type": "object"
                         }
                     },
                     "400": {
@@ -90,7 +90,7 @@
         },
         "/api/v1/academic-years/{yearId}": {
             "put": {
-                "description": "Update an academic year for the active school",
+                "description": "Update an academic year for a school",
                 "consumes": [
                     "application/json"
                 ],
@@ -98,7 +98,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "schools"
+                    "academic-years"
                 ],
                 "summary": "Update academic year",
                 "parameters": [
@@ -451,7 +451,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "education"
+                    "countries"
                 ],
                 "summary": "List countries",
                 "parameters": [
@@ -716,7 +716,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "education"
+                    "systems"
                 ],
                 "summary": "List education systems",
                 "parameters": [
@@ -750,7 +750,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "education"
+                    "systems"
                 ],
                 "summary": "Get education system",
                 "parameters": [
@@ -786,12 +786,12 @@
         },
         "/api/v1/terms": {
             "get": {
-                "description": "Get all academic terms for an academic year",
+                "description": "Get all academic terms for a school and year",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "schools"
+                    "terms"
                 ],
                 "summary": "List academic terms",
                 "parameters": [
@@ -821,7 +821,7 @@
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/service.AcademicTermResponse"
+                                "type": "object"
                             }
                         }
                     },
@@ -840,7 +840,7 @@
                 }
             },
             "post": {
-                "description": "Create a new academic term for the active school",
+                "description": "Create a new academic term for a school",
                 "consumes": [
                     "application/json"
                 ],
@@ -848,7 +848,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "schools"
+                    "terms"
                 ],
                 "summary": "Create academic term",
                 "parameters": [
@@ -866,7 +866,7 @@
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/service.AcademicTermResponse"
+                            "type": "object"
                         }
                     },
                     "400": {
@@ -880,7 +880,7 @@
         },
         "/api/v1/terms/{termId}": {
             "put": {
-                "description": "Update an academic term for the active school",
+                "description": "Update an academic term for a school",
                 "consumes": [
                     "application/json"
                 ],
@@ -888,7 +888,7 @@
                     "application/json"
                 ],
                 "tags": [
-                    "schools"
+                    "terms"
                 ],
                 "summary": "Update academic term",
                 "parameters": [
@@ -1284,36 +1284,7 @@
                 }
             }
         },
-        "service.AcademicTermResponse": {
-            "type": "object",
-            "properties": {
-                "academic_year_id": {
-                    "type": "string"
-                },
-                "created_at": {
-                    "type": "string"
-                },
-                "end_date": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "school_id": {
-                    "type": "string"
-                },
-                "sort_order": {
-                    "type": "integer"
-                },
-                "start_date": {
-                    "type": "string"
-                },
-                "term_name": {
-                    "type": "string"
-                }
-            }
-        },
-        "service.AcademicYearResponse": {
+        "internal_schools_service.AcademicYearResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -1648,7 +1619,7 @@
                 "academic_years": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/service.AcademicYearResponse"
+                        "$ref": "#/definitions/internal_schools_service.AcademicYearResponse"
                     }
                 },
                 "grading_bands": {

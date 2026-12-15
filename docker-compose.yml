@@ -151,6 +151,8 @@ services:
       PORT: 3000
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME}
       APP_ENV: ${APP_ENV}
+      # BFF service credential forwarded to backend on every proxied API request
+      BFF_SERVICE_SECRET: ${BFF_SERVICE_SECRET}
     ports:
       - "3000:3000"
     volumes:

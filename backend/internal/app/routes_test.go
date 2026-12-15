@@ -13,13 +13,19 @@ import (
 	"github.com/stretchr/testify/require"
 
 	authHandler "somotracker/internal/auth/handler"
-	eduHandler "somotracker/internal/education/handler"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/versioning"
+	countriesHdl "somotracker/internal/countries/handler"
+	schoolsHdl "somotracker/internal/schools/handler"
+	systemsHdl "somotracker/internal/systems/handler"
+	termsSvc "somotracker/internal/terms/service"
+	termsHdl "somotracker/internal/terms/handler"
+	yearsSvc "somotracker/internal/years/service"
+	yearsHdl "somotracker/internal/years/handler"
 )
 
 // swaggerDoc is the subset of the generated OpenAPI document needed to compare
@@ -103,7 +109,13 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 
 	// The handlers are only used to bind route paths; no request is served.
 	authHdl := authHandler.New(nil, cfg, log, nil, nil, nil, rbac.MiddlewareConfig{})
-	eduHdl := eduHandler.New(nil, cfg, log, rbac.MiddlewareConfig{})
+	countriesHdlInst := countriesHdl.New(nil, cfg, log)
+	schoolsHdlInst := schoolsHdl.New(nil, cfg, log, rbac.MiddlewareConfig{})
+	systemsHdlInst := systemsHdl.New(nil, cfg, log)
+	termsSvcInst := termsSvc.New(nil, cfg, log) // terms needs its own service
+	termsHdlInst := termsHdl.New(termsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	yearsSvcInst := yearsSvc.New(nil, cfg, log)
+	yearsHdlInst := yearsHdl.New(yearsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	healthHdl := health.New(nil, nil)
 
 	app := httpserver.New(cfg, log).App()
@@ -111,7 +123,11 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 		cfg:                cfg,
 		log:                log,
 		authHdl:            authHdl,
-		eduHdl:             eduHdl,
+		countriesHdl:       countriesHdlInst,
+		schoolsHdl:         schoolsHdlInst,
+		systemsHdl:         systemsHdlInst,
+		termsHdl:           termsHdlInst,
+		yearsHdl:           yearsHdlInst,
 		healthHdl:          healthHdl,
 		versioningMiddleware: versioning.NewDeprecationMiddleware(versioning.NewRegistry()),
 	}).registerRoutes(app)

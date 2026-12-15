@@ -185,26 +185,7 @@ definitions:
         example: healthy
         type: string
     type: object
-  service.AcademicTermResponse:
-    properties:
-      academic_year_id:
-        type: string
-      created_at:
-        type: string
-      end_date:
-        type: string
-      id:
-        type: string
-      school_id:
-        type: string
-      sort_order:
-        type: integer
-      start_date:
-        type: string
-      term_name:
-        type: string
-    type: object
-  service.AcademicYearResponse:
+  internal_schools_service.AcademicYearResponse:
     properties:
       created_at:
         type: string
@@ -427,7 +408,7 @@ definitions:
     properties:
       academic_years:
         items:
-          $ref: '#/definitions/service.AcademicYearResponse'
+          $ref: '#/definitions/internal_schools_service.AcademicYearResponse'
         type: array
       grading_bands:
         items:
@@ -522,7 +503,7 @@ info:
 paths:
   /api/v1/academic-years:
     get:
-      description: Get all academic years for the active school
+      description: Get all academic years for a school
       parameters:
       - description: Page size
         in: query
@@ -539,19 +520,19 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/service.AcademicYearResponse'
+              type: object
             type: array
-        "404":
-          description: Not Found
+        "400":
+          description: Bad Request
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: List academic years
       tags:
-      - schools
+      - academic-years
     post:
       consumes:
       - application/json
-      description: Create a new academic year for the active school
+      description: Create a new academic year for a school
       parameters:
       - description: Academic year request
         in: body
@@ -565,19 +546,19 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/service.AcademicYearResponse'
+            type: object
         "400":
           description: Bad Request
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Create academic year
       tags:
-      - schools
+      - academic-years
   /api/v1/academic-years/{yearId}:
     put:
       consumes:
       - application/json
-      description: Update an academic year for the active school
+      description: Update an academic year for a school
       parameters:
       - description: Academic Year ID
         in: path
@@ -604,7 +585,7 @@ paths:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update academic year
       tags:
-      - schools
+      - academic-years
   /api/v1/auth/challenge:
     post:
       consumes:
@@ -829,7 +810,7 @@ paths:
             $ref: '#/definitions/service.CountryListResponse'
       summary: List countries
       tags:
-      - education
+      - countries
   /api/v1/schools:
     get:
       description: Get all schools for the current user
@@ -1003,7 +984,7 @@ paths:
             $ref: '#/definitions/service.EducationSystemListResponse'
       summary: List education systems
       tags:
-      - education
+      - systems
   /api/v1/systems/{id}:
     get:
       description: Get a single education system with levels, bands, subjects, and
@@ -1031,10 +1012,10 @@ paths:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Get education system
       tags:
-      - education
+      - systems
   /api/v1/terms:
     get:
-      description: Get all academic terms for an academic year
+      description: Get all academic terms for a school and year
       parameters:
       - description: Academic Year ID
         in: query
@@ -1056,7 +1037,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/service.AcademicTermResponse'
+              type: object
             type: array
         "400":
           description: Bad Request
@@ -1068,11 +1049,11 @@ paths:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: List academic terms
       tags:
-      - schools
+      - terms
     post:
       consumes:
       - application/json
-      description: Create a new academic term for the active school
+      description: Create a new academic term for a school
       parameters:
       - description: Academic term request
         in: body
@@ -1086,19 +1067,19 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/service.AcademicTermResponse'
+            type: object
         "400":
           description: Bad Request
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Create academic term
       tags:
-      - schools
+      - terms
   /api/v1/terms/{termId}:
     put:
       consumes:
       - application/json
-      description: Update an academic term for the active school
+      description: Update an academic term for a school
       parameters:
       - description: Term ID
         in: path
@@ -1125,7 +1106,7 @@ paths:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update academic term
       tags:
-      - schools
+      - terms
   /healthz:
     get:
       description: Reports that the process is healthy. Performs no dependency checks.

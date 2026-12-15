@@ -6,8 +6,17 @@ export type SchoolConfigResponse = components["schemas"]["service.SchoolConfigRe
 export type GradingScaleResponse = components["schemas"]["service.GradingScaleResponse"];
 export type GradingBandResponse = components["schemas"]["service.GradingBandResponse"];
 export type SchoolSubjectResponse = components["schemas"]["service.SchoolSubjectResponse"];
-export type AcademicYearResponse = components["schemas"]["service.AcademicYearResponse"];
-export type AcademicTermResponse = components["schemas"]["service.AcademicTermResponse"];
+export type AcademicYearResponse = components["schemas"]["internal_schools_service.AcademicYearResponse"];
+export type AcademicTermResponse = {
+  id: string;
+  school_id: string;
+  academic_year_id: string;
+  term_name: string;
+  start_date: string;
+  end_date: string;
+  sort_order: number;
+  created_at: string;
+};
 
 export interface School {
   id: any;

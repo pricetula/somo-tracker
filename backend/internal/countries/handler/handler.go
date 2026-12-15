@@ -5,10 +5,10 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"somotracker/internal/countries/service"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/validation"
-	"somotracker/internal/countries/service"
 )
 
 // Handler is the HTTP handler for the countries domain.

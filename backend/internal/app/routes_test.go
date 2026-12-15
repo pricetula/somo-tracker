@@ -13,19 +13,19 @@ import (
 	"github.com/stretchr/testify/require"
 
 	authHandler "somotracker/internal/auth/handler"
+	countriesHdl "somotracker/internal/countries/handler"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/versioning"
-	countriesHdl "somotracker/internal/countries/handler"
 	schoolsHdl "somotracker/internal/schools/handler"
 	systemsHdl "somotracker/internal/systems/handler"
-	termsSvc "somotracker/internal/terms/service"
 	termsHdl "somotracker/internal/terms/handler"
-	yearsSvc "somotracker/internal/years/service"
+	termsSvc "somotracker/internal/terms/service"
 	yearsHdl "somotracker/internal/years/handler"
+	yearsSvc "somotracker/internal/years/service"
 )
 
 // swaggerDoc is the subset of the generated OpenAPI document needed to compare
@@ -120,15 +120,15 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 
 	app := httpserver.New(cfg, log).App()
 	(&App{
-		cfg:                cfg,
-		log:                log,
-		authHdl:            authHdl,
-		countriesHdl:       countriesHdlInst,
-		schoolsHdl:         schoolsHdlInst,
-		systemsHdl:         systemsHdlInst,
-		termsHdl:           termsHdlInst,
-		yearsHdl:           yearsHdlInst,
-		healthHdl:          healthHdl,
+		cfg:                  cfg,
+		log:                  log,
+		authHdl:              authHdl,
+		countriesHdl:         countriesHdlInst,
+		schoolsHdl:           schoolsHdlInst,
+		systemsHdl:           systemsHdlInst,
+		termsHdl:             termsHdlInst,
+		yearsHdl:             yearsHdlInst,
+		healthHdl:            healthHdl,
 		versioningMiddleware: versioning.NewDeprecationMiddleware(versioning.NewRegistry()),
 	}).registerRoutes(app)
 

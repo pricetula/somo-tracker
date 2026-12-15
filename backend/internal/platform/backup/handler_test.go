@@ -108,16 +108,16 @@ func TestBackupStatusResponse(t *testing.T) {
 	completedAt := now.Add(time.Minute)
 
 	bs := BackupStatus{
-		ID:            uuid.New(),
-		BackupType:    "base",
-		OrgID:         &orgID,
-		Status:        "completed",
-		StartedAt:     now,
-		CompletedAt:   &completedAt,
-		ErrorMessage:  "",
-		BackupPath:    "s3://bucket/backup.tar",
-		SizeBytes:     1024,
-		CreatedAt:     now,
+		ID:           uuid.New(),
+		BackupType:   "base",
+		OrgID:        &orgID,
+		Status:       "completed",
+		StartedAt:    now,
+		CompletedAt:  &completedAt,
+		ErrorMessage: "",
+		BackupPath:   "s3://bucket/backup.tar",
+		SizeBytes:    1024,
+		CreatedAt:    now,
 	}
 
 	result := backupStatusResponse(bs)

@@ -79,16 +79,16 @@ type Config struct {
 	RateLimitCriticalBudgetPct int
 
 	// ============ PHASE 4: Global Middleware & Observability ============
-	RateLimitOnboardUserPerMin int
-	RateLimitOnboardUserPerDay int
-	RateLimitOnboardIPPerMin   int
+	RateLimitOnboardUserPerMin   int
+	RateLimitOnboardUserPerDay   int
+	RateLimitOnboardIPPerMin     int
 	RateLimitRecoveryAdminPerMin int
-	RateLimitSessionUserPerMin int
-	RateLimitSessionIPPerMin   int
-	RateLimitGlobalUserPerMin  int
-	RateLimitGlobalIPPerMin    int
-	RateLimitMetricsEnabled    bool
-	RateLimitAlertsEnabled     bool
+	RateLimitSessionUserPerMin   int
+	RateLimitSessionIPPerMin     int
+	RateLimitGlobalUserPerMin    int
+	RateLimitGlobalIPPerMin      int
+	RateLimitMetricsEnabled      bool
+	RateLimitAlertsEnabled       bool
 
 	// ============ PHASE 5: Request Resource Controls ============
 	// BodyLimitMB is the maximum request body size in megabytes.
@@ -205,16 +205,16 @@ func Load() (*Config, error) {
 		RateLimitCriticalBudgetPct: firstNonEmptyInt("RATE_LIMIT_CRITICAL_BUDGET_PCT", 0),
 
 		// Phase 4
-		RateLimitOnboardUserPerMin: firstNonEmptyInt("RATE_LIMIT_ONBOARD_USER_PER_MIN", 0),
-		RateLimitOnboardUserPerDay: firstNonEmptyInt("RATE_LIMIT_ONBOARD_USER_PER_DAY", 0),
-		RateLimitOnboardIPPerMin:   firstNonEmptyInt("RATE_LIMIT_ONBOARD_IP_PER_MIN", 0),
+		RateLimitOnboardUserPerMin:   firstNonEmptyInt("RATE_LIMIT_ONBOARD_USER_PER_MIN", 0),
+		RateLimitOnboardUserPerDay:   firstNonEmptyInt("RATE_LIMIT_ONBOARD_USER_PER_DAY", 0),
+		RateLimitOnboardIPPerMin:     firstNonEmptyInt("RATE_LIMIT_ONBOARD_IP_PER_MIN", 0),
 		RateLimitRecoveryAdminPerMin: firstNonEmptyInt("RATE_LIMIT_RECOVERY_ADMIN_PER_MIN", 0),
-		RateLimitSessionUserPerMin: firstNonEmptyInt("RATE_LIMIT_SESSION_USER_PER_MIN", 0),
-		RateLimitSessionIPPerMin:   firstNonEmptyInt("RATE_LIMIT_SESSION_IP_PER_MIN", 0),
-		RateLimitGlobalUserPerMin:  firstNonEmptyInt("RATE_LIMIT_GLOBAL_USER_PER_MIN", 0),
-		RateLimitGlobalIPPerMin:    firstNonEmptyInt("RATE_LIMIT_GLOBAL_IP_PER_MIN", 0),
-		RateLimitMetricsEnabled:    firstNonEmptyBool("RATE_LIMIT_METRICS_ENABLED", true),
-		RateLimitAlertsEnabled:     firstNonEmptyBool("RATE_LIMIT_ALERTS_ENABLED", true),
+		RateLimitSessionUserPerMin:   firstNonEmptyInt("RATE_LIMIT_SESSION_USER_PER_MIN", 0),
+		RateLimitSessionIPPerMin:     firstNonEmptyInt("RATE_LIMIT_SESSION_IP_PER_MIN", 0),
+		RateLimitGlobalUserPerMin:    firstNonEmptyInt("RATE_LIMIT_GLOBAL_USER_PER_MIN", 0),
+		RateLimitGlobalIPPerMin:      firstNonEmptyInt("RATE_LIMIT_GLOBAL_IP_PER_MIN", 0),
+		RateLimitMetricsEnabled:      firstNonEmptyBool("RATE_LIMIT_METRICS_ENABLED", true),
+		RateLimitAlertsEnabled:       firstNonEmptyBool("RATE_LIMIT_ALERTS_ENABLED", true),
 
 		// Phase 5
 		BodyLimitMB:         firstNonEmptyInt("BODY_LIMIT_MB", 0),

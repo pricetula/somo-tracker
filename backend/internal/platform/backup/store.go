@@ -13,16 +13,16 @@ import (
 
 // BackupStatus represents the status of a backup operation.
 type BackupStatus struct {
-	ID            uuid.UUID
-	BackupType    string // base, wal_archive, logical_dump
-	OrgID         *uuid.UUID
-	Status        string // started, completed, failed
-	StartedAt     time.Time
-	CompletedAt   *time.Time
-	ErrorMessage  string
-	BackupPath    string
-	SizeBytes     int64
-	CreatedAt     time.Time
+	ID           uuid.UUID
+	BackupType   string // base, wal_archive, logical_dump
+	OrgID        *uuid.UUID
+	Status       string // started, completed, failed
+	StartedAt    time.Time
+	CompletedAt  *time.Time
+	ErrorMessage string
+	BackupPath   string
+	SizeBytes    int64
+	CreatedAt    time.Time
 }
 
 // Store is the interface for backup status persistence.

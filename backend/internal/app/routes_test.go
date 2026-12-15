@@ -73,8 +73,8 @@ func TestOpenAPISpec_EducationSchoolRoutesUseEducationPrefix(t *testing.T) {
 
 	for path := range doc.Paths {
 		if strings.Contains(path, "/schools") {
-			assert.True(t, strings.HasPrefix(path, "/api/v1/education/schools"),
-				"school route %q must be documented under /api/v1/education/schools", path)
+			assert.True(t, strings.HasPrefix(path, "/api/v1/schools"),
+				"school route %q must be documented under /api/v1/schools", path)
 		}
 	}
 }

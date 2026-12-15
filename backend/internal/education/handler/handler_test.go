@@ -405,9 +405,9 @@ func TestHandler_ListAcademicTerms_ScopedByYear(t *testing.T) {
 	mockStore.On("ListAcademicTerms", mock.Anything, schoolID, yearID, int32(20), int32(0)).Return(terms, nil).Once()
 
 	h := newTestHandlerWithStore(mockStore)
-	app.Get("/api/v1/schools/academic-years/:yearId/terms", h.ListAcademicTerms)
+	app.Get("/api/v1/terms", h.ListAcademicTerms)
 
-	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/api/v1/schools/academic-years/"+yearID.String()+"/terms", nil))
+	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/api/v1/terms?yearId="+yearID.String(), nil))
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	mockStore.AssertExpectations(t)
@@ -426,9 +426,9 @@ func TestHandler_ListAcademicTerms_InvalidYearID(t *testing.T) {
 	mockStore := new(mockEduStore)
 
 	h := newTestHandlerWithStore(mockStore)
-	app.Get("/api/v1/schools/academic-years/:yearId/terms", h.ListAcademicTerms)
+	app.Get("/api/v1/terms", h.ListAcademicTerms)
 
-	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/api/v1/schools/academic-years/not-a-uuid/terms", nil))
+	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/api/v1/terms?yearId=not-a-uuid", nil))
 	require.NoError(t, err)
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	mockStore.AssertExpectations(t)
@@ -460,10 +460,10 @@ func TestHandler_UpdateAcademicTerm_WrongYear(t *testing.T) {
 	mockStore.On("UpdateAcademicTerm", mock.Anything, termID, schoolID, yearID, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(sql.ErrNoRows).Once()
 
 	h := newTestHandlerWithStore(mockStore)
-	app.Put("/api/v1/schools/academic-years/:yearId/terms/:termId", h.UpdateAcademicTerm)
+	app.Put("/api/v1/terms/:termId", h.UpdateAcademicTerm)
 
-	body := `{"term_name":"Updated Term","start_date":"2024-01-01","end_date":"2024-03-31","sort_order":1}`
-	req := httptest.NewRequest(fiber.MethodPut, "/api/v1/schools/academic-years/"+yearID.String()+"/terms/"+termID.String(), strings.NewReader(body))
+	body := `{"year_id":"` + yearID.String() + `","term_name":"Updated Term","start_date":"2024-01-01","end_date":"2024-03-31","sort_order":1}`
+	req := httptest.NewRequest(fiber.MethodPut, "/api/v1/terms/"+termID.String(), strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := app.Test(req)
 	require.NoError(t, err)
@@ -487,10 +487,10 @@ func TestHandler_UpdateAcademicTerm_InvalidYearID(t *testing.T) {
 	mockStore := new(mockEduStore)
 
 	h := newTestHandlerWithStore(mockStore)
-	app.Put("/api/v1/schools/academic-years/:yearId/terms/:termId", h.UpdateAcademicTerm)
+	app.Put("/api/v1/terms/:termId", h.UpdateAcademicTerm)
 
-	body := `{"term_name":"Updated Term","start_date":"2024-01-01","end_date":"2024-03-31","sort_order":1}`
-	resp, err := app.Test(httptest.NewRequest(fiber.MethodPut, "/api/v1/schools/academic-years/not-a-uuid/terms/"+termID.String(), strings.NewReader(body)))
+	body := `{"year_id":"not-a-uuid","term_name":"Updated Term","start_date":"2024-01-01","end_date":"2024-03-31","sort_order":1}`
+	resp, err := app.Test(httptest.NewRequest(fiber.MethodPut, "/api/v1/terms/"+termID.String(), strings.NewReader(body)))
 	require.NoError(t, err)
 	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
 	mockStore.AssertNotCalled(t, "GetUserSchoolByID", mock.Anything, mock.Anything, mock.Anything)

@@ -269,7 +269,7 @@ func setupEduApp(t *testing.T, h *Handler, userID, schoolID uuid.UUID) *fiber.Ap
 		return c.Next()
 	})
 
-	h.RegisterRoutes(app.Group("/api/v1/education"))
+	h.RegisterRoutes(app.Group("/api/v1"))
 	return app
 }
 

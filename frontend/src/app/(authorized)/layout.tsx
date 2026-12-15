@@ -5,14 +5,12 @@
  * (cookie presence check). This layout only renders the shell;
  * it does NOT perform any redirects or session validation.
  */
-export default function AuthorizedLayout({
+import { AuthorizedLayout } from "@/components/shared/authorized-layout";
+
+export default function Layout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return (
-    <main className="flex-1 overflow-hidden bg-background">
-      {children}
-    </main>
-  );
+  return <AuthorizedLayout>{children}</AuthorizedLayout>;
 }

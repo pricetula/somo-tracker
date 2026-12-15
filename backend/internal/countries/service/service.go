@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
+	"somotracker/internal/countries/store"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
-	"somotracker/internal/countries/store"
 )
 
 // Service handles country business logic.

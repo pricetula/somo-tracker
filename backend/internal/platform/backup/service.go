@@ -41,10 +41,10 @@ func NewService(s Store) Service {
 func (s *serviceImpl) RecordBackupStarted(ctx context.Context, backupType string, orgID *uuid.UUID) error {
 	RecordBackupRun(backupType, "started")
 	return s.store.RecordBackupStatus(ctx, BackupStatus{
-		BackupType:  backupType,
-		OrgID:       orgID,
-		Status:      "started",
-		StartedAt:   time.Now(),
+		BackupType: backupType,
+		OrgID:      orgID,
+		Status:     "started",
+		StartedAt:  time.Now(),
 	})
 }
 

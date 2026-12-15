@@ -26,11 +26,11 @@ import (
 // Implementations are provided by the handler that owns the request DTO,
 // avoiding coupling between botdefense and any specific handler's request types.
 type RequestExtractor func(c fiber.Ctx) (
-	email string,          // normalized email
+	email string, // normalized email
 	turnstileToken string, // Turnstile token from request body
 	powChallengeID string, // PoW challenge ID
-	powNonce string,       // PoW nonce
-	honeypotField string,  // honeypot field value
+	powNonce string, // PoW nonce
+	honeypotField string, // honeypot field value
 	err error,
 )
 

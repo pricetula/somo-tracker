@@ -58,10 +58,10 @@ func NewRegistry() *Registry {
 // Register adds or updates a version in the registry.
 func (r *Registry) Register(version string, status VersionStatus, deprecatedAt, sunsetAt *time.Time) {
 	r.versions[version] = &VersionInfo{
-		Version:       version,
-		Status:        status,
-		DeprecatedAt:  deprecatedAt,
-		SunsetAt:      sunsetAt,
+		Version:      version,
+		Status:       status,
+		DeprecatedAt: deprecatedAt,
+		SunsetAt:     sunsetAt,
 	}
 }
 

@@ -55,6 +55,15 @@ Prevent tight coupling and bloat in middleware. Follow these rules:
 - **Decompose into small, single-responsibility middleware.** One middleware should do one thing (e.g., assess risk, require Turnstile, verify PoW). Compose them on routes rather than building one monolithic middleware that parses, validates, scores, challenges, and blocks.
 - **When adding bot defense (or similar cross-cutting concerns) to a new route, reuse the existing middleware chain** rather than duplicating logic inline in the handler.
 
+### API Route Design
+
+Prevent deep URL nesting that couples clients to internal domain structure and creates brittle client code.
+
+- **No deep nesting**: API routes must not exceed 2 levels of path nesting (`/api/v1/{resource}/{id}`). Use query parameters for additional scoping instead of nested path segments.
+- **Flat resource paths**: Prefer `/api/v1/schools` over `/api/v1/education/schools`. Group by resource, not internal domain package.
+- **Query params for scoping**: Use `GET /api/v1/terms?schoolId=:id&yearId=:id` instead of `GET /api/v1/schools/:schoolId/academic-years/:yearId/terms`.
+- **Version prefix consistency**: All API routes must use the `/api/v1` prefix. Frontend API calls must match the backend route prefix exactly.
+
 ## Commands
 
 - Run backend tests with: `cd backend && go test ./...`

@@ -9,7 +9,7 @@ export async function GET(
   const { yearId } = await params;
 
   return apiRequest(
-    `/api/v1/education/schools/academic-years/${encodeURIComponent(yearId)}/terms`,
+    `/api/v1/terms?yearId=${encodeURIComponent(yearId)}`,
     { method: "GET" },
     req,
   );
@@ -17,12 +17,9 @@ export async function GET(
 
 export async function POST(
   req: Request,
-  { params }: { params: Promise<{ yearId: string }> },
 ) {
-  const { yearId } = await params;
-
   return apiRequest(
-    `/api/v1/education/schools/academic-years/${encodeURIComponent(yearId)}/terms`,
+    `/api/v1/terms`,
     await proxyBodyInit(req, "POST"),
     req,
   );

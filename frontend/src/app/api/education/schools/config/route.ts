@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   return apiRequest(
-    "/api/v1/education/schools/config",
+    "/api/v1/schools/config",
     { method: "GET" },
     req,
   );
@@ -12,7 +12,7 @@ export async function GET(req: Request) {
 
 export async function PUT(req: Request) {
   return apiRequest(
-    "/api/v1/education/schools/config",
+    "/api/v1/schools/config",
     await proxyBodyInit(req, "PUT"),
     req,
   );

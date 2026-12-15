@@ -1,13 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useOnboard } from "@/features/auth/hooks/use-onboard";
-import { onboardSchema } from "@/features/auth/schemas/onboard.schema";
-import type { OnboardFormValues } from "@/features/auth/schemas/onboard.schema";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useOnboard } from "@/features/auth/hooks/use-onboard";
+import { onboardSchema } from "@/features/auth/schemas/onboard.schema";
+import type { OnboardFormValues } from "@/features/auth/schemas/onboard.schema";
 import { CountryCombobox, useCountries } from "@/features/countries";
 import { EducationSystemCombobox, useEducationSystems } from "@/features/education-systems";
 
@@ -23,6 +25,7 @@ import { EducationSystemCombobox, useEducationSystems } from "@/features/educati
  */
 export default function OnboardingForm() {
   const onboardMutation = useOnboard();
+  const router = useRouter();
 
   const form = useForm<OnboardFormValues>({
     resolver: zodResolver(onboardSchema),
@@ -41,6 +44,7 @@ export default function OnboardingForm() {
 
   const handleSubmit = async (values: OnboardFormValues) => {
     await onboardMutation.mutateAsync(values);
+    router.push("/");
   };
 
   return (

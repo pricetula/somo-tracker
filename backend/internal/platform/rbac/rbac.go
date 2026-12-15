@@ -18,7 +18,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 
-	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/logger"
 )
@@ -36,6 +35,13 @@ const (
 	// RoleOwner has full control over the school.
 	RoleOwner Role = "owner"
 )
+
+// UserSchool represents a user's membership in a school, used by the RBAC
+// middleware for authorization checks.
+type UserSchool struct {
+	Role  string
+	Status string
+}
 
 // roleLevel maps each role to a numeric level for comparison.
 var roleLevel = map[Role]int{
@@ -78,10 +84,10 @@ func (r Role) IsValid() bool {
 	return ok
 }
 
-// UserSchoolStore is the subset of the auth store needed by the RBAC middleware.
+// UserSchoolStore is the subset of the store needed by the RBAC middleware.
 // It only requires GetUserSchoolByID to look up a user's role on a school.
 type UserSchoolStore interface {
-	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error)
+	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*UserSchool, error)
 }
 
 // MiddlewareConfig holds configuration for the RBAC middleware.

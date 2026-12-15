@@ -180,7 +180,6 @@ func (m *BotDefenseMiddleware) verifyTurnstile(c fiber.Ctx, token string) (bool,
 func (m *BotDefenseMiddleware) RequireTurnstile() fiber.Handler {
 	return func(c fiber.Ctx) error {
 		turnstileToken, _ := c.Locals("turnstileToken").(string)
-		normalizedEmail, _ := c.Locals("normalizedEmail").(string)
 		preliminaryScore, _ := c.Locals("preliminaryScore").(int)
 
 		turnstileVerified := false
@@ -202,18 +201,14 @@ func (m *BotDefenseMiddleware) RequireTurnstile() fiber.Handler {
 			return c.Next()
 		}
 
-		// Critical preliminary risk: block immediately.
-		if preliminaryScore >= int(m.cfg.BotRiskBlockThreshold) {
-			metrics.RecordAuthOTPRequest("blocked")
-			metrics.RecordBotStepUp("critical")
-			m.log.Warn("critical preliminary risk - blocking request",
-				"score", preliminaryScore,
-				"email", m.keyBuilder.EmailLogID(normalizedEmail),
-			)
-			return apperr.New(apperr.RATE_LIMITED, "request blocked due to high risk")
-		}
-
-		// Step-up: require Turnstile for medium/high preliminary risk.
+		// Step-up: require Turnstile when preliminary risk meets step-up threshold.
+		//
+		// The preliminary score intentionally assumes Turnstile will fail
+		// (TurnstileSuccess: false) and PoW is unsolved, so it is a
+		// pessimistic upper bound. We must NOT block here — doing so would
+		// prevent the user from ever verifying Turnstile and lowering their
+		// real risk. Blocking only happens in FinalRiskAssessment after all
+		// signals (including the actual Turnstile result) are known.
 		if preliminaryScore >= int(m.cfg.BotRiskStepUpThreshold) {
 			if turnstileToken == "" {
 				return apperr.New(apperr.INVALID_REQUEST, "turnstile token required")

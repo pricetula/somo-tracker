@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/auth/store/gen"
+	storegen "somotracker/internal/terms/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"

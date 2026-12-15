@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/auth/store/gen"
+	storegen "somotracker/internal/systems/store/gen"
 )
 
 // StoreInterface defines the methods the systems service needs from the store.

@@ -5,7 +5,7 @@ import (
 	"database/sql"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/auth/store/gen"
+	storegen "somotracker/internal/schools/store/gen"
 )
 
 // StoreInterface defines the methods the schools service needs from the store.

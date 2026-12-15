@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/auth/store/gen"
+	storegen "somotracker/internal/systems/store/gen"
 )
 
 // Store wraps sqlc-generated queries for the education systems domain.

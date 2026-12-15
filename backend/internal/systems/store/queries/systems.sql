@@ -1,14 +1,3 @@
--- name: ListCountries :many
-SELECT id, name, code, created_at, updated_at
-FROM countries
-ORDER BY name
-LIMIT $1 OFFSET $2;
-
--- name: GetCountry :one
-SELECT id, name, code, created_at, updated_at
-FROM countries
-WHERE id = $1;
-
 -- name: ListEducationSystems :many
 SELECT es.id, es.country_id, es.name, es.created_at, es.updated_at,
        c.id AS country_id__1, c.name AS country_name, c.code AS country_code, c.created_at AS country_created_at, c.updated_at AS country_updated_at
@@ -46,5 +35,3 @@ FROM subjects s
 JOIN education_levels el ON el.id = s.education_level_id
 WHERE s.education_system_id = $1
 ORDER BY el.sort_order, s.code;
-
-

@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	storegen "somotracker/internal/auth/store/gen"
+	storegen "somotracker/internal/countries/store/gen"
 )
 
 // Store wraps sqlc-generated queries for the countries domain.

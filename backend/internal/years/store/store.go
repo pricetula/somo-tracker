@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/auth/store/gen"
+	storegen "somotracker/internal/years/store/gen"
 )
 
 // Store wraps sqlc-generated queries for the academic years domain.

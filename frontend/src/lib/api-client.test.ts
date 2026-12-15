@@ -137,7 +137,7 @@ describe("apiRequest — BFF service credential", () => {
   it("forwards the BFF service secret to the backend", async () => {
     mockFetch.mockResolvedValue(makeJsonResponse(200, { ok: true }));
 
-    await apiRequest("/api/v1/education/schools", { method: "GET" });
+    await apiRequest("/api/v1/schools", { method: "GET" });
 
     const [, init] = mockFetch.mock.calls[0];
     const headers = init?.headers ?? {};

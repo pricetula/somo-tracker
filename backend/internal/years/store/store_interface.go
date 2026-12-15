@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,6 +15,11 @@ type StoreInterface interface {
 	ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.ListAcademicYearsPageRow, error)
 	GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error)
 	UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error
+	UpsertAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.UpsertAcademicYearRow, error)
+
+	// WithTx returns a StoreInterface bound to the given transaction, so that
+	// multiple store operations can run atomically.
+	WithTx(tx *sql.Tx) StoreInterface
 }
 
 // Compile-time check that *Store satisfies StoreInterface.

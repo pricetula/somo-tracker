@@ -5,17 +5,29 @@ import (
 	"database/sql"
 
 	"github.com/google/uuid"
+	"somotracker/internal/platform/db"
 	storegen "somotracker/internal/schools/store/gen"
 )
 
 // Store wraps sqlc-generated queries for the schools domain.
 type Store struct {
-	q *storegen.Queries
+	q    *storegen.Queries
+	pool *db.Pool
 }
 
 // New creates a schools store.
-func New(q *storegen.Queries) *Store {
-	return &Store{q: q}
+func New(q *storegen.Queries, pool *db.Pool) *Store {
+	return &Store{q: q, pool: pool}
+}
+
+// WithTx returns a Store bound to the given transaction.
+func (s *Store) WithTx(tx *sql.Tx) StoreInterface {
+	return &Store{q: s.q.WithTx(tx), pool: s.pool}
+}
+
+// BeginTx starts a new transaction on the store's connection pool.
+func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	return s.pool.StdlibDB.BeginTx(ctx, nil)
 }
 
 // ListSchoolsByUser returns a page of active schools for a user.
@@ -46,6 +58,30 @@ func (s *Store) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storege
 		return nil, err
 	}
 	return &row, nil
+}
+
+// CreateSchool creates a new school within an organization.
+func (s *Store) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (*storegen.School, error) {
+	row, err := s.q.CreateSchool(ctx, storegen.CreateSchoolParams{
+		OrganizationID:    orgID,
+		Name:              name,
+		CountryID:         countryID,
+		EducationSystemID: educationSystemID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &storegen.School{
+		ID:                row.ID,
+		OrganizationID:    row.OrganizationID,
+		Name:              row.Name,
+		CountryID:         row.CountryID,
+		EducationSystemID: row.EducationSystemID,
+		Status:            row.Status,
+		CreatedAt:         row.CreatedAt,
+		UpdatedAt:         row.UpdatedAt,
+		DeletedAt:         row.DeletedAt,
+	}, nil
 }
 
 // UpdateSchool updates basic school info.
@@ -127,4 +163,44 @@ func (s *Store) UpsertSchoolSubject(ctx context.Context, schoolID, educationLeve
 		return nil, err
 	}
 	return &subject, nil
+}
+
+// UpsertGradeYear creates or updates a grade year for a school and education level.
+func (s *Store) UpsertGradeYear(ctx context.Context, schoolID, educationLevelID uuid.UUID, gradeName string, gradeNumber int32, isActive bool) (uuid.UUID, error) {
+	return s.q.UpsertGradeYear(ctx, storegen.UpsertGradeYearParams{
+		SchoolID:         schoolID,
+		EducationLevelID: educationLevelID,
+		GradeName:        gradeName,
+		GradeNumber:      gradeNumber,
+		IsActive:         isActive,
+	})
+}
+
+// UpsertStream creates or updates a stream for a school.
+func (s *Store) UpsertStream(ctx context.Context, schoolID uuid.UUID, name string, sortOrder int32, isActive bool) (*storegen.Stream, error) {
+	stream, err := s.q.UpsertStream(ctx, storegen.UpsertStreamParams{
+		SchoolID:  schoolID,
+		Name:      name,
+		SortOrder: sortOrder,
+		IsActive:  isActive,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &stream, nil
+}
+
+// UpsertClass creates or updates a class for a grade year and stream.
+func (s *Store) UpsertClass(ctx context.Context, schoolID, gradeYearID, streamID uuid.UUID, className string, isActive bool) (*storegen.Class, error) {
+	class, err := s.q.UpsertClass(ctx, storegen.UpsertClassParams{
+		SchoolID:    schoolID,
+		GradeYearID: gradeYearID,
+		StreamID:    streamID,
+		ClassName:   className,
+		IsActive:    isActive,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &class, nil
 }

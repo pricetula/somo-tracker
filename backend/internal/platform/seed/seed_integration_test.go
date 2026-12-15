@@ -19,11 +19,38 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 
-	"somotracker/internal/auth/store"
-	storegen "somotracker/internal/auth/store/gen"
+	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/db"
 	"somotracker/internal/platform/logger"
+	schoolsSvc "somotracker/internal/schools/service"
+	schoolsStore "somotracker/internal/schools/store"
+	schoolsStoreGen "somotracker/internal/schools/store/gen"
+	systemsSvc "somotracker/internal/systems/service"
+	systemsStore "somotracker/internal/systems/store"
+	systemsStoreGen "somotracker/internal/systems/store/gen"
+	termsSvc "somotracker/internal/terms/service"
+	termsStore "somotracker/internal/terms/store"
+	termsStoreGen "somotracker/internal/terms/store/gen"
+	yearsSvc "somotracker/internal/years/service"
+	yearsStore "somotracker/internal/years/store"
+	yearsStoreGen "somotracker/internal/years/store/gen"
 )
+
+// newSchoolsService builds a schools service backed by the test database, so
+// SeedSchoolConfig can be exercised against a real PostgreSQL instance.
+func newSchoolsService(t *testing.T, pool *db.Pool) *schoolsSvc.Service {
+	t.Helper()
+
+	cfg := &config.Config{MaxPageSize: 50}
+	log := testLogger(t)
+
+	systemsSvcInst := systemsSvc.New(systemsStore.New(systemsStoreGen.New(pool.StdlibDB)), cfg, log)
+	yearsSvcInst := yearsSvc.New(yearsStore.New(yearsStoreGen.New(pool.StdlibDB)), cfg, log)
+	termsSvcInst := termsSvc.New(termsStore.New(termsStoreGen.New(pool.StdlibDB)), cfg, log)
+	schoolsStoreInst := schoolsStore.New(schoolsStoreGen.New(pool.StdlibDB), pool)
+
+	return schoolsSvc.New(schoolsStoreInst, systemsSvcInst, yearsSvcInst, termsSvcInst, cfg, log)
+}
 
 // TestSeedRun_CreatesAllGlobalTables verifies seed.Run() populates all 8
 // global/reference tables against a real PostgreSQL 18 database and is
@@ -283,10 +310,9 @@ func TestSeedSchoolConfig_PerSchoolTables(t *testing.T) {
 		VALUES ($1, $2, $3, $4, 'ACTIVE') RETURNING id`,
 		orgID, "Test School", countryID, eduSystemID).Scan(&schoolID))
 
-	// Set up store and call SeedSchoolConfig.
-	queries := storegen.New(pool.StdlibDB)
-	storeInst := store.New(queries, pool)
-	require.NoError(t, storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
+	// Set up the schools service and call SeedSchoolConfig.
+	schoolsSvcInst := newSchoolsService(t, pool)
+	require.NoError(t, schoolsSvcInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
 
 	// Verify per-school tables are populated.
 	// Grade years: Early Years(2) + Lower Primary(3) + Upper Primary(3) + Junior Secondary(3) + Senior Secondary(3) = 14
@@ -392,11 +418,10 @@ func TestSeedSchoolConfig_Idempotent(t *testing.T) {
 		VALUES ($1, $2, $3, $4, 'ACTIVE') RETURNING id`,
 		orgID, "Test School", countryID, eduSystemID).Scan(&schoolID))
 
-	queries := storegen.New(pool.StdlibDB)
-	storeInst := store.New(queries, pool)
+	schoolsSvcInst := newSchoolsService(t, pool)
 
 	// First run.
-	require.NoError(t, storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
+	require.NoError(t, schoolsSvcInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
 
 	verifyTableCount(t, ctx, pool.StdlibDB, "grade_years", 14)
 	verifyTableCount(t, ctx, pool.StdlibDB, "school_subjects", 143)
@@ -408,7 +433,7 @@ func TestSeedSchoolConfig_Idempotent(t *testing.T) {
 	verifyTableCount(t, ctx, pool.StdlibDB, "school_grading_bands", 5)
 
 	// Second run - should be idempotent (no duplicates).
-	require.NoError(t, storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
+	require.NoError(t, schoolsSvcInst.SeedSchoolConfig(ctx, schoolID, eduSystemID))
 
 	verifyTableCount(t, ctx, pool.StdlibDB, "grade_years", 14)
 	verifyTableCount(t, ctx, pool.StdlibDB, "school_subjects", 143)
@@ -494,11 +519,11 @@ func TestSeedSchoolConfig_UniqueConstraintError(t *testing.T) {
 	)
 	require.NoError(t, err, "failed to pre-insert school grading scale")
 
-	// Set up store and call SeedSchoolConfig. It is idempotent (ON CONFLICT DO
-	// UPDATE), so re-seeding a grading scale that already exists succeeds.
-	queries := storegen.New(pool.StdlibDB)
-	storeInst := store.New(queries, pool)
-	require.NoError(t, storeInst.SeedSchoolConfig(ctx, schoolID, eduSystemID),
+	// Set up the schools service and call SeedSchoolConfig. It is idempotent
+	// (ON CONFLICT DO UPDATE), so re-seeding a grading scale that already
+	// exists succeeds.
+	schoolsSvcInst := newSchoolsService(t, pool)
+	require.NoError(t, schoolsSvcInst.SeedSchoolConfig(ctx, schoolID, eduSystemID),
 		"SeedSchoolConfig should be idempotent for an existing grading scale")
 
 	// The UNIQUE (school_id, name) constraint on school_grading_scales still

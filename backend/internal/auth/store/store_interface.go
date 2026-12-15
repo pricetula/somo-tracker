@@ -28,14 +28,7 @@ type StoreInterface interface {
 	GetUserByNormalizedEmail(ctx context.Context, email string) (storegen.User, error)
 	CreateOrganization(ctx context.Context, name string) (storegen.Organization, error)
 	CreateUser(ctx context.Context, orgID uuid.UUID, email, normalizedEmail, name string) (storegen.User, error)
-	CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (storegen.School, error)
 	CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID) (storegen.UserSchool, error)
-	SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error
-	// SeedSchoolConfigWithTx seeds per-school configuration within the given
-	// transaction. The caller is responsible for transaction lifecycle
-	// management (begin/commit/rollback). This allows seeding to be atomic
-	// with the rest of the onboarding mutations.
-	SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error
 	UpdateOrganization(ctx context.Context, orgID uuid.UUID, name string) error
 	UpdateUser(ctx context.Context, userID uuid.UUID, name string) error
 	UpdateSessionType(ctx context.Context, userID uuid.UUID) error
@@ -60,8 +53,6 @@ type StoreInterface interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (storegen.User, error)
 	// GetOrganizationByID retrieves an organization by ID (for session revalidation).
 	GetOrganizationByID(ctx context.Context, id uuid.UUID) (storegen.Organization, error)
-	// GetSchoolByID retrieves a school by ID (for session revalidation).
-	GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.School, error)
 	// GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
 	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error)
 

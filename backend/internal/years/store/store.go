@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +17,11 @@ type Store struct {
 // New creates a years store.
 func New(q *storegen.Queries) *Store {
 	return &Store{q: q}
+}
+
+// WithTx returns a Store bound to the given transaction.
+func (s *Store) WithTx(tx *sql.Tx) StoreInterface {
+	return &Store{q: s.q.WithTx(tx)}
 }
 
 // CreateAcademicYear creates a new academic year for a school.
@@ -63,6 +69,22 @@ func (s *Store) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UU
 // GetAcademicYearByID returns an academic year by ID, used for ownership checks.
 func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error) {
 	year, err := s.q.GetAcademicYearByID(ctx, yearID)
+	if err != nil {
+		return nil, err
+	}
+	return &year, nil
+}
+
+// UpsertAcademicYear creates or updates the academic year identified by the
+// school and year label. It is idempotent, so it can be re-run safely.
+func (s *Store) UpsertAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.UpsertAcademicYearRow, error) {
+	year, err := s.q.UpsertAcademicYear(ctx, storegen.UpsertAcademicYearParams{
+		SchoolID:  schoolID,
+		YearLabel: yearLabel,
+		StartDate: startDate,
+		EndDate:   endDate,
+		IsActive:  isActive,
+	})
 	if err != nil {
 		return nil, err
 	}

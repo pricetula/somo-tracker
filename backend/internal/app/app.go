@@ -17,6 +17,10 @@ import (
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	authStoreGen "somotracker/internal/auth/store/gen"
+	countriesHdl "somotracker/internal/countries/handler"
+	countriesSvc "somotracker/internal/countries/service"
+	countriesStore "somotracker/internal/countries/store"
+	countriesStoreGen "somotracker/internal/countries/store/gen"
 	"somotracker/internal/platform/backup"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/cleanup"
@@ -33,10 +37,6 @@ import (
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
 	"somotracker/internal/platform/versioning"
-	countriesHdl "somotracker/internal/countries/handler"
-	countriesSvc "somotracker/internal/countries/service"
-	countriesStore "somotracker/internal/countries/store"
-	countriesStoreGen "somotracker/internal/countries/store/gen"
 	schoolsHdl "somotracker/internal/schools/handler"
 	schoolsSvc "somotracker/internal/schools/service"
 	schoolsStore "somotracker/internal/schools/store"
@@ -95,7 +95,7 @@ func (s *rbacSchoolStore) GetUserSchoolByID(ctx context.Context, userID, schoolI
 		return nil, err
 	}
 	return &rbac.UserSchool{
-		Role:  us.Role,
+		Role:   us.Role,
 		Status: us.Status,
 	}, nil
 }
@@ -112,7 +112,7 @@ func (s *rbacAuthStore) GetUserSchoolByID(ctx context.Context, userID, schoolID 
 		return nil, err
 	}
 	return &rbac.UserSchool{
-		Role:  us.Role,
+		Role:   us.Role,
 		Status: us.Status,
 	}, nil
 }
@@ -180,8 +180,23 @@ func New(cfg *config.Config) (*App, error) {
 
 	keyBuilder := ratelimit.NewKeyBuilder(cfg)
 
+	// Systems store, service, handler (needed by schools service for reads)
+	systemsStoreInst := systemsStore.New(systemsQueries)
+	systemsSvcInst := systemsSvc.New(systemsStoreInst, cfg, log)
+
+	// Years and terms stores/services (used by the schools service when
+	// seeding a school's default academic year and terms).
+	yearsStoreInst := yearsStore.New(yearsQueries)
+	yearsSvcInst := yearsSvc.New(yearsStoreInst, cfg, log)
+	termsStoreInst := termsStore.New(termsQueries)
+	termsSvcInst := termsSvc.New(termsStoreInst, cfg, log)
+
+	// Schools store, service, handler
+	schoolsStoreInst := schoolsStore.New(schoolsQueries, dbPool)
+	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, systemsSvcInst, yearsSvcInst, termsSvcInst, cfg, log)
+
 	// Auth service
-	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, log)
+	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, log, schoolsSvcInst)
 
 	// Outbox worker: delivers pending email_outbox rows via Brevo asynchronously.
 	outboxWorker := outbox.New(authStore, codeSender, cfg, log)
@@ -210,30 +225,22 @@ func New(cfg *config.Config) (*App, error) {
 	countriesSvcInst := countriesSvc.New(countriesStoreInst, cfg, log)
 	countriesHdlInst := countriesHdl.New(countriesSvcInst, cfg, log)
 
-	// Schools store, service, handler
-	schoolsStoreInst := schoolsStore.New(schoolsQueries)
-	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, cfg, log)
+	// Schools handler
 	schoolsHdlInst := schoolsHdl.New(schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacSchoolStore{store: schoolsStoreInst},
 		Log:   log,
 	})
 
-	// Systems store, service, handler
-	systemsStoreInst := systemsStore.New(systemsQueries)
-	systemsSvcInst := systemsSvc.New(systemsStoreInst, cfg, log)
+	// Systems handler
 	systemsHdlInst := systemsHdl.New(systemsSvcInst, cfg, log)
 
-	// Terms store, service, handler (depends on schools service for access checks)
-	termsStoreInst := termsStore.New(termsQueries)
-	termsSvcInst := termsSvc.New(termsStoreInst, cfg, log)
+	// Terms handler (depends on schools service for access checks)
 	termsHdlInst := termsHdl.New(termsSvcInst, schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacSchoolStore{store: schoolsStoreInst},
 		Log:   log,
 	})
 
-	// Years store, service, handler (depends on schools service for access checks)
-	yearsStoreInst := yearsStore.New(yearsQueries)
-	yearsSvcInst := yearsSvc.New(yearsStoreInst, cfg, log)
+	// Years handler (depends on schools service for access checks)
 	yearsHdlInst := yearsHdl.New(yearsSvcInst, schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacSchoolStore{store: schoolsStoreInst},
 		Log:   log,
@@ -243,7 +250,7 @@ func New(cfg *config.Config) (*App, error) {
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
 	// Session resolution middleware with Redis caching
-	sessionResolver := middleware.NewSessionResolver(authStore, cfg, log).WithRedis(redisClient.Client)
+	sessionResolver := middleware.NewSessionResolver(authStore, schoolsSvcInst, cfg, log).WithRedis(redisClient.Client)
 
 	// Health, readiness, and metrics endpoints
 	healthHdl := health.New(dbPool, redisPinger{client: redisClient})

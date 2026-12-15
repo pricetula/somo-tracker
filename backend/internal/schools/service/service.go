@@ -3,26 +3,44 @@ package service
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/schools/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/schools/store"
+	storegen "somotracker/internal/schools/store/gen"
+	systemsSvc "somotracker/internal/systems/service"
+	termsSvc "somotracker/internal/terms/service"
+	yearsSvc "somotracker/internal/years/service"
 )
+
+// defaultSchoolGradingScaleName is the name of the grading scale created for a
+// school when its configuration is seeded from an education system.
+const defaultSchoolGradingScaleName = "School Default Grading Scale"
 
 // Service handles school business logic.
 type Service struct {
-	store store.StoreInterface
-	cfg   *config.Config
-	log   *logger.Logger
+	store      store.StoreInterface
+	systemsSvc *systemsSvc.Service
+	yearsSvc   *yearsSvc.Service
+	termsSvc   *termsSvc.Service
+	cfg        *config.Config
+	log        *logger.Logger
 }
 
 // New creates a schools service.
-func New(s store.StoreInterface, cfg *config.Config, log *logger.Logger) *Service {
-	return &Service{store: s, cfg: cfg, log: log}
+func New(s store.StoreInterface, systemsSvc *systemsSvc.Service, yearsSvc *yearsSvc.Service, termsSvc *termsSvc.Service, cfg *config.Config, log *logger.Logger) *Service {
+	return &Service{
+		store:      s,
+		systemsSvc: systemsSvc,
+		yearsSvc:   yearsSvc,
+		termsSvc:   termsSvc,
+		cfg:        cfg,
+		log:        log,
+	}
 }
 
 // SchoolResponse represents a school in the API response.
@@ -147,6 +165,179 @@ func (s *Service) ListSchools(ctx context.Context, userID uuid.UUID, limit, offs
 		}
 	}
 	return resp, nil
+}
+
+// CreateSchool creates a new school within an organization.
+func (s *Service) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (*storegen.School, error) {
+	return s.store.CreateSchool(ctx, orgID, name, countryID, educationSystemID)
+}
+
+// CreateSchoolWithTx creates a new school within an organization within a transaction.
+func (s *Service) CreateSchoolWithTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (*storegen.School, error) {
+	store := s.store
+	if tx != nil {
+		store = s.store.WithTx(tx)
+	}
+	return store.CreateSchool(ctx, orgID, name, countryID, educationSystemID)
+}
+
+// SeedSchoolConfig seeds per-school configuration based on the education system.
+// It is called within a transaction during onboarding.
+func (s *Service) SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	return s.SeedSchoolConfigWithTx(ctx, nil, schoolID, educationSystemID)
+}
+
+// SeedSchoolConfigWithTx seeds per-school configuration within the given transaction.
+// When tx is nil the calls run directly against the store's connection pool.
+//
+// The seeding is idempotent: every write is an upsert, so it can safely be
+// re-run for the same school.
+func (s *Service) SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error {
+	store := s.store
+	if tx != nil {
+		store = s.store.WithTx(tx)
+	}
+
+	// Get education levels for this system
+	levels, err := s.systemsSvc.ListEducationSystemLevels(ctx, educationSystemID)
+	if err != nil {
+		return fmt.Errorf("list education levels: %w", err)
+	}
+
+	// Get subjects for this system
+	subjects, err := s.systemsSvc.ListEducationSystemSubjects(ctx, educationSystemID)
+	if err != nil {
+		return fmt.Errorf("list education system subjects: %w", err)
+	}
+
+	// 1. Insert grade years for each education level
+	type gradeYear struct {
+		id        uuid.UUID
+		gradeName string
+	}
+	var gradeYears []gradeYear
+
+	for _, level := range levels {
+		for i := 1; i <= int(level.YearCount); i++ {
+			gradeName := fmt.Sprintf("Grade %d", i)
+			if level.LevelName == "Early Years" {
+				gradeName = fmt.Sprintf("PP%d", i)
+			}
+			id, err := store.UpsertGradeYear(ctx, schoolID, level.EducationLevelID, gradeName, int32(i), true)
+			if err != nil {
+				return fmt.Errorf("insert grade year %s: %w", gradeName, err)
+			}
+			gradeYears = append(gradeYears, gradeYear{id: id, gradeName: gradeName})
+		}
+	}
+
+	// 2. Insert school subjects from global subjects
+	for _, subject := range subjects {
+		if _, err := store.UpsertSchoolSubject(ctx, schoolID, subject.EducationLevelID, subject.Code, subject.Name, subject.IsCompulsoryDefault, true); err != nil {
+			return fmt.Errorf("insert school subject %s: %w", subject.Code, err)
+		}
+	}
+
+	// 3. Insert default streams
+	type stream struct {
+		id   uuid.UUID
+		name string
+	}
+	var streams []stream
+	for i, name := range []string{"A", "B"} {
+		st, err := store.UpsertStream(ctx, schoolID, name, int32(i+1), true)
+		if err != nil {
+			return fmt.Errorf("insert stream %s: %w", name, err)
+		}
+		streams = append(streams, stream{id: st.ID, name: name})
+	}
+
+	// 4. Insert classes (grade_year × stream)
+	for _, gy := range gradeYears {
+		for _, st := range streams {
+			if _, err := store.UpsertClass(ctx, schoolID, gy.id, st.id, gy.gradeName+st.name, true); err != nil {
+				return fmt.Errorf("insert class %s%s: %w", gy.gradeName, st.name, err)
+			}
+		}
+	}
+
+	// 5. Insert default academic year
+	now := time.Now()
+	academicYearID, err := s.yearsSvc.EnsureDefaultAcademicYear(ctx, tx, schoolID, now)
+	if err != nil {
+		return fmt.Errorf("insert academic year: %w", err)
+	}
+
+	// 6. Insert default academic terms (3 terms)
+	if err := s.termsSvc.EnsureDefaultTerms(ctx, tx, schoolID, academicYearID, now); err != nil {
+		return fmt.Errorf("insert academic terms: %w", err)
+	}
+
+	// 7. Seed school grading scale from the education system default
+	systemScale, err := s.systemsSvc.GetEducationSystemDefaultGradingScale(ctx, educationSystemID)
+	if err != nil && err != sql.ErrNoRows {
+		return fmt.Errorf("find system grading scale: %w", err)
+	}
+	if err == nil {
+		schoolScale, err := store.UpsertSchoolGradingScale(ctx, schoolID, educationSystemID, defaultSchoolGradingScaleName, true, true)
+		if err != nil {
+			return fmt.Errorf("insert school grading scale: %w", err)
+		}
+
+		// 8. Copy grading bands from the system scale to the school scale
+		bands, err := s.systemsSvc.ListGradingBandsByScale(ctx, systemScale.ID)
+		if err != nil {
+			return fmt.Errorf("query system grading bands: %w", err)
+		}
+		for _, band := range bands {
+			if _, err := store.UpsertSchoolGradingBand(ctx, schoolScale.ID, band.Grade, string(band.ScaleType), band.RubricLevel, band.MinScore, band.MaxScore, band.SortOrder); err != nil {
+				return fmt.Errorf("insert school grading band %s: %w", band.Grade, err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// GetSchoolByID returns a school by ID (for cross-package use).
+func (s *Service) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storegen.GetSchoolByIDRow, error) {
+	return s.store.GetSchoolByID(ctx, schoolID)
+}
+
+// GetSchoolStatus returns the status of a school by ID. It exists so callers
+// that only need the status (e.g. session revalidation) do not depend on the
+// generated row type.
+func (s *Service) GetSchoolStatus(ctx context.Context, schoolID uuid.UUID) (string, error) {
+	school, err := s.store.GetSchoolByID(ctx, schoolID)
+	if err != nil {
+		return "", err
+	}
+	return string(school.Status), nil
+}
+
+// GetSchoolSubjects returns a page of active subjects for a school.
+func (s *Service) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error) {
+	return s.store.ListSchoolSubjects(ctx, schoolID, limit, offset)
+}
+
+// CheckSchoolAccess verifies the authenticated user has an active membership on the active school.
+func (s *Service) CheckSchoolAccess(ctx context.Context, userID, schoolID uuid.UUID) error {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return apperr.New(apperr.FORBIDDEN, "no access to this school")
+	}
+	if us.Status != "ACTIVE" {
+		return apperr.New(apperr.FORBIDDEN, "school access is not active")
+	}
+	return nil
+}
+
+// nullUUIDString returns the string value of a NullUUID, or empty string if null.
+func nullUUIDString(n uuid.NullUUID) string {
+	if n.Valid {
+		return n.UUID.String()
+	}
+	return ""
 }
 
 // GetSchoolConfig returns a school with its full configuration.
@@ -291,32 +482,13 @@ func (s *Service) UpdateSchoolSubjects(ctx context.Context, schoolID uuid.UUID, 
 	return nil
 }
 
-// GetSchoolByID returns a school by ID (for cross-package use).
-func (s *Service) GetSchoolByID(ctx context.Context, schoolID uuid.UUID) (*storegen.GetSchoolByIDRow, error) {
-	return s.store.GetSchoolByID(ctx, schoolID)
+// ServiceInterface defines the methods the auth service needs from schools service.
+type ServiceInterface interface {
+	CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (*storegen.School, error)
+	CreateSchoolWithTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (*storegen.School, error)
+	SeedSchoolConfig(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.UUID) error
+	SeedSchoolConfigWithTx(ctx context.Context, tx *sql.Tx, schoolID uuid.UUID, educationSystemID uuid.UUID) error
 }
 
-// GetSchoolSubjects returns a page of active subjects for a school.
-func (s *Service) GetSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error) {
-	return s.store.ListSchoolSubjects(ctx, schoolID, limit, offset)
-}
-
-// CheckSchoolAccess verifies the authenticated user has an active membership on the active school.
-func (s *Service) CheckSchoolAccess(ctx context.Context, userID, schoolID uuid.UUID) error {
-	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
-	if err != nil {
-		return apperr.New(apperr.FORBIDDEN, "no access to this school")
-	}
-	if us.Status != "ACTIVE" {
-		return apperr.New(apperr.FORBIDDEN, "school access is not active")
-	}
-	return nil
-}
-
-// nullUUIDString returns the string value of a NullUUID, or empty string if null.
-func nullUUIDString(n uuid.NullUUID) string {
-	if n.Valid {
-		return n.UUID.String()
-	}
-	return ""
-}
+// Compile-time check that *Service satisfies ServiceInterface.
+var _ ServiceInterface = (*Service)(nil)

@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	storegen "somotracker/internal/terms/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/terms/store"
+	storegen "somotracker/internal/terms/store/gen"
 )
 
 // Service handles academic term business logic.
@@ -124,6 +124,40 @@ func (s *Service) UpdateAcademicTerm(ctx context.Context, termID, schoolID, year
 			return apperr.New(apperr.NOT_FOUND, "academic term not found")
 		}
 		return apperr.New(apperr.INTERNAL_ERROR, "update term failed")
+	}
+	return nil
+}
+
+// EnsureDefaultTerms creates the school's default three-term structure for the
+// given academic year if it does not exist yet. It is idempotent, so it can be
+// re-run safely.
+//
+// When tx is non-nil the writes run inside that transaction, which keeps them
+// atomic with the rest of the onboarding mutations.
+func (s *Service) EnsureDefaultTerms(ctx context.Context, tx *sql.Tx, schoolID, academicYearID uuid.UUID, year time.Time) error {
+	store := s.store
+	if tx != nil {
+		store = s.store.WithTx(tx)
+	}
+
+	terms := []struct {
+		name      string
+		sortOrder int32
+		start     time.Month
+		end       time.Month
+	}{
+		{"Term 1", 1, time.January, time.March},
+		{"Term 2", 2, time.April, time.June},
+		{"Term 3", 3, time.July, time.September},
+	}
+
+	for _, term := range terms {
+		startDate := time.Date(year.Year(), term.start, 1, 0, 0, 0, 0, time.UTC)
+		endDate := time.Date(year.Year(), term.end, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, -1)
+
+		if _, err := store.UpsertAcademicTerm(ctx, schoolID, academicYearID, term.name, startDate, endDate, term.sortOrder); err != nil {
+			return err
+		}
 	}
 	return nil
 }

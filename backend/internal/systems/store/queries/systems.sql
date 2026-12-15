@@ -35,3 +35,17 @@ FROM subjects s
 JOIN education_levels el ON el.id = s.education_level_id
 WHERE s.education_system_id = $1
 ORDER BY el.sort_order, s.code;
+
+-- name: GetEducationSystemDefaultGradingScale :one
+SELECT gs.id, gs.education_system_id, gs.name, gs.is_default
+FROM grading_scales gs
+WHERE gs.education_system_id = $1 AND gs.school_id IS NULL
+ORDER BY gs.is_default DESC, gs.name
+LIMIT 1;
+
+-- name: ListGradingBandsByScale :many
+SELECT gb.id, gb.grading_scale_id, gb.grade, gb.scale_type, gb.rubric_level,
+       gb.min_score, gb.max_score, gb.sort_order, gb.created_at
+FROM grading_bands gb
+WHERE gb.grading_scale_id = $1
+ORDER BY gb.sort_order;

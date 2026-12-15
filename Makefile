@@ -167,7 +167,7 @@ generate-frontend-types:
 # Quality / Compliance
 # =============================================================================
 
-compliance: vet lint typecheck test-backend generate-check
+compliance: vet lint typecheck test-backend generate-check check-no-env
 
 vet:
 	cd backend && go vet ./...
@@ -215,6 +215,15 @@ generate-check:
 	else \
 		echo "node not found, skipping frontend type generate-check"; \
 	fi
+
+# Fail if any .env file exists (Doppler is the only config source).
+check-no-env:
+	@if find . -path ./.git -prune -o -path ./frontend/node_modules -prune -o -path ./marketing/node_modules -prune -o \( -name ".env" -o -name ".env.*" -o -name "*.env" \) -print 2>/dev/null | grep -q .; then \
+		echo "ERROR: .env files are forbidden. Use Doppler to inject configuration."; \
+		find . -path ./.git -prune -o -path ./frontend/node_modules -prune -o -path ./marketing/node_modules -prune -o \( -name ".env" -o -name ".env.*" -o -name "*.env" \) -print 2>/dev/null; \
+		exit 1; \
+	fi
+	@echo "=== No .env files found (Doppler-only config) ==="
 
 # =============================================================================
 # Docker

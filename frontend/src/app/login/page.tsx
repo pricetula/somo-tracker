@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import LoginForm from "@/features/auth/components/login-form";
-import { getAuthUser } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
  * Turnstile site key is hardcoded in the Turnstile component itself.
  */
 export default async function LoginPage() {
-  const user = await getAuthUser();
-  if (user) {
+  const session = await getSession();
+  if (session.authenticated) {
     redirect("/");
   }
 

@@ -341,7 +341,7 @@ func (s *Store) InvalidateChallengesByEmail(ctx context.Context, emailNormalized
 // GetUserByID retrieves a user by ID (for session revalidation).
 func (s *Store) GetUserByID(ctx context.Context, id uuid.UUID) (storegen.User, error) {
 	row := s.pool.StdlibDB.QueryRowContext(ctx,
-		`SELECT id, organization_id, email, email_normalized, name, status, created_at, updated_at, deleted_at
+		`SELECT id, organization_id, email, normalized_email, name, status, created_at, updated_at, deleted_at
 		 FROM users WHERE id = $1`,
 		id,
 	)

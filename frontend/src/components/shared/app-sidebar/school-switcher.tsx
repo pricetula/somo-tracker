@@ -73,6 +73,7 @@ export function SchoolSwitcher() {
                 <DropdownMenuItem
                   key={school.id}
                   onClick={() => {
+                    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                     window.location.href = `/schools/${school.id}`
                   }}
                   className="gap-2 p-2"

@@ -19,7 +19,7 @@ import {
   mapAcademicTerm,
 } from "../types/schools";
 
-export async function listSchools(): Promise<SchoolResponse[]> {
+export async function listSchools(): Promise<School[]> {
   const res = await fetch("/api/schools", {
     method: "GET",
     credentials: "include",

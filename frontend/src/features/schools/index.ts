@@ -2,3 +2,5 @@ export { listSchools, getSchool, updateSchool, createSchool, deleteSchool, setAc
 export { schoolKeys } from "./api/schools.keys";
 export { useSchools, useSchool, useSchoolSubjects, useAcademicYears, useAcademicTerms, useUpdateSchool, useUpdateSchoolGradingBands, useUpsertSchoolSubject, useCreateSchool, useDeleteSchool, useSetActiveSchool, useCreateAcademicYear, useUpdateAcademicYear, useCreateAcademicTerm, useUpdateAcademicTerm } from "./hooks/use-schools";
 export type { School, GradingBand, SchoolSubject, AcademicYear, AcademicTerm, GradingBandInput, SchoolSubjectInput, AcademicYearInput, AcademicTermInput } from "./types/schools";
+export { SchoolsAddDialog } from "./components/schools-add-dialog";
+export { default as SchoolsAddView } from "./components/schools-add-view";

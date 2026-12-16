@@ -4,9 +4,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   req: Request,
-  { params }: { params: Promise<{ yearId: string }> },
+  { params }: { params: Promise<{}> },
 ) {
-  const { yearId } = await params;
+  const { searchParams } = new URL(req.url);
+  const yearId = searchParams.get("yearId") ?? "";
 
   return apiRequest(
     `/api/v1/terms?yearId=${encodeURIComponent(yearId)}`,

@@ -226,7 +226,7 @@ func New(cfg *config.Config) (*App, error) {
 	countriesHdlInst := countriesHdl.New(countriesSvcInst, cfg, log)
 
 	// Schools handler
-	schoolsHdlInst := schoolsHdl.New(schoolsSvcInst, cfg, log, rbac.MiddlewareConfig{
+	schoolsHdlInst := schoolsHdl.New(schoolsSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacSchoolStore{store: schoolsStoreInst},
 		Log:   log,
 	})

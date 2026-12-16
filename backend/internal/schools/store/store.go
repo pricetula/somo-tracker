@@ -94,6 +94,11 @@ func (s *Store) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, scho
 	})
 }
 
+// DeleteSchool soft-deletes a school by setting deleted_at.
+func (s *Store) DeleteSchool(ctx context.Context, schoolID uuid.UUID) error {
+	return s.q.DeleteSchool(ctx, schoolID)
+}
+
 // GetSchoolGradingScale returns the active grading scale for a school.
 func (s *Store) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID) (*storegen.SchoolGradingScale, error) {
 	scale, err := s.q.GetSchoolGradingScale(ctx, schoolID)

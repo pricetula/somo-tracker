@@ -60,6 +60,17 @@ func (q *Queries) CreateSchool(ctx context.Context, arg CreateSchoolParams) (Cre
 	return i, err
 }
 
+const deleteSchool = `-- name: DeleteSchool :exec
+UPDATE schools
+SET deleted_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) DeleteSchool(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteSchool, id)
+	return err
+}
+
 const getSchoolByID = `-- name: GetSchoolByID :one
 SELECT s.id, s.organization_id, s.name, s.country_id, s.education_system_id,
        s.school_type, s.language_of_instruction, s.registration_number,

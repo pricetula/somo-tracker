@@ -145,9 +145,7 @@ export function SchoolSwitcher() {
               <DropdownMenuGroup>
                 <DropdownMenuItem
                   className="gap-2 p-2"
-                  onClick={() => {
-                    router.push("/onboarding")
-                  }}
+                  onClick={() => router.push('/schools/add')}
                 >
                   <div className="flex size-6 items-center justify-center rounded-md border bg-transparent">
                     <PlusIcon className="size-4" />
@@ -235,9 +233,7 @@ export function SchoolSwitcher() {
             <DropdownMenuGroup>
               <DropdownMenuItem
                 className="gap-2 p-2"
-                onClick={() => {
-                  router.push("/onboarding")
-                }}
+                onClick={() => router.push('/schools/add')}
               >
                 <div className="flex size-6 items-center justify-center rounded-md border bg-transparent">
                   <PlusIcon className="size-4" />

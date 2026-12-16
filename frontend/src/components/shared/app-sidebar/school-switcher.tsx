@@ -1,6 +1,5 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import {
@@ -25,52 +24,15 @@ import {
   useSchools,
   useSetActiveSchool,
 } from "@/features/schools/hooks/use-schools"
+import { useSession } from "@/features/auth"
 import type { School } from "@/features/schools/types/schools"
-
-interface Session {
-  authenticated: boolean
-  needsOnboarding: boolean
-  activeSchoolId?: string
-}
-
-async function fetchSession(): Promise<Session> {
-  const res = await fetch("/api/auth/session", {
-    method: "GET",
-    credentials: "include",
-    cache: "no-store",
-  })
-  if (!res.ok) {
-    return { authenticated: false, needsOnboarding: false }
-  }
-  return (await res.json()) as Session
-}
 
 export function SchoolSwitcher() {
   const { isMobile } = useSidebar()
   const router = useRouter()
   const { data: schools, isPending: schoolsPending } = useSchools()
+  const { data: session, isPending: sessionPending } = useSession()
   const setActiveSchoolMutation = useSetActiveSchool()
-  const [session, setSession] = useState<Session | null>(null)
-  const [sessionPending, setSessionPending] = useState(true)
-
-  useEffect(() => {
-    let cancelled = false
-    fetchSession()
-      .then((data) => {
-        if (!cancelled) {
-          setSession(data)
-          setSessionPending(false)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setSessionPending(false)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const loading = schoolsPending || sessionPending
   const activeSchoolId = session?.activeSchoolId
@@ -231,12 +193,8 @@ export function SchoolSwitcher() {
               <SchoolIcon className="size-5" />
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">
-                {displaySchool.name}
-              </span>
-              <span className="truncate text-xs">
-                {displaySchool.status}
-              </span>
+              <span className="truncate font-medium">{displaySchool.name}</span>
+              <span className="truncate text-xs">{displaySchool.status}</span>
             </div>
             <ChevronsUpDownIcon className="ml-auto" />
           </DropdownMenuTrigger>

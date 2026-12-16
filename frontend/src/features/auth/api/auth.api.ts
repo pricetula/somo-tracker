@@ -12,6 +12,27 @@ import type {
   RequestOTPResponseBody,
   VerifyOTPResponseBody,
 } from "../types/generated";
+import type { Session } from "@/lib/auth";
+
+/**
+ * getSession fetches the current session from the BFF proxy route
+ * /api/auth/session. The BFF route forwards the request to the Go backend
+ * with the session cookie, so the client does not need to manage cookies
+ * directly.
+ */
+export async function getSession(): Promise<Session> {
+  const res = await fetch("/api/auth/session", {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    return { authenticated: false, needsOnboarding: false };
+  }
+
+  return (await res.json()) as Session;
+}
 
 /**
  * requestOTP forwards the OTP request (email + Turnstile token) to the

@@ -117,7 +117,7 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 		// Try to get session token from cookie
 		sessionToken := c.Cookies(sr.cookieName)
 		if sessionToken == "" {
-			sr.log.Debug(c.Context(), "session resolver: no session cookie")
+			// No session cookie, continue without userID
 			return c.Next()
 		}
 
@@ -126,10 +126,6 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 
 		// Try Redis cache first
 		if cached := sr.getCachedSession(c.Context(), tokenHash); cached != nil {
-			sr.log.Debug(c.Context(), "session resolver: cache hit",
-				"user_id", cached.UserID,
-				"active_school_id", cached.ActiveSchoolID,
-			)
 			c.Locals("userID", cached.UserID)
 			c.Locals("organizationID", cached.OrganizationID)
 			c.Locals("sessionType", cached.SessionType)
@@ -142,26 +138,12 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 		// Cache miss — do full database lookup
 		session, err := sr.store.GetSessionByTokenHash(c.Context(), tokenHash)
 		if err != nil {
-			sr.log.Debug(c.Context(), "session resolver: session not found in db", "err", err)
+			// Invalid session, continue without userID
 			return c.Next()
 		}
-
-		sr.log.Debug(c.Context(), "session resolver: session found",
-			"user_id", session.UserID,
-			"org_id", session.OrganizationID,
-			"active_school_id", session.ActiveSchoolID,
-			"session_type", session.SessionType,
-			"revoked_at", session.RevokedAt,
-			"expires_at", session.ExpiresAt,
-		)
 
 		// Check if session is expired or revoked
-		if session.RevokedAt.Valid {
-			sr.log.Debug(c.Context(), "session resolver: session revoked")
-			return c.Next()
-		}
-		if session.ExpiresAt.Before(time.Now()) {
-			sr.log.Debug(c.Context(), "session resolver: session expired")
+		if session.RevokedAt.Valid || session.ExpiresAt.Before(time.Now()) {
 			return c.Next()
 		}
 
@@ -172,10 +154,6 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 			return c.Next()
 		}
 		if user.Status != "ACTIVE" {
-			sr.log.Debug(c.Context(), "session resolver: user not active",
-				"user_id", session.UserID,
-				"user_status", user.Status,
-			)
 			return c.Next()
 		}
 
@@ -186,16 +164,13 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 			return c.Next()
 		}
 		if org.Status != "ACTIVE" {
-			sr.log.Debug(c.Context(), "session resolver: organization not active",
-				"org_id", session.OrganizationID,
-				"org_status", org.Status,
-			)
 			return c.Next()
 		}
 
 		// Verify user belongs to the session's organization (defense in depth).
+		// Prevents privilege escalation if a user's org changes after session creation.
 		if user.OrganizationID != session.OrganizationID {
-			sr.log.Debug(c.Context(), "session resolver: user org mismatch",
+			sr.log.Info(c.Context(), "user organization mismatch with session",
 				"user_id", session.UserID,
 				"user_org", user.OrganizationID,
 				"session_org", session.OrganizationID,
@@ -211,28 +186,16 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 				return c.Next()
 			}
 			if schoolStatus != "ACTIVE" {
-				sr.log.Debug(c.Context(), "session resolver: school not active",
-					"school_id", session.ActiveSchoolID.UUID,
-					"school_status", schoolStatus,
-				)
 				return c.Next()
 			}
 
 			// Verify user still has an active membership in the active school
 			userSchool, err := sr.store.GetUserSchoolByID(c.Context(), session.UserID, session.ActiveSchoolID.UUID)
 			if err != nil {
-				sr.log.Error(c.Context(), err, "failed to verify school membership",
-					"user_id", session.UserID,
-					"school_id", session.ActiveSchoolID.UUID,
-				)
+				sr.log.Error(c.Context(), err, "failed to verify school membership", "user_id", session.UserID, "school_id", session.ActiveSchoolID.UUID)
 				return c.Next()
 			}
 			if userSchool.Status != "ACTIVE" {
-				sr.log.Debug(c.Context(), "session resolver: user school membership not active",
-					"user_id", session.UserID,
-					"school_id", session.ActiveSchoolID.UUID,
-					"membership_status", userSchool.Status,
-				)
 				return c.Next()
 			}
 		}

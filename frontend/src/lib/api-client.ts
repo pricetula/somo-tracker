@@ -35,9 +35,6 @@ export async function apiRequest(
   const cookieStore = await cookies();
   const sessionToken = cookieStore.get(sessionCookieName())?.value;
 
-  // Debug: log cookie lookup
-  console.log(`[BFF DEBUG] sessionCookieName="${sessionCookieName()}" sessionToken="${sessionToken ? sessionToken.substring(0, 8) + '...' : 'NOT FOUND'}" path="${path}"`);
-
   // Forward cookies as proper "name=value" pairs so the backend can parse them.
   const cookieParts: string[] = [];
   if (sessionToken) {

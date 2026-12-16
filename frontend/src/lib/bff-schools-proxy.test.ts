@@ -124,26 +124,32 @@ function pathParamsFromDir(file: string): string | null {
 function bffSchoolRoutes(): Map<string, string> {
   const routes = new Map<string, string>();
 
-  for (const file of listRouteFiles(join(bffApiDir, "education"))) {
-    const source = readFileSync(file, "utf8");
+  // BFF proxy routes are now flat (no /api/education/ prefix), matching the
+  // backend route structure (/api/v1/schools, /api/v1/countries, etc.).
+  const schoolDirs = ["schools", "academic-years", "terms", "countries", "systems"];
 
-    for (const method of HTTP_METHODS) {
-      const pattern = new RegExp(
-        `export\\s+async\\s+function\\s+${method}\\s*\\(`,
-      );
-      if (!pattern.test(source)) continue;
+  for (const dir of schoolDirs) {
+    for (const file of listRouteFiles(join(bffApiDir, dir))) {
+      const source = readFileSync(file, "utf8");
 
-      const staticPath = extractBackendPath(source);
-      if (!staticPath) continue;
+      for (const method of HTTP_METHODS) {
+        const pattern = new RegExp(
+          `export\\s+async\\s+function\\s+${method}\\s*\\(`,
+        );
+        if (!pattern.test(source)) continue;
 
-      let backendPath = staticPath;
-      // Append path param from directory structure (last segment only)
-      const param = pathParamsFromDir(file);
-      if (param && !staticPath.endsWith(param)) {
-        backendPath += "/" + param;
+        const staticPath = extractBackendPath(source);
+        if (!staticPath) continue;
+
+        let backendPath = staticPath;
+        // Append path param from directory structure (last segment only)
+        const param = pathParamsFromDir(file);
+        if (param && !staticPath.endsWith(param)) {
+          backendPath += "/" + param;
+        }
+
+        routes.set(`${method.toUpperCase()} ${backendPath}`, file);
       }
-
-      routes.set(`${method.toUpperCase()} ${backendPath}`, file);
     }
   }
 

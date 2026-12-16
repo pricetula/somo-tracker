@@ -33,8 +33,10 @@ export async function listSchools(): Promise<School[]> {
   return (raw.schools ?? []).map(mapSchool);
 }
 
-export async function getSchool(): Promise<SchoolConfigResponse> {
-  const res = await fetch("/api/schools/config", {
+export async function getSchool(
+  schoolId: string,
+): Promise<SchoolConfigResponse> {
+  const res = await fetch(`/api/schools/${schoolId}`, {
     method: "GET",
     credentials: "include",
   });
@@ -47,9 +49,10 @@ export async function getSchool(): Promise<SchoolConfigResponse> {
 }
 
 export async function updateSchool(
+  schoolId: string,
   input: { name: string; schoolType?: string; languageOfInstruction?: string },
 ): Promise<void> {
-  const res = await fetch("/api/schools/config", {
+  const res = await fetch(`/api/schools/${schoolId}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -62,6 +65,51 @@ export async function updateSchool(
 
   if (!res.ok) {
     throw new Error("Failed to update school");
+  }
+}
+
+export async function createSchool(
+  input: { name: string; countryId?: string; educationSystemId?: string },
+): Promise<void> {
+  const res = await fetch("/api/schools", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      name: input.name,
+      country_id: input.countryId,
+      education_system_id: input.educationSystemId,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to create school");
+  }
+}
+
+export async function deleteSchool(schoolId: string): Promise<void> {
+  const res = await fetch(`/api/schools/${schoolId}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to delete school");
+  }
+}
+
+export async function setActiveSchool(schoolId: string): Promise<void> {
+  const res = await fetch("/api/schools/active", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      school_id: schoolId,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to set active school");
   }
 }
 

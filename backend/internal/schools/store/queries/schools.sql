@@ -31,6 +31,11 @@ SET name = $2,
     updated_at = NOW()
 WHERE id = $1 AND deleted_at IS NULL;
 
+-- name: DeleteSchool :exec
+UPDATE schools
+SET deleted_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL;
+
 -- name: GetSchoolGradingScale :one
 SELECT sgs.id, sgs.school_id, sgs.education_system_id, sgs.name,
        sgs.is_default, sgs.is_active, sgs.created_at, sgs.updated_at

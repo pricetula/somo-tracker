@@ -4,6 +4,7 @@ import { apiRequest } from './api-client'
 export interface Session {
   authenticated: boolean
   needsOnboarding: boolean
+  activeSchoolId?: string
 }
 
 /**
@@ -24,6 +25,7 @@ export const getSession = cache(async (): Promise<Session> => {
     return {
       authenticated: data.authenticated ?? false,
       needsOnboarding: data.needs_onboarding ?? false,
+      activeSchoolId: data.active_school_id ?? undefined,
     }
   } catch {
     return { authenticated: false, needsOnboarding: false }
@@ -38,7 +40,7 @@ export const getSession = cache(async (): Promise<Session> => {
  * Results are deduplicated within a single render pass via React cache(),
  * so calling this from both the layout and a page only hits the backend once.
  */
-export const getAuthUser = cache(async (): Promise<{ authenticated: boolean; needsOnboarding: boolean } | null> => {
+export const getAuthUser = cache(async (): Promise<{ authenticated: boolean; needsOnboarding: boolean; activeSchoolId?: string } | null> => {
   try {
     const res = await apiRequest('/api/v1/auth/session')
     if (!res.ok) return null
@@ -47,6 +49,7 @@ export const getAuthUser = cache(async (): Promise<{ authenticated: boolean; nee
     return {
       authenticated: data.authenticated ?? false,
       needsOnboarding: data.needs_onboarding ?? false,
+      activeSchoolId: data.active_school_id ?? undefined,
     }
   } catch {
     return null

@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  createSchool,
   createAcademicTerm,
   createAcademicYear,
+  deleteSchool,
   getSchool,
   getSchoolSubjects,
   listAcademicTerms,
   listAcademicYears,
   listSchools,
+  setActiveSchool,
   updateAcademicYear,
   updateAcademicTerm,
   updateSchool,
@@ -29,11 +32,12 @@ export function useSchools() {
   });
 }
 
-export function useSchool() {
+export function useSchool(schoolId: string) {
   return useQuery({
-    queryKey: schoolKeys.detail(),
-    queryFn: () => getSchool(),
+    queryKey: schoolKeys.detail(schoolId),
+    queryFn: () => getSchool(schoolId),
     staleTime: 5 * 60 * 1000,
+    enabled: !!schoolId,
   });
 }
 
@@ -62,14 +66,48 @@ export function useAcademicTerms(yearId: string) {
   });
 }
 
-export function useUpdateSchool() {
+export function useUpdateSchool(schoolId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (input: { name: string; schoolType?: string; languageOfInstruction?: string }) =>
-      updateSchool(input),
+      updateSchool(schoolId, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.detail() });
+      queryClient.invalidateQueries({ queryKey: schoolKeys.detail(schoolId) });
+      queryClient.invalidateQueries({ queryKey: schoolKeys.list() });
+    },
+  });
+}
+
+export function useCreateSchool() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { name: string; countryId?: string; educationSystemId?: string }) =>
+      createSchool(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.list() });
+    },
+  });
+}
+
+export function useDeleteSchool() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (schoolId: string) => deleteSchool(schoolId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: schoolKeys.list() });
+    },
+  });
+}
+
+export function useSetActiveSchool() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (schoolId: string) => setActiveSchool(schoolId),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: schoolKeys.list() });
     },
   });

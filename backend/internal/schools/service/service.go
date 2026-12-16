@@ -440,6 +440,11 @@ func (s *Service) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, sc
 	return s.store.UpdateSchool(ctx, schoolID, name, schoolType, languageOfInstruction)
 }
 
+// DeleteSchool soft-deletes a school by setting deleted_at.
+func (s *Service) DeleteSchool(ctx context.Context, schoolID uuid.UUID) error {
+	return s.store.DeleteSchool(ctx, schoolID)
+}
+
 // UpdateSchoolGradingBands updates grading bands for a school's active scale.
 func (s *Service) UpdateSchoolGradingBands(ctx context.Context, schoolID uuid.UUID, bands []GradingBandInput) error {
 	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)

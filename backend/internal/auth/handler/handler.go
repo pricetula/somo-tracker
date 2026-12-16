@@ -208,6 +208,7 @@ type SessionResponse struct {
 	Authenticated   bool   `json:"authenticated"`
 	SessionType     string `json:"session_type,omitempty"`
 	NeedsOnboarding bool   `json:"needs_onboarding,omitempty"`
+	ActiveSchoolID  string `json:"active_school_id,omitempty"`
 }
 
 // extractOTPRequest implements botdefense.RequestExtractor for the OTP request endpoint.
@@ -664,12 +665,17 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	// Determine if onboarding is needed based on session type
 	needsOnboarding := session.SessionType == "temporary"
 
-	return c.Status(http.StatusOK).JSON(SessionResponse{
+	resp := SessionResponse{
 		OK:              true,
 		Authenticated:   true,
 		SessionType:     session.SessionType,
 		NeedsOnboarding: needsOnboarding,
-	})
+	}
+	if session.ActiveSchoolID.Valid {
+		resp.ActiveSchoolID = session.ActiveSchoolID.UUID.String()
+	}
+
+	return c.Status(http.StatusOK).JSON(resp)
 }
 
 // @Summary      Logout

@@ -35,8 +35,8 @@ interface SchoolConfigPageProps {
 }
 
 export function SchoolConfigPage({ schoolId }: SchoolConfigPageProps) {
-  const { data: schoolData, isPending: schoolPending } = useSchool();
-  const updateSchoolMutation = useUpdateSchool();
+  const { data: schoolData, isPending: schoolPending } = useSchool(schoolId ?? "");
+  const updateSchoolMutation = useUpdateSchool(schoolId ?? "");
   const updateGradingBandsMutation = useUpdateSchoolGradingBands();
   const upsertSubjectMutation = useUpsertSchoolSubject();
   const { data: academicYears, isPending: yearsPending } = useAcademicYears();

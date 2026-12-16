@@ -5,7 +5,7 @@ import type { Country, CountryListResponse, CountryResponse } from "../types/cou
  * Plain async function, no React.
  */
 export async function listCountries(): Promise<Country[]> {
-  const res = await fetch("/api/education/countries", {
+  const res = await fetch("/api/countries", {
     method: "GET",
     credentials: "include",
   });

@@ -9,7 +9,7 @@ import type {
  * Plain async function, no React.
  */
 export async function listEducationSystems(): Promise<EducationSystem[]> {
-  const res = await fetch("/api/education/systems", {
+  const res = await fetch("/api/systems", {
     method: "GET",
     credentials: "include",
   });

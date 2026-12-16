@@ -20,7 +20,7 @@ import {
 } from "../types/schools";
 
 export async function listSchools(): Promise<School[]> {
-  const res = await fetch("/api/schools", {
+  const res = await fetch("/api/education/schools", {
     method: "GET",
     credentials: "include",
   });
@@ -34,7 +34,7 @@ export async function listSchools(): Promise<School[]> {
 }
 
 export async function getSchool(): Promise<SchoolConfigResponse> {
-  const res = await fetch("/api/schools/config", {
+  const res = await fetch("/api/education/schools/config", {
     method: "GET",
     credentials: "include",
   });
@@ -49,7 +49,7 @@ export async function getSchool(): Promise<SchoolConfigResponse> {
 export async function updateSchool(
   input: { name: string; schoolType?: string; languageOfInstruction?: string },
 ): Promise<void> {
-  const res = await fetch("/api/schools/config", {
+  const res = await fetch("/api/education/schools/config", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -68,7 +68,7 @@ export async function updateSchool(
 export async function updateSchoolGradingBands(
   bands: GradingBandInput[],
 ): Promise<void> {
-  const res = await fetch("/api/schools/grading-bands", {
+  const res = await fetch("/api/education/schools/grading-bands", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -90,7 +90,7 @@ export async function updateSchoolGradingBands(
 }
 
 export async function getSchoolSubjects(): Promise<SchoolSubject[]> {
-  const res = await fetch("/api/schools/subjects", {
+  const res = await fetch("/api/education/schools/subjects", {
     method: "GET",
     credentials: "include",
   });
@@ -105,7 +105,7 @@ export async function getSchoolSubjects(): Promise<SchoolSubject[]> {
 export async function upsertSchoolSubject(
   subjects: SchoolSubjectInput[],
 ): Promise<void> {
-  const res = await fetch("/api/schools/subjects", {
+  const res = await fetch("/api/education/schools/subjects", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -126,7 +126,7 @@ export async function upsertSchoolSubject(
 }
 
 export async function listAcademicYears(): Promise<AcademicYear[]> {
-  const res = await fetch("/api/academic-years", {
+  const res = await fetch("/api/education/schools/academic-years", {
     method: "GET",
     credentials: "include",
   });
@@ -141,7 +141,7 @@ export async function listAcademicYears(): Promise<AcademicYear[]> {
 export async function createAcademicYear(
   input: AcademicYearInput,
 ): Promise<AcademicYear> {
-  const res = await fetch("/api/academic-years", {
+  const res = await fetch("/api/education/schools/academic-years", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -164,7 +164,7 @@ export async function updateAcademicYear(
   yearId: string,
   input: AcademicYearInput,
 ): Promise<void> {
-  const res = await fetch(`/api/academic-years/${yearId}`, {
+  const res = await fetch(`/api/education/schools/academic-years/${yearId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -186,18 +186,21 @@ export async function createAcademicTerm(
   yearId: string,
   input: AcademicTermInput,
 ): Promise<AcademicTerm> {
-  const res = await fetch("/api/terms", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({
-      year_id: yearId,
-      term_name: input.termName,
-      start_date: input.startDate,
-      end_date: input.endDate,
-      sort_order: input.sortOrder,
-    }),
-  });
+  const res = await fetch(
+    `/api/education/schools/academic-years/${yearId}/terms`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        year_id: yearId,
+        term_name: input.termName,
+        start_date: input.startDate,
+        end_date: input.endDate,
+        sort_order: input.sortOrder,
+      }),
+    },
+  );
 
   if (!res.ok) {
     throw new Error("Failed to create academic term");
@@ -211,18 +214,21 @@ export async function updateAcademicTerm(
   termId: string,
   input: AcademicTermInput,
 ): Promise<void> {
-  const res = await fetch(`/api/terms/${termId}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({
-      year_id: yearId,
-      term_name: input.termName,
-      start_date: input.startDate,
-      end_date: input.endDate,
-      sort_order: input.sortOrder,
-    }),
-  });
+  const res = await fetch(
+    `/api/education/schools/academic-years/${yearId}/terms/${termId}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        year_id: yearId,
+        term_name: input.termName,
+        start_date: input.startDate,
+        end_date: input.endDate,
+        sort_order: input.sortOrder,
+      }),
+    },
+  );
 
   if (!res.ok) {
     throw new Error("Failed to update academic term");
@@ -232,10 +238,13 @@ export async function updateAcademicTerm(
 export async function listAcademicTerms(
   yearId: string,
 ): Promise<{ data: AcademicTerm[]; nextCursor: string | null; hasMore: boolean }> {
-  const res = await fetch(`/api/terms?yearId=${encodeURIComponent(yearId)}`, {
-    method: "GET",
-    credentials: "include",
-  });
+  const res = await fetch(
+    `/api/education/schools/academic-years/${yearId}/terms`,
+    {
+      method: "GET",
+      credentials: "include",
+    },
+  );
 
   if (!res.ok) {
     throw new Error("Failed to fetch academic terms");

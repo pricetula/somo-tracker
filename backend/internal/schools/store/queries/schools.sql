@@ -18,12 +18,22 @@ SELECT s.id, s.organization_id, s.name, s.country_id, s.education_system_id,
 FROM schools s
 WHERE s.id = $1 AND s.deleted_at IS NULL;
 
+-- name: CreateSchool :one
+INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
+VALUES ($1, $2, $3, $4, 'ACTIVE')
+RETURNING id, organization_id, name, country_id, education_system_id, status, created_at, updated_at, deleted_at;
+
 -- name: UpdateSchool :exec
 UPDATE schools
 SET name = $2,
     school_type = $3,
     language_of_instruction = $4,
     updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: DeleteSchool :exec
+UPDATE schools
+SET deleted_at = NOW()
 WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: GetSchoolGradingScale :one
@@ -46,6 +56,7 @@ ORDER BY sgb.sort_order;
 INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (school_id, name) DO UPDATE SET
+  education_system_id = EXCLUDED.education_system_id,
   is_default = EXCLUDED.is_default,
   is_active = EXCLUDED.is_active,
   updated_at = NOW()
@@ -79,3 +90,30 @@ ON CONFLICT (school_id, education_level_id, code) DO UPDATE SET
   is_compulsory = EXCLUDED.is_compulsory,
   is_active = EXCLUDED.is_active
 RETURNING id, school_id, education_level_id, code, name, is_compulsory, is_active, created_at;
+
+-- name: UpsertGradeYear :one
+INSERT INTO grade_years (school_id, education_level_id, grade_name, grade_number, is_active)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (school_id, education_level_id, grade_number) DO UPDATE SET
+  grade_name = EXCLUDED.grade_name,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id;
+
+-- name: UpsertStream :one
+INSERT INTO streams (school_id, name, sort_order, is_active)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (school_id, name) DO UPDATE SET
+  sort_order = EXCLUDED.sort_order,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id, school_id, name, sort_order, is_active, created_at, updated_at;
+
+-- name: UpsertClass :one
+INSERT INTO classes (school_id, grade_year_id, stream_id, class_name, is_active)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (grade_year_id, stream_id) DO UPDATE SET
+  class_name = EXCLUDED.class_name,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id, school_id, grade_year_id, stream_id, class_name, is_active, created_at, updated_at;

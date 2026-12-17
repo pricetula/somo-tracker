@@ -19,11 +19,13 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 
-	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/auth/store"
+	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/db"
 	"somotracker/internal/platform/logger"
+	schoolsStore "somotracker/internal/schools/store"
+	schoolsStoreGen "somotracker/internal/schools/store/gen"
 )
 
 // migrationDir resolves backend/migrations relative to this test file.
@@ -84,7 +86,7 @@ func runIntegrationMigrations(ctx context.Context, t *testing.T, stdlibDB *sql.D
 
 // setupCleanupIntegrationTest starts PostgreSQL 18, applies migrations, and
 // returns a DB pool and store.
-func setupCleanupIntegrationTest(t *testing.T) (context.Context, *db.Pool, store.StoreInterface) {
+func setupCleanupIntegrationTest(t *testing.T) (context.Context, *db.Pool, store.StoreInterface, schoolsStore.StoreInterface) {
 	t.Helper()
 	ctx := context.Background()
 
@@ -118,7 +120,10 @@ func setupCleanupIntegrationTest(t *testing.T) (context.Context, *db.Pool, store
 	queries := storegen.New(pool.StdlibDB)
 	s := store.New(queries, pool)
 
-	return ctx, pool, s
+	schoolsQueries := schoolsStoreGen.New(pool.StdlibDB)
+	schools := schoolsStore.New(schoolsQueries, pool)
+
+	return ctx, pool, s, schools
 }
 
 // TestCleanup_FindExpiredTempSessions verifies that FindExpiredTempSessions
@@ -129,7 +134,7 @@ func TestCleanup_FindExpiredTempSessions(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	ctx, _, s := setupCleanupIntegrationTest(t)
+	ctx, _, s, schools := setupCleanupIntegrationTest(t)
 
 	// Create an org with JIT-style name
 	org, err := s.CreateOrganization(ctx, "org-abandoned1234")
@@ -140,7 +145,7 @@ func TestCleanup_FindExpiredTempSessions(t *testing.T) {
 	require.NoError(t, err)
 
 	// Create a school (no user_school membership - this is the abandoned state)
-	school, err := s.CreateSchool(ctx, org.ID, "School", uuid.NullUUID{}, uuid.NullUUID{})
+	school, err := schools.CreateSchool(ctx, org.ID, "School", uuid.NullUUID{}, uuid.NullUUID{})
 	require.NoError(t, err)
 
 	// Create an expired temporary session
@@ -170,7 +175,7 @@ func TestCleanup_CleanupAbandonedOrg(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	ctx, pool, s := setupCleanupIntegrationTest(t)
+	ctx, pool, s, schools := setupCleanupIntegrationTest(t)
 
 	// Create an org with JIT-style name
 	org, err := s.CreateOrganization(ctx, "org-cleanup-test")
@@ -181,7 +186,7 @@ func TestCleanup_CleanupAbandonedOrg(t *testing.T) {
 	require.NoError(t, err)
 
 	// Create a school
-	school, err := s.CreateSchool(ctx, org.ID, "School", uuid.NullUUID{}, uuid.NullUUID{})
+	school, err := schools.CreateSchool(ctx, org.ID, "School", uuid.NullUUID{}, uuid.NullUUID{})
 	require.NoError(t, err)
 
 	// Create a temp session
@@ -236,7 +241,7 @@ func TestCleanup_WorkerIntegration(t *testing.T) {
 		t.Skip("Skipping integration test in short mode")
 	}
 
-	ctx, pool, s := setupCleanupIntegrationTest(t)
+	ctx, pool, s, schools := setupCleanupIntegrationTest(t)
 
 	// Create an org with JIT-style name and expired temp session
 	org, err := s.CreateOrganization(ctx, "org-worker-test")
@@ -245,7 +250,7 @@ func TestCleanup_WorkerIntegration(t *testing.T) {
 	user, err := s.CreateUser(ctx, org.ID, "worker@example.com", "worker@example.com", "")
 	require.NoError(t, err)
 
-	school, err := s.CreateSchool(ctx, org.ID, "School", uuid.NullUUID{}, uuid.NullUUID{})
+	school, err := schools.CreateSchool(ctx, org.ID, "School", uuid.NullUUID{}, uuid.NullUUID{})
 	require.NoError(t, err)
 
 	expiredAt := time.Now().Add(-time.Hour)

@@ -13,19 +13,19 @@ import (
 	"github.com/stretchr/testify/require"
 
 	authHandler "somotracker/internal/auth/handler"
+	countriesHdl "somotracker/internal/countries/handler"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/versioning"
-	countriesHdl "somotracker/internal/countries/handler"
 	schoolsHdl "somotracker/internal/schools/handler"
 	systemsHdl "somotracker/internal/systems/handler"
-	termsSvc "somotracker/internal/terms/service"
 	termsHdl "somotracker/internal/terms/handler"
-	yearsSvc "somotracker/internal/years/service"
+	termsSvc "somotracker/internal/terms/service"
 	yearsHdl "somotracker/internal/years/handler"
+	yearsSvc "somotracker/internal/years/service"
 )
 
 // swaggerDoc is the subset of the generated OpenAPI document needed to compare
@@ -110,7 +110,7 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 	// The handlers are only used to bind route paths; no request is served.
 	authHdl := authHandler.New(nil, cfg, log, nil, nil, nil, rbac.MiddlewareConfig{})
 	countriesHdlInst := countriesHdl.New(nil, cfg, log)
-	schoolsHdlInst := schoolsHdl.New(nil, cfg, log, rbac.MiddlewareConfig{})
+	schoolsHdlInst := schoolsHdl.New(nil, nil, cfg, log, rbac.MiddlewareConfig{})
 	systemsHdlInst := systemsHdl.New(nil, cfg, log)
 	termsSvcInst := termsSvc.New(nil, cfg, log) // terms needs its own service
 	termsHdlInst := termsHdl.New(termsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
@@ -120,15 +120,15 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 
 	app := httpserver.New(cfg, log).App()
 	(&App{
-		cfg:                cfg,
-		log:                log,
-		authHdl:            authHdl,
-		countriesHdl:       countriesHdlInst,
-		schoolsHdl:         schoolsHdlInst,
-		systemsHdl:         systemsHdlInst,
-		termsHdl:           termsHdlInst,
-		yearsHdl:           yearsHdlInst,
-		healthHdl:          healthHdl,
+		cfg:                  cfg,
+		log:                  log,
+		authHdl:              authHdl,
+		countriesHdl:         countriesHdlInst,
+		schoolsHdl:           schoolsHdlInst,
+		systemsHdl:           systemsHdlInst,
+		termsHdl:             termsHdlInst,
+		yearsHdl:             yearsHdlInst,
+		healthHdl:            healthHdl,
 		versioningMiddleware: versioning.NewDeprecationMiddleware(versioning.NewRegistry()),
 	}).registerRoutes(app)
 

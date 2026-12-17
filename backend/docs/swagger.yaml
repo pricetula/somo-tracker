@@ -142,6 +142,8 @@ definitions:
     type: object
   handler.SessionResponse:
     properties:
+      active_school_id:
+        type: string
       authenticated:
         type: boolean
       needs_onboarding:
@@ -149,6 +151,19 @@ definitions:
       ok:
         type: boolean
       session_type:
+        type: string
+    type: object
+  handler.UserResponse:
+    properties:
+      email:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      ok:
+        type: boolean
+      status:
         type: string
     type: object
   handler.VerifyOTPRequest:
@@ -630,6 +645,23 @@ paths:
       summary: Logout
       tags:
       - auth
+  /api/v1/auth/me:
+    get:
+      description: Get the authenticated user's profile details
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get current user
+      tags:
+      - auth
   /api/v1/auth/onboard:
     post:
       consumes:
@@ -833,9 +865,75 @@ paths:
       summary: List schools
       tags:
       - schools
-  /api/v1/schools/config:
+    post:
+      consumes:
+      - application/json
+      description: Create a new school within the authenticated user's organization
+      parameters:
+      - description: School creation request
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.SchoolResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create school
+      tags:
+      - schools
+  /api/v1/schools/{schoolId}:
+    delete:
+      description: Soft-delete a school by ID
+      parameters:
+      - description: School ID
+        in: path
+        name: schoolId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete school
+      tags:
+      - schools
     get:
-      description: Get the active school with its full configuration
+      description: Get a school with its full configuration by ID
+      parameters:
+      - description: School ID
+        in: path
+        name: schoolId
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -851,14 +949,19 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
-      summary: Get school configuration
+      summary: Get school by ID
       tags:
       - schools
     put:
       consumes:
       - application/json
-      description: Update basic school information for the active school
+      description: Update basic school information for a school
       parameters:
+      - description: School ID
+        in: path
+        name: schoolId
+        required: true
+        type: string
       - description: School update request
         in: body
         name: request
@@ -877,7 +980,50 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update school
+      tags:
+      - schools
+  /api/v1/schools/active:
+    post:
+      consumes:
+      - application/json
+      description: Set the active school for the current session
+      parameters:
+      - description: Active school request
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Set active school
       tags:
       - schools
   /api/v1/schools/grading-bands:

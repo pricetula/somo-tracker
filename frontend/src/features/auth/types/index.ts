@@ -54,6 +54,16 @@ export interface OnboardResponse {
 }
 
 /**
+ * User profile returned by GET /api/v1/auth/me.
+ */
+export interface User {
+  id: string;
+  email: string;
+  name: string | null;
+  status: string;
+}
+
+/**
  * Generated wire-format types (snake_case) from the OpenAPI contract.
  * Re-exported for reference and for use in fetchers that need the raw shape.
  */

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
 	"somotracker/internal/auth/store"
@@ -29,9 +30,17 @@ type CachedSession struct {
 // SessionCacheTTL is how long resolved sessions are cached in Redis.
 const SessionCacheTTL = 5 * time.Minute
 
+// SchoolLookup resolves the current status of a school by ID. It is satisfied
+// by the schools domain service; middleware depends only on this narrow
+// contract so it stays decoupled from the schools package internals.
+type SchoolLookup interface {
+	GetSchoolStatus(ctx context.Context, schoolID uuid.UUID) (string, error)
+}
+
 // SessionResolver resolves session tokens to user IDs and attaches them to context.
 type SessionResolver struct {
 	store      store.StoreInterface
+	schools    SchoolLookup
 	cfg        *config.Config
 	log        *logger.Logger
 	cookieName string
@@ -39,9 +48,10 @@ type SessionResolver struct {
 }
 
 // NewSessionResolver creates a new session resolver middleware.
-func NewSessionResolver(store store.StoreInterface, cfg *config.Config, log *logger.Logger) *SessionResolver {
+func NewSessionResolver(store store.StoreInterface, schools SchoolLookup, cfg *config.Config, log *logger.Logger) *SessionResolver {
 	return &SessionResolver{
 		store:      store,
+		schools:    schools,
 		cfg:        cfg,
 		log:        log,
 		cookieName: cfg.SessionCookieName,
@@ -170,12 +180,12 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 
 		// Revalidate school is still ACTIVE (if session has an active school)
 		if session.ActiveSchoolID.Valid {
-			school, err := sr.store.GetSchoolByID(c.Context(), session.ActiveSchoolID.UUID)
+			schoolStatus, err := sr.schools.GetSchoolStatus(c.Context(), session.ActiveSchoolID.UUID)
 			if err != nil {
 				sr.log.Error(c.Context(), err, "failed to revalidate school", "school_id", session.ActiveSchoolID.UUID)
 				return c.Next()
 			}
-			if school.Status != "ACTIVE" {
+			if schoolStatus != "ACTIVE" {
 				return c.Next()
 			}
 

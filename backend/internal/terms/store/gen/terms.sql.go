@@ -165,3 +165,45 @@ func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTerm
 		arg.SortOrder,
 	)
 }
+
+const upsertAcademicTerm = `-- name: UpsertAcademicTerm :one
+INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (school_id, academic_year_id, sort_order) DO UPDATE SET
+  term_name = EXCLUDED.term_name,
+  start_date = EXCLUDED.start_date,
+  end_date = EXCLUDED.end_date
+RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort_order, created_at
+`
+
+type UpsertAcademicTermParams struct {
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
+}
+
+func (q *Queries) UpsertAcademicTerm(ctx context.Context, arg UpsertAcademicTermParams) (AcademicTerm, error) {
+	row := q.db.QueryRowContext(ctx, upsertAcademicTerm,
+		arg.SchoolID,
+		arg.AcademicYearID,
+		arg.TermName,
+		arg.StartDate,
+		arg.EndDate,
+		arg.SortOrder,
+	)
+	var i AcademicTerm
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.AcademicYearID,
+		&i.TermName,
+		&i.StartDate,
+		&i.EndDate,
+		&i.SortOrder,
+		&i.CreatedAt,
+	)
+	return i, err
+}

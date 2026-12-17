@@ -208,6 +208,16 @@ type SessionResponse struct {
 	Authenticated   bool   `json:"authenticated"`
 	SessionType     string `json:"session_type,omitempty"`
 	NeedsOnboarding bool   `json:"needs_onboarding,omitempty"`
+	ActiveSchoolID  string `json:"active_school_id,omitempty"`
+}
+
+// UserResponse is the response body for GET /api/v1/auth/me.
+type UserResponse struct {
+	OK      bool   `json:"ok"`
+	ID      string `json:"id"`
+	Email   string `json:"email"`
+	Name    string `json:"name,omitempty"`
+	Status  string `json:"status"`
 }
 
 // extractOTPRequest implements botdefense.RequestExtractor for the OTP request endpoint.
@@ -664,11 +674,50 @@ func (h *Handler) Session(c fiber.Ctx) error {
 	// Determine if onboarding is needed based on session type
 	needsOnboarding := session.SessionType == "temporary"
 
-	return c.Status(http.StatusOK).JSON(SessionResponse{
+	resp := SessionResponse{
 		OK:              true,
 		Authenticated:   true,
 		SessionType:     session.SessionType,
 		NeedsOnboarding: needsOnboarding,
+	}
+	if session.ActiveSchoolID.Valid {
+		resp.ActiveSchoolID = session.ActiveSchoolID.UUID.String()
+	}
+
+	return c.Status(http.StatusOK).JSON(resp)
+}
+
+// @Summary      Get current user
+// @Description  Get the authenticated user's profile details
+// @Tags         auth
+// @Produce      json
+// @Success      200 {object} UserResponse
+// @Failure      401 {object} apperr.ErrorResponse
+// @Router       /api/v1/auth/me [get]
+func (h *Handler) Me(c fiber.Ctx) error {
+	sessionToken := c.Cookies(h.sessionCookieName)
+	if sessionToken == "" {
+		return apperr.New(apperr.UNAUTHENTICATED, "user not authenticated")
+	}
+
+	tokenHash := service.HashToken(sessionToken)
+
+	session, err := h.svc.GetSessionByTokenHash(c.Context(), tokenHash)
+	if err != nil {
+		return apperr.New(apperr.UNAUTHENTICATED, "user not authenticated")
+	}
+
+	user, err := h.svc.GetCurrentUser(c.Context(), session.UserID)
+	if err != nil {
+		return apperr.New(apperr.INTERNAL_ERROR, "get user failed")
+	}
+
+	return c.Status(http.StatusOK).JSON(UserResponse{
+		OK:      true,
+		ID:      user.ID.String(),
+		Email:   user.Email,
+		Name:    user.Name.String,
+		Status:  string(user.Status),
 	})
 }
 
@@ -785,6 +834,7 @@ func (h *Handler) RegisterRoutes(auth fiber.Router) {
 	auth.Post("/onboard", h.Onboard)
 	auth.Post("/recovery", rbac.RequireAdmin(h.rbacCfg), h.Recovery)
 	auth.Get("/session", h.Session)
+	auth.Get("/me", h.Me)
 	auth.Post("/logout", h.Logout)
 	auth.Post("/challenge", h.IssueChallenge) // New: PoW/Turnstile challenge endpoint
 }

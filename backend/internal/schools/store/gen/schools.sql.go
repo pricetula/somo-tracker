@@ -13,6 +13,64 @@ import (
 	"github.com/google/uuid"
 )
 
+const createSchool = `-- name: CreateSchool :one
+INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
+VALUES ($1, $2, $3, $4, 'ACTIVE')
+RETURNING id, organization_id, name, country_id, education_system_id, status, created_at, updated_at, deleted_at
+`
+
+type CreateSchoolParams struct {
+	OrganizationID    uuid.UUID
+	Name              string
+	CountryID         uuid.NullUUID
+	EducationSystemID uuid.NullUUID
+}
+
+type CreateSchoolRow struct {
+	ID                uuid.UUID
+	OrganizationID    uuid.UUID
+	Name              string
+	CountryID         uuid.NullUUID
+	EducationSystemID uuid.NullUUID
+	Status            SchoolStatus
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	DeletedAt         sql.NullTime
+}
+
+func (q *Queries) CreateSchool(ctx context.Context, arg CreateSchoolParams) (CreateSchoolRow, error) {
+	row := q.db.QueryRowContext(ctx, createSchool,
+		arg.OrganizationID,
+		arg.Name,
+		arg.CountryID,
+		arg.EducationSystemID,
+	)
+	var i CreateSchoolRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.Name,
+		&i.CountryID,
+		&i.EducationSystemID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const deleteSchool = `-- name: DeleteSchool :exec
+UPDATE schools
+SET deleted_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) DeleteSchool(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteSchool, id)
+	return err
+}
+
 const getSchoolByID = `-- name: GetSchoolByID :one
 SELECT s.id, s.organization_id, s.name, s.country_id, s.education_system_id,
        s.school_type, s.language_of_instruction, s.registration_number,
@@ -280,6 +338,77 @@ func (q *Queries) UpdateSchool(ctx context.Context, arg UpdateSchoolParams) erro
 	return err
 }
 
+const upsertClass = `-- name: UpsertClass :one
+INSERT INTO classes (school_id, grade_year_id, stream_id, class_name, is_active)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (grade_year_id, stream_id) DO UPDATE SET
+  class_name = EXCLUDED.class_name,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id, school_id, grade_year_id, stream_id, class_name, is_active, created_at, updated_at
+`
+
+type UpsertClassParams struct {
+	SchoolID    uuid.UUID
+	GradeYearID uuid.UUID
+	StreamID    uuid.UUID
+	ClassName   string
+	IsActive    bool
+}
+
+func (q *Queries) UpsertClass(ctx context.Context, arg UpsertClassParams) (Class, error) {
+	row := q.db.QueryRowContext(ctx, upsertClass,
+		arg.SchoolID,
+		arg.GradeYearID,
+		arg.StreamID,
+		arg.ClassName,
+		arg.IsActive,
+	)
+	var i Class
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.GradeYearID,
+		&i.StreamID,
+		&i.ClassName,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertGradeYear = `-- name: UpsertGradeYear :one
+INSERT INTO grade_years (school_id, education_level_id, grade_name, grade_number, is_active)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (school_id, education_level_id, grade_number) DO UPDATE SET
+  grade_name = EXCLUDED.grade_name,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id
+`
+
+type UpsertGradeYearParams struct {
+	SchoolID         uuid.UUID
+	EducationLevelID uuid.UUID
+	GradeName        string
+	GradeNumber      int32
+	IsActive         bool
+}
+
+func (q *Queries) UpsertGradeYear(ctx context.Context, arg UpsertGradeYearParams) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, upsertGradeYear,
+		arg.SchoolID,
+		arg.EducationLevelID,
+		arg.GradeName,
+		arg.GradeNumber,
+		arg.IsActive,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const upsertSchoolGradingBand = `-- name: UpsertSchoolGradingBand :one
 INSERT INTO school_grading_bands (school_grading_scale_id, grade, scale_type, rubric_level, min_score, max_score, sort_order)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -333,6 +462,7 @@ const upsertSchoolGradingScale = `-- name: UpsertSchoolGradingScale :one
 INSERT INTO school_grading_scales (school_id, education_system_id, name, is_default, is_active)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (school_id, name) DO UPDATE SET
+  education_system_id = EXCLUDED.education_system_id,
   is_default = EXCLUDED.is_default,
   is_active = EXCLUDED.is_active,
   updated_at = NOW()
@@ -407,6 +537,43 @@ func (q *Queries) UpsertSchoolSubject(ctx context.Context, arg UpsertSchoolSubje
 		&i.IsCompulsory,
 		&i.IsActive,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const upsertStream = `-- name: UpsertStream :one
+INSERT INTO streams (school_id, name, sort_order, is_active)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (school_id, name) DO UPDATE SET
+  sort_order = EXCLUDED.sort_order,
+  is_active = EXCLUDED.is_active,
+  updated_at = NOW()
+RETURNING id, school_id, name, sort_order, is_active, created_at, updated_at
+`
+
+type UpsertStreamParams struct {
+	SchoolID  uuid.UUID
+	Name      string
+	SortOrder int32
+	IsActive  bool
+}
+
+func (q *Queries) UpsertStream(ctx context.Context, arg UpsertStreamParams) (Stream, error) {
+	row := q.db.QueryRowContext(ctx, upsertStream,
+		arg.SchoolID,
+		arg.Name,
+		arg.SortOrder,
+		arg.IsActive,
+	)
+	var i Stream
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.Name,
+		&i.SortOrder,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

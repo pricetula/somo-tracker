@@ -43,6 +43,13 @@ export function EducationSystemCombobox({
             value={field.value ?? undefined}
             onValueChange={field.onChange}
             disabled={disabled}
+            itemToStringLabel={(value) => {
+              if (value == null) {
+                return "";
+              }
+              const system = systems.find((s) => s.id === value);
+              return system ? system.name : String(value);
+            }}
           >
             <ComboboxInput placeholder={placeholder} disabled={disabled} />
             <ComboboxContent>

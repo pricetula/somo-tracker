@@ -47,7 +47,7 @@ export function DataTableHeader<T>({
   return (
     <div
       role="row"
-      className="grid border-b border-b-background bg-muted text-muted-foreground sticky top-0 z-30"
+      className="grid border-b border-b-background bg-muted text-xs sticky top-0 z-30"
       style={{
         gridTemplateColumns: columnWidths.join(" "),
         minWidth: "max-content",
@@ -80,7 +80,7 @@ export function DataTableHeader<T>({
               isSorted ? (sortedDesc ? "descending" : "ascending") : "none"
             }
           >
-            <span className="truncate font-medium">
+            <span className="truncate font-medium text-xs">
               {String(column.header)}
             </span>
             {isSorted && (

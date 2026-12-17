@@ -77,7 +77,7 @@ export function DataTableToolbar({
         id={searchId}
         className="flex mb-1 bg-input/20 items-center gap-1 rounded-md border border-input px-2 focus-within:ring-2 focus-within:ring-ring/30"
       >
-        <Search className="size-4 text-muted-foreground" />
+        <Search className="size-4" />
         <Input
           id={searchId}
           value={searchInput}
@@ -85,7 +85,7 @@ export function DataTableToolbar({
           placeholder="Search…"
           disabled={isLoading}
           style={{ background: "transparent" }}
-          className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6.5"
+          className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6.5 text-xs"
         />
       </label>
 
@@ -104,7 +104,9 @@ export function DataTableToolbar({
 
             return (
               <div key={filter.id} className="space-y-1">
-                <Label htmlFor={`filter-${filter.id}`}>{filter.label}</Label>
+                <Label htmlFor={`filter-${filter.id}`} className="text-xs">
+                  {filter.label}
+                </Label>
                 {isMulti ? (
                   <Combobox
                     multiple
@@ -117,6 +119,7 @@ export function DataTableToolbar({
                       id={`filter-${filter.id}`}
                       placeholder={filter.placeholder ?? "Select…"}
                       showTrigger
+                      className="text-xs"
                     />
                     <ComboboxContent>
                       <ComboboxEmpty>No options</ComboboxEmpty>

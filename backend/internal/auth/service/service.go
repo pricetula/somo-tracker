@@ -23,6 +23,7 @@ import (
 	"somotracker/internal/platform/email"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
+	schoolsSvc "somotracker/internal/schools/service"
 )
 
 // errNoRows is returned when a database query finds no matching row.
@@ -37,11 +38,12 @@ type Service struct {
 	cfg         *config.Config
 	log         *logger.Logger
 	redisClient *redis.Client
+	schoolsSvc  schoolsSvc.ServiceInterface
 }
 
 // New creates an auth service.
-func New(s store.StoreInterface, cs brevo.CodeSender, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, cfg *config.Config, log *logger.Logger) *Service {
-	return &Service{store: s, codeSender: cs, rateLimiter: rateLimiter, keyBuilder: keyBuilder, cfg: cfg, log: log}
+func New(s store.StoreInterface, cs brevo.CodeSender, rateLimiter ratelimit.Limiter, keyBuilder ratelimit.KeyBuilder, cfg *config.Config, log *logger.Logger, schoolsSvc schoolsSvc.ServiceInterface) *Service {
+	return &Service{store: s, codeSender: cs, rateLimiter: rateLimiter, keyBuilder: keyBuilder, cfg: cfg, log: log, schoolsSvc: schoolsSvc}
 }
 
 // WithRedis sets the Redis client for session cache invalidation.
@@ -403,7 +405,7 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 	}
 
 	// Create school
-	school, err := txStore.CreateSchool(ctx, orgID, schoolName, countryID, educationSystemID)
+	school, err := s.schoolsSvc.CreateSchoolWithTx(ctx, tx, orgID, schoolName, countryID, educationSystemID)
 	if err != nil {
 		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "create school", err)
 	}
@@ -443,7 +445,7 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 	// Seed per-school configuration if education system is specified.
 	// Done inside the transaction so seeding is atomic with onboarding.
 	if educationSystemID.Valid {
-		if err := s.store.SeedSchoolConfigWithTx(ctx, tx, school.ID, educationSystemID.UUID); err != nil {
+		if err := s.schoolsSvc.SeedSchoolConfigWithTx(ctx, tx, school.ID, educationSystemID.UUID); err != nil {
 			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
 		}
 	}
@@ -460,6 +462,11 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 // GetSessionByTokenHash retrieves a session by its token hash.
 func (s *Service) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (storegen.Session, error) {
 	return s.store.GetSessionByTokenHash(ctx, tokenHash)
+}
+
+// GetCurrentUser retrieves the authenticated user's profile details by ID.
+func (s *Service) GetCurrentUser(ctx context.Context, userID uuid.UUID) (storegen.User, error) {
+	return s.store.GetUserByID(ctx, userID)
 }
 
 // RecoverAccount performs account recovery for a user who has lost email

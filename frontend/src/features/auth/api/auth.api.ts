@@ -4,6 +4,7 @@ import type {
   OnboardResponseBody,
   RequestOTPInput,
   RequestOTPResponse,
+  User,
   VerifyOTPInput,
   VerifyOTPResponse,
 } from "../types";
@@ -12,6 +13,27 @@ import type {
   RequestOTPResponseBody,
   VerifyOTPResponseBody,
 } from "../types/generated";
+import type { Session } from "@/lib/auth";
+
+/**
+ * getSession fetches the current session from the BFF proxy route
+ * /api/auth/session. The BFF route forwards the request to the Go backend
+ * with the session cookie, so the client does not need to manage cookies
+ * directly.
+ */
+export async function getSession(): Promise<Session> {
+  const res = await fetch("/api/auth/session", {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    return { authenticated: false, needsOnboarding: false };
+  }
+
+  return (await res.json()) as Session;
+}
 
 /**
  * requestOTP forwards the OTP request (email + Turnstile token) to the
@@ -118,5 +140,33 @@ export async function onboard(input: OnboardInput): Promise<OnboardResponse> {
     ok: raw.ok ?? false,
     message: raw.message ?? "",
     needsOnboarding: raw.needs_onboarding ?? false,
+  };
+}
+
+/**
+ * getCurrentUser fetches the authenticated user's profile details from
+ * /api/auth/me. Returns null if the user is not authenticated.
+ */
+export async function getCurrentUser(): Promise<User | null> {
+  const res = await fetch("/api/auth/me", {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    return null;
+  }
+
+  const data = (await res.json()) as { ok: boolean; id: string; email: string; name: string | null; status: string };
+  if (!data.ok) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    email: data.email,
+    name: data.name,
+    status: data.status,
   };
 }

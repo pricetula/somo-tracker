@@ -19,6 +19,11 @@ func New(q *storegen.Queries) *Store {
 	return &Store{q: q}
 }
 
+// WithTx returns a Store bound to the given transaction.
+func (s *Store) WithTx(tx *sql.Tx) StoreInterface {
+	return &Store{q: s.q.WithTx(tx)}
+}
+
 // CreateAcademicTerm creates a new academic term for a school.
 func (s *Store) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) (*storegen.AcademicTerm, error) {
 	term, err := s.q.CreateAcademicTerm(ctx, storegen.CreateAcademicTermParams{
@@ -76,4 +81,22 @@ func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*sto
 		return nil, err
 	}
 	return &year, nil
+}
+
+// UpsertAcademicTerm creates or updates the academic term identified by the
+// school, academic year, and sort order. It is idempotent, so it can be
+// re-run safely.
+func (s *Store) UpsertAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) (*storegen.AcademicTerm, error) {
+	term, err := s.q.UpsertAcademicTerm(ctx, storegen.UpsertAcademicTermParams{
+		SchoolID:       schoolID,
+		AcademicYearID: academicYearID,
+		TermName:       termName,
+		StartDate:      startDate,
+		EndDate:        endDate,
+		SortOrder:      sortOrder,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &term, nil
 }

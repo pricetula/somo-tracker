@@ -4,10 +4,11 @@
 // organization. A user may have different roles in different schools.
 //
 // Role hierarchy (lowest to highest):
-//   viewer  - read-only access to school data
-//   teacher - create assessments, enter results, mark attendance
-//   admin   - school management (users, subjects, grading, terms)
-//   owner   - full control over the school
+//
+//	viewer  - read-only access to school data
+//	teacher - create assessments, enter results, mark attendance
+//	admin   - school management (users, subjects, grading, terms)
+//	owner   - full control over the school
 //
 // A user with role X can perform actions requiring role Y if X >= Y.
 package rbac
@@ -39,7 +40,7 @@ const (
 // UserSchool represents a user's membership in a school, used by the RBAC
 // middleware for authorization checks.
 type UserSchool struct {
-	Role  string
+	Role   string
 	Status string
 }
 

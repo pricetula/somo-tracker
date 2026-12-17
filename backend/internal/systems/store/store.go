@@ -44,3 +44,18 @@ func (s *Store) ListEducationSystemGradingBands(ctx context.Context, educationSy
 func (s *Store) ListEducationSystemSubjects(ctx context.Context, educationSystemID uuid.UUID) ([]storegen.ListEducationSystemSubjectsRow, error) {
 	return s.q.ListEducationSystemSubjects(ctx, educationSystemID)
 }
+
+// GetEducationSystemDefaultGradingScale returns the default grading scale
+// defined at the education-system level (not attached to a school).
+func (s *Store) GetEducationSystemDefaultGradingScale(ctx context.Context, educationSystemID uuid.UUID) (*storegen.GetEducationSystemDefaultGradingScaleRow, error) {
+	scale, err := s.q.GetEducationSystemDefaultGradingScale(ctx, educationSystemID)
+	if err != nil {
+		return nil, err
+	}
+	return &scale, nil
+}
+
+// ListGradingBandsByScale returns all grading bands belonging to a grading scale.
+func (s *Store) ListGradingBandsByScale(ctx context.Context, scaleID uuid.UUID) ([]storegen.GradingBand, error) {
+	return s.q.ListGradingBandsByScale(ctx, scaleID)
+}

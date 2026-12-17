@@ -47,8 +47,8 @@ frontend/
     │   │   │   ├── error.tsx
     │   │   │   ├── [...catchAll]/page.tsx   # return null (closes overlay on soft nav)
     │   │   │   └── (.)<module>/
-    │   │   │       ├── add/page.tsx
-    │   │   │       └── [id]/page.tsx
+    │   │   │       ├── add/page.tsx          # renders <Module>AddDialog
+    │   │   │       └── [id]/page.tsx         # renders <Module>DetailSheet
     │   │   └── <module>/
     │   │       ├── page.tsx          # list
     │   │       ├── loading.tsx
@@ -67,8 +67,10 @@ frontend/
     │       │   ├── use-<thing>.ts    # useQuery wrappers
     │       │   └── use-<action>.ts   # useMutation wrappers (own invalidation)
     │       ├── components/
-    │       │   ├── <module>-add-view.tsx
-    │       │   ├── <module>-detail-view.tsx
+    │       │   ├── <module>-add-view.tsx       # content, container-agnostic
+    │       │   ├── <module>-detail-view.tsx    # content, container-agnostic
+    │       │   ├── <module>-add-dialog.tsx     # shadcn Dialog around the add view
+    │       │   ├── <module>-detail-sheet.tsx   # shadcn Sheet around the detail view
     │       │   └── ...               # one component per file
     │       ├── schemas/
     │       │   └── <thing>.schema.ts # zod; infer types with z.infer
@@ -78,7 +80,6 @@ frontend/
     │
     ├── components/
     │   ├── ui/                       # shadcn CLI only
-    │   ├── overlay/                  # route-dialog, route-sheet, route-overlay-context
     │   ├── layout/                   # app shell, sidebar, page-shell, page-header
     │   └── providers/                # QueryClientProvider, theme, toaster
     ├── hooks/                        # generic hooks (use-debounce, use-media-query)
@@ -127,48 +128,121 @@ frontend/
 
 ## Intercepted Routes (add dialogs and detail panels)
 
-Pattern: `/<module>/add` opens a dialog, `/<module>/[id]` opens a right-side panel. On a hard refresh or direct visit, both render as full pages.
+`/<module>/add` opens as a dialog and `/<module>/[id]` opens as a right-side sheet when navigated to from within the app. On a hard refresh, direct visit, or new-tab open, both render as full pages.
 
-**Core idea:** the full-page route and the intercepted overlay route render the same `*-view` component. Only the wrapper differs.
+The full-page route and the intercepted route render the **same `*-view` component**. Only the container differs.
 
-### Required route files per resource
+**shadcn only.** Overlays are built from the installed shadcn `Dialog` and `Sheet` components and nothing else. NEVER create custom overlay, modal, dialog, sheet, or portal components, and NEVER use another overlay library.
 
-| Purpose            | Path                                           |
-| ------------------ | ---------------------------------------------- |
-| Add, full page     | `app/(app)/<module>/add/page.tsx`              |
-| Add, dialog        | `app/(app)/@overlay/(.)<module>/add/page.tsx`  |
-| Detail, full page  | `app/(app)/<module>/[id]/page.tsx`             |
-| Detail, side panel | `app/(app)/@overlay/(.)<module>/[id]/page.tsx` |
+### Route files per resource
 
-Plus two views in `features/<module>/components/`: `<module>-add-view.tsx` and `<module>-detail-view.tsx`.
+| Purpose            | Path                                           | Renders                   |
+| ------------------ | ---------------------------------------------- | ------------------------- |
+| Add, full page     | `app/(app)/<module>/add/page.tsx`              | `PageShell` + add view    |
+| Add, dialog        | `app/(app)/@overlay/(.)<module>/add/page.tsx`  | `<Module>AddDialog`       |
+| Detail, full page  | `app/(app)/<module>/[id]/page.tsx`             | `PageShell` + detail view |
+| Detail, side panel | `app/(app)/@overlay/(.)<module>/[id]/page.tsx` | `<Module>DetailSheet`     |
 
-### Rules
+Files in `features/<module>/components/`:
+
+- `<module>-add-view.tsx` and `<module>-detail-view.tsx`: the content.
+- `<module>-add-dialog.tsx` and `<module>-detail-sheet.tsx`: thin client containers that compose shadcn `Dialog` / `Sheet` around the view.
+
+### The `@overlay` slot
 
 - ONE `@overlay` slot serves all modules. Do not create `@modal` or `@panel` slots.
-- The `@overlay` slot MUST keep `default.tsx` (returns `null`), `[...catchAll]/page.tsx` (returns `null`, so the overlay closes when navigating elsewhere), and `error.tsx`.
-- The path under `@overlay` mirrors the real URL with `(.)` on the first segment. Slots and route groups are not URL segments.
-- Use `RouteDialog` for create/edit forms and `RouteSheet` for detail views. NEVER build ad-hoc `Dialog` or `Sheet` usage in route files.
-- Views MUST finish through `useRouteExit(fallbackHref)`. It closes the overlay if inside one, otherwise navigates to `fallbackHref`. NEVER call `router.back()` or `router.push()` directly inside a view.
+- `(app)/layout.tsx` renders both `{children}` and `{overlay}`.
+- The slot MUST contain:
+  - `default.tsx` returning `null` (nothing open on initial load).
+  - `[...catchAll]/page.tsx` returning `null` (closes the overlay on soft navigation elsewhere).
+  - `error.tsx` (a failed overlay must not take down the page underneath).
+- `(.)` matches **route segments**, not folders. Slots (`@overlay`) and route groups (`(app)`) are not segments, so `@overlay/(.)invoices/add` intercepts `/invoices/add`.
+
+### Containers (`*-dialog.tsx`, `*-sheet.tsx`)
+
+- Compose only shadcn parts: `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription` (or the `Sheet` equivalents). No custom wrappers around them.
+- Client component. Controlled with local `open` state, initially `true`.
+- Closing: `onOpenChange` sets `open` to `false`. `onOpenChangeComplete` calls `router.back()` once the exit animation has finished, so history pops after the animation.
+- Always render a `DialogTitle` / `SheetTitle` (use `sr-only` if the view has its own heading) for accessibility.
+- Pass the view `onExit={() => setOpen(false)}` so submit, cancel, and close buttons all take the same animated path.
+- If the generated `dialog.tsx` or `sheet.tsx` does not forward `onOpenChangeComplete`, do NOT edit them. Re-add via the shadcn CLI.
+
+### Views
+
 - Views know nothing about whether they render in a dialog, a sheet, or a page.
-- Navigate to overlay routes with `<Link>`. A reload or a new-tab open shows the full page, which is intended.
+- Props: `exitHref: string` (required) and `onExit?: () => void`.
+- On cancel or success, a view calls `onExit` if provided, otherwise `router.push(exitHref)`. This is the only navigation a view performs. NEVER call `router.back()` in a view.
+- Cancel and close actions are labelled `Button`s.
+
+### Pages
+
+- Page files are server components under ~15 lines. `params` is a Promise: `await` it.
+- Navigate to overlay routes with `<Link>`. Plain `<a>` tags, reloads, and new tabs skip interception and show the full page. This is intended.
 
 ### Examples
 
 ```tsx
-// app/(app)/@overlay/(.)invoices/add/page.tsx
-export default function Page() {
+// features/invoices/components/invoice-add-dialog.tsx
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { InvoiceAddView } from "./invoice-add-view";
+
+export function InvoiceAddDialog() {
+  const router = useRouter();
+  const [open, setOpen] = useState(true);
+
   return (
-    <RouteDialog title="Add invoice">
-      <InvoiceAddView />
-    </RouteDialog>
+    <Dialog
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) router.back();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add invoice</DialogTitle>
+        </DialogHeader>
+        <InvoiceAddView exitHref="/invoices" onExit={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
   );
 }
+```
 
+```tsx
 // app/(app)/invoices/add/page.tsx
 export default function Page() {
   return (
     <PageShell title="Add invoice">
-      <InvoiceAddView />
+      <InvoiceAddView exitHref="/invoices" />
+    </PageShell>
+  );
+}
+
+// app/(app)/@overlay/(.)invoices/add/page.tsx
+export default function Page() {
+  return <InvoiceAddDialog />;
+}
+
+// app/(app)/invoices/[id]/page.tsx
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  return (
+    <PageShell title="Invoice">
+      <InvoiceDetailView id={id} exitHref="/invoices" />
     </PageShell>
   );
 }
@@ -180,22 +254,11 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return (
-    <RouteSheet title="Invoice">
-      <InvoiceDetailView id={id} />
-    </RouteSheet>
-  );
+  return <InvoiceDetailSheet id={id} />;
 }
 ```
 
-```tsx
-// components/overlay/route-overlay-context.tsx
-"use client";
-// Overlay: close() animates out, then router.back() runs from onOpenChangeComplete.
-// useRouteExit(fallback): overlay ? overlay.close() : router.push(fallback)
-```
-
-`RouteDialog` and `RouteSheet` use `onOpenChangeComplete` so the exit animation finishes before history pops. If the generated shadcn `dialog.tsx` or `sheet.tsx` does not pass this prop through, do NOT edit them. Re-add via the shadcn CLI or move the handling elsewhere.
+`<Module>DetailSheet` follows the same shape as the dialog, using `Sheet`, `SheetContent`, `SheetHeader`, and `SheetTitle`.
 
 ### Testing
 
@@ -255,7 +318,7 @@ API types are generated from the backend OpenAPI spec (`backend/docs/swagger.jso
 
 ### shadcn-only components
 
-Every UI element is a shadcn component, for consistency. If the primitive you need is not installed, add it via the CLI. NEVER hand-roll a substitute, and NEVER reach for another UI library.
+Every UI element is a shadcn component, for consistency. If the primitive you need is not installed, add it via the CLI. NEVER hand-roll a substitute, and NEVER reach for another UI library. This includes overlays: dialogs and sheets are the shadcn `Dialog` and `Sheet`, never custom or third-party modals, drawers, or portals.
 
 | Need                    | Use                                                 | NEVER use                                             |
 | ----------------------- | --------------------------------------------------- | ----------------------------------------------------- |
@@ -266,6 +329,8 @@ Every UI element is a shadcn component, for consistency. If the primitive you ne
 | Actions                 | `Button`                                            | native `<button>`, styled `<a>` or `<div>` as buttons |
 | Checkbox, radio, switch | `Checkbox`, `RadioGroup`, `Switch`                  | native inputs                                         |
 | Labels and field wiring | `Label`, `Form`/`Field` primitives                  | bare `<label>`                                        |
+| Dialogs (add/edit)      | `Dialog`                                            | custom modals, other overlay libraries                |
+| Side panels (detail)    | `Sheet`                                             | custom drawers, other overlay libraries               |
 
 - Single-select and multi-select both use `Combobox`. Wire it to react-hook-form through a `FormField`/`Controller`.
 - Date ranges use `Calendar` in range mode. Dates are stored as ISO strings or `Date` objects in the form and validated in the zod schema.
@@ -285,11 +350,11 @@ Every UI element is a shadcn component, for consistency. If the primitive you ne
 
 ### Layout style
 
-- No cards or borders to separate page sections: do not use `border`, `bg-card`, or `shadow` on layout you write. (Untouched shadcn primitives such as `Input` and `Select` keep their own internal borders.)
+- No cards or borders to separate page sections: do not use `border`, `bg-card`, or `shadow` on layout you write. (Untouched shadcn primitives such as `Input`, `Combobox`, `Dialog`, and `Sheet` keep their own internal borders and shadows.)
 - Separate sections with whitespace (`space-y-6`, `gap-4`) and typographic hierarchy (`font-medium text-muted-foreground`).
 - Stack sections vertically, each with an `<h2>` or `<h3>`. Do not use `<Tabs>` to split page content. Sub-navigation belongs in the sidebar or in feature-level route pages.
 - Whitespace-only designs lose focus and contrast cues easily: keep visible focus rings, label every form field, and manage focus in dialogs and sheets.
-- No "dumb back buttons" (no ArrowLeft icons in pages or features). Navigation goes through the sidebar and breadcrumbs. Cancel and close actions are labelled buttons that call `useRouteExit`.
+- No "dumb back buttons" (no ArrowLeft icons in pages or features). Navigation goes through the sidebar and breadcrumbs. Cancel and close actions are labelled buttons that call the view's `onExit` (see "Intercepted Routes").
 
 ## Forms
 
@@ -327,6 +392,7 @@ Anything checkable should be a lint or CI rule. Aim for these, and treat a failu
 - ESLint `no-restricted-syntax`: `asChild`.
 - ESLint/Tailwind rule: arbitrary color values and non-semantic palette classes.
 - `no-restricted-imports`: icon libraries other than `lucide-react`.
+- `no-restricted-imports`: Base UI primitives (`@base-ui/react/*`) and any other overlay, modal, or drawer library outside `src/components/ui/`.
 - ESLint `no-restricted-syntax`: native `<input>`, `<textarea>`, `<select>`, and `<button>` JSX outside `src/components/ui/`, and any `type="date"`.
 - `eslint-plugin-boundaries` (or import zones): the dependency direction rules above.
 - CI check: `src/app/` contains only allowlisted filenames.
@@ -339,7 +405,7 @@ Anything checkable should be a lint or CI rule. Aim for these, and treat a failu
 3. Define frontend-facing types in `features/<module>/types/` referencing generated wire-format types from `@/lib/generated/api`.
 4. BFF handler: `app/api/<module>/route.ts`.
 5. Key factory, fetchers, query and mutation hooks.
-6. `<module>-add-view.tsx` and `<module>-detail-view.tsx`, using `useRouteExit`.
+6. `<module>-add-view.tsx` and `<module>-detail-view.tsx` (props `exitHref`, `onExit`), plus the `<module>-add-dialog.tsx` and `<module>-detail-sheet.tsx` containers built from shadcn `Dialog` and `Sheet`.
 7. Four route files (add and detail, full-page and `@overlay`) plus list `page.tsx`, `loading.tsx`, `error.tsx`.
 8. Playwright test for overlay and hard-refresh behavior.
 9. `pnpm typecheck && pnpm lint && pnpm test`.

@@ -8,8 +8,10 @@ import {
 
 export function AuthorizedLayout({
   children,
+  overlay,
 }: Readonly<{
   children: React.ReactNode;
+  overlay: React.ReactNode;
 }>) {
   return (
     <SidebarProvider>
@@ -26,6 +28,7 @@ export function AuthorizedLayout({
           </div>
         </header>
         <main>{children}</main>
+        {overlay}
       </SidebarInset>
     </SidebarProvider>
   );

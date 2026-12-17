@@ -85,7 +85,7 @@ export function DataTableToolbar({
           placeholder="Search…"
           disabled={isLoading}
           style={{ background: "transparent" }}
-          className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6.5"
+          className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6.5 text-xs"
         />
       </label>
 
@@ -104,7 +104,9 @@ export function DataTableToolbar({
 
             return (
               <div key={filter.id} className="space-y-1">
-                <Label htmlFor={`filter-${filter.id}`}>{filter.label}</Label>
+                <Label htmlFor={`filter-${filter.id}`} className="text-xs">
+                  {filter.label}
+                </Label>
                 {isMulti ? (
                   <Combobox
                     multiple
@@ -117,6 +119,7 @@ export function DataTableToolbar({
                       id={`filter-${filter.id}`}
                       placeholder={filter.placeholder ?? "Select…"}
                       showTrigger
+                      className="text-xs"
                     />
                     <ComboboxContent>
                       <ComboboxEmpty>No options</ComboboxEmpty>

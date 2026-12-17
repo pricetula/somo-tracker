@@ -121,7 +121,7 @@ export function DataTableBody<T extends RowData>({
               <div
                 key={id}
                 role="cell"
-                className="px-4 py-3 flex items-center truncate border-r border-border"
+                className="px-4 py-3 flex items-center truncate text-xs border-r border-border"
               >
                 {typeof column.cell === "function"
                   ? ((column.cell as (ctx: any) => unknown)({
@@ -196,7 +196,7 @@ export function DataTableBody<T extends RowData>({
             <div
               key={id}
               role="cell"
-              className="px-4 py-3 flex items-center truncate border-r border-border"
+              className="px-4 py-3 flex items-center truncate text-xs border-r border-border"
             >
               <Skeleton className="h-4 w-full" />
             </div>

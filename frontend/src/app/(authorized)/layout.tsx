@@ -9,8 +9,14 @@ import { AuthorizedLayout } from "@/components/shared/authorized-layout";
 
 export default function Layout({
   children,
+  overlay,
 }: Readonly<{
   children: React.ReactNode;
+  overlay: React.ReactNode;
 }>) {
-  return <AuthorizedLayout>{children}</AuthorizedLayout>;
+  return (
+    <AuthorizedLayout overlay={overlay}>
+      {children}
+    </AuthorizedLayout>
+  );
 }

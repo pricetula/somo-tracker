@@ -1,3 +1,4 @@
+import type { DataTablePage } from "@/components/shared/data-table/types";
 import type {
   AcademicTermInput,
   AcademicYearInput,
@@ -19,6 +20,14 @@ import {
   mapAcademicTerm,
 } from "../types/schools";
 
+type ListSchoolsPageParams = {
+  cursor: string | null;
+  limit: number;
+  search?: string;
+  sorting: { id: string; desc: boolean }[];
+  filters: Record<string, unknown>;
+};
+
 export async function listSchools(): Promise<School[]> {
   const res = await fetch("/api/schools", {
     method: "GET",
@@ -31,6 +40,19 @@ export async function listSchools(): Promise<School[]> {
 
   const raw = (await res.json()) as SchoolListResponse;
   return (raw.schools ?? []).map(mapSchool);
+}
+
+export async function listSchoolsPage(
+  params: ListSchoolsPageParams,
+): Promise<DataTablePage<School>> {
+  // The schools endpoint returns all schools in one page, so the table is
+  // fed the full set and pagination is disabled (hasMore: false).
+  const schools = await listSchools();
+  return {
+    data: schools,
+    nextCursor: null,
+    hasMore: false,
+  };
 }
 
 export async function getSchool(

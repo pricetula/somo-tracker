@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { School } from "@/features/schools";
@@ -46,15 +47,17 @@ export default function SchoolsListPage() {
         </Link>
       </div>
 
-      <DataTable<School>
-        id="schools-table"
-        queryKey={schoolKeys.list()}
-        columns={schoolColumns}
-        fetchPage={listSchoolsPage}
-        getRowId={(row) => row.id}
-        pageSize={20}
-        enableVirtualization={false}
-      />
+      <Suspense fallback={<div className="h-[400px] flex items-center justify-center text-muted-foreground">Loading schools…</div>}>
+        <DataTable<School>
+          id="schools-table"
+          queryKey={schoolKeys.list()}
+          columns={schoolColumns}
+          fetchPage={listSchoolsPage}
+          getRowId={(row) => row.id}
+          pageSize={20}
+          enableVirtualization={false}
+        />
+      </Suspense>
     </div>
   );
 }

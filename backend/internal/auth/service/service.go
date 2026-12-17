@@ -464,6 +464,11 @@ func (s *Service) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (
 	return s.store.GetSessionByTokenHash(ctx, tokenHash)
 }
 
+// GetCurrentUser retrieves the authenticated user's profile details by ID.
+func (s *Service) GetCurrentUser(ctx context.Context, userID uuid.UUID) (storegen.User, error) {
+	return s.store.GetUserByID(ctx, userID)
+}
+
 // RecoverAccount performs account recovery for a user who has lost email
 // access. An administrator of the same organization verifies the user's
 // identity through out-of-band channels, then updates the user's email and

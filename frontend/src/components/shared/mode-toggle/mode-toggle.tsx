@@ -32,72 +32,35 @@ const MODE_LABELS: Record<string, string> = {
 };
 
 export function ModeToggle({ className }: ModeToggleProps = {}) {
-  const { theme, setTheme, resolvedTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
 
-  const activeTheme = resolvedTheme ?? theme ?? "system";
+  // Mount detection: render null on SSR/hydration to avoid theme mismatch,
+  // then populate after client mount. The setState-in-effect is intentional
+  // here — it's the standard React pattern for mount-based conditional rendering.
+  React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
+
+  // Before mount, theme is unknown (SSR). Render nothing to avoid
+  // hydration mismatch when next-themes resolves the stored preference
+  // (e.g. "dark" from localStorage) on the client.
+  if (!mounted) {
+    return null;
+  }
+
+  const activeTheme = theme ?? "system";
 
   const handleSetTheme = (next: string) => {
     setTheme(next);
   };
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          aria-label="Theme mode"
-          className={cn("data-[state=open]:bg-accent", className)}
-        >
-          {MODE_ICONS[activeTheme]}
-          <span className="sr-only">{MODE_LABELS[theme ?? "system"]}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-48">
-        <DropdownMenuLabel className="font-medium uppercase tracking-wider text-xs">
-          Appearance
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => setTheme("light")}
-          className={cn(
-            theme === "light" ? "bg-accent text-accent-foreground" : "",
-            theme === "light" ? "pr-9" : ""
-          )}
-        >
-          <SunIcon className="mr-2 size-4" />
-          Light
-          {theme === "light" && (
-            <span className="ml-auto text-xs font-medium">✓</span>
-          )}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => setTheme("dark")}
-          className={cn(
-            theme === "dark" ? "bg-accent text-accent-foreground" : "",
-            theme === "dark" ? "pr-9" : ""
-          )}
-        >
-          <MoonIcon className="mr-2 size-4" />
-          Dark
-          {theme === "dark" && (
-            <span className="ml-auto text-xs font-medium">✓</span>
-          )}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => setTheme("system")}
-          className={cn(
-            theme === "system" ? "bg-accent text-accent-foreground" : "",
-            theme === "system" ? "pr-9" : ""
-          )}
-        >
-          <MonitorIcon className="mr-2 size-4" />
-          System
-          {theme === "system" && (
-            <span className="ml-auto text-xs font-medium">✓</span>
-          )}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <SunIcon className="mr-2 size-4" onClick={() => setTheme("light")} />
+      <MoonIcon className="mr-2 size-4" onClick={() => setTheme("dark")} />
+      <MonitorIcon className="mr-2 size-4" onClick={() => setTheme("system")} />
+    </>
   );
 }

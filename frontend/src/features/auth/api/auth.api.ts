@@ -4,6 +4,7 @@ import type {
   OnboardResponseBody,
   RequestOTPInput,
   RequestOTPResponse,
+  User,
   VerifyOTPInput,
   VerifyOTPResponse,
 } from "../types";
@@ -139,5 +140,33 @@ export async function onboard(input: OnboardInput): Promise<OnboardResponse> {
     ok: raw.ok ?? false,
     message: raw.message ?? "",
     needsOnboarding: raw.needs_onboarding ?? false,
+  };
+}
+
+/**
+ * getCurrentUser fetches the authenticated user's profile details from
+ * /api/auth/me. Returns null if the user is not authenticated.
+ */
+export async function getCurrentUser(): Promise<User | null> {
+  const res = await fetch("/api/auth/me", {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    return null;
+  }
+
+  const data = (await res.json()) as { ok: boolean; id: string; email: string; name: string | null; status: string };
+  if (!data.ok) {
+    return null;
+  }
+
+  return {
+    id: data.id,
+    email: data.email,
+    name: data.name,
+    status: data.status,
   };
 }

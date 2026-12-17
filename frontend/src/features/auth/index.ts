@@ -2,7 +2,8 @@ export { useRequestOTP } from "./hooks/use-request-otp";
 export { useVerifyOTP } from "./hooks/use-verify-otp";
 export { useOnboard } from "./hooks/use-onboard";
 export { useSession } from "./hooks/use-session";
-export { requestOTP, verifyOTP, onboard, getSession } from "./api/auth.api";
+export { useCurrentUser } from "./hooks/use-current-user";
+export { requestOTP, verifyOTP, onboard, getSession, getCurrentUser } from "./api/auth.api";
 export { authKeys } from "./api/auth.keys";
 export type {
   RequestOTPInput,
@@ -12,6 +13,7 @@ export type {
   OnboardInput,
   OnboardResponse,
   AuthError,
+  User,
 } from "./types";
 export type {
   RequestOTPFormValues,

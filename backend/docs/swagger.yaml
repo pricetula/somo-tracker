@@ -153,6 +153,19 @@ definitions:
       session_type:
         type: string
     type: object
+  handler.UserResponse:
+    properties:
+      email:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      ok:
+        type: boolean
+      status:
+        type: string
+    type: object
   handler.VerifyOTPRequest:
     properties:
       challenge_id:
@@ -630,6 +643,23 @@ paths:
             additionalProperties: true
             type: object
       summary: Logout
+      tags:
+      - auth
+  /api/v1/auth/me:
+    get:
+      description: Get the authenticated user's profile details
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get current user
       tags:
       - auth
   /api/v1/auth/onboard:

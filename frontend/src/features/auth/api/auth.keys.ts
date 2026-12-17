@@ -4,4 +4,5 @@ export const authKeys = {
   otpVerify: () => [...authKeys.all, "otp-verify"] as const,
   onboard: () => [...authKeys.all, "onboard"] as const,
   session: () => [...authKeys.all, "session"] as const,
+  me: () => [...authKeys.all, "me"] as const,
 };

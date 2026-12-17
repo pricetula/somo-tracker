@@ -43,6 +43,13 @@ export function CountryCombobox({
             value={field.value ?? undefined}
             onValueChange={field.onChange}
             disabled={disabled}
+            itemToStringLabel={(value) => {
+              if (value == null) {
+                return "";
+              }
+              const country = countries.find((c) => c.id === value);
+              return country ? country.name : String(value);
+            }}
           >
             <ComboboxInput placeholder={placeholder} disabled={disabled} />
             <ComboboxContent>

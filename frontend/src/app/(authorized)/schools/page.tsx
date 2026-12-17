@@ -38,10 +38,8 @@ export default function SchoolsListPage() {
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Schools</h1>
-          <p className="text-muted-foreground">
-            Manage schools for your organization.
-          </p>
+          <h1 className="font-semibold">Schools</h1>
+          <p>Manage schools for your organization.</p>
         </div>
         <Link href="/schools/add">
           <Button variant="outline">Create school</Button>

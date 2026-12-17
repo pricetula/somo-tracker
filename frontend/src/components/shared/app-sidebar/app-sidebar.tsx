@@ -35,15 +35,22 @@ import {
   Map,
   Truck,
   UserPlus,
+  Users,
+  BookOpenCheck,
+  ListChecks,
+  ArrowUpAZ,
+  BriefcaseBusiness,
+  DollarSign,
+  HandCoins,
+  LibraryBig,
+  Bed,
 } from "lucide-react";
 
 const navGroups = [
   {
     title: "Dashboard",
     icon: <LayoutDashboard />,
-    links: [
-      { title: "Dashboard", href: "/", icon: <LayoutDashboard /> },
-    ],
+    links: [{ title: "Dashboard", href: "/", icon: <LayoutDashboard /> }],
   },
   {
     title: "Students",
@@ -52,7 +59,7 @@ const navGroups = [
   },
   {
     title: "Staff & Guardians",
-    icon: <UserCircle />,
+    icon: <Users />,
     links: [
       { title: "Teachers", href: "/teachers", icon: <User /> },
       { title: "Parents", href: "/parents", icon: <UserCircle /> },
@@ -70,15 +77,15 @@ const navGroups = [
   },
   {
     title: "Assessment",
-    icon: <BarChart3 />,
+    icon: <BookOpenCheck />,
     links: [
-      { title: "Exams", href: "/exams", icon: <BarChart3 /> },
-      { title: "Grades", href: "/grades", icon: <BarChart2 /> },
+      { title: "Exams", href: "/exams", icon: <ListChecks /> },
+      { title: "Grades", href: "/grades", icon: <ArrowUpAZ /> },
     ],
   },
   {
     title: "Operations",
-    icon: <Calendar />,
+    icon: <BriefcaseBusiness />,
     links: [
       { title: "Attendance", href: "/attendance", icon: <CalendarCheck /> },
       { title: "Timetable", href: "/timetable", icon: <Clock /> },
@@ -87,16 +94,16 @@ const navGroups = [
   },
   {
     title: "Finance",
-    icon: <CreditCard />,
-    links: [{ title: "Fees", href: "/fees", icon: <CreditCard /> }],
+    icon: <DollarSign />,
+    links: [{ title: "Fees", href: "/fees", icon: <DollarSign /> }],
   },
   {
     title: "Library",
-    icon: <Book />,
+    icon: <LibraryBig />,
     links: [
       { title: "Books", href: "/library/books", icon: <Book /> },
       { title: "Members", href: "/library/members", icon: <User /> },
-      { title: "Loans", href: "/library/loans", icon: <Send /> },
+      { title: "Loans", href: "/library/loans", icon: <HandCoins /> },
     ],
   },
   {
@@ -109,22 +116,22 @@ const navGroups = [
   },
   {
     title: "Hostel / Dormitory",
-    icon: <Building2 />,
+    icon: <Bed />,
     links: [
       { title: "Rooms", href: "/hostel/rooms", icon: <Building2 /> },
       { title: "Allocations", href: "/hostel/allocations", icon: <UserPlus /> },
     ],
   },
   {
+    title: "Schools",
+    icon: <School />,
+    links: [{ title: "Schools", href: "/schools", icon: <School /> }],
+  },
+  {
     title: "Settings",
     icon: <Settings />,
     links: [{ title: "Settings", href: "/settings", icon: <Settings /> }],
   },
-];
-
-const adminLinks = [
-  { title: "Schools", href: "/schools", icon: <School /> },
-  { title: "Add School", href: "/schools/add", icon: <Plus /> },
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -138,18 +145,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
       <SidebarFooter>
         <NavUser />
-        <div className="flex flex-col gap-2 p-2 border-t border-sidebar-border">
-          {adminLinks.map((link) => (
-            <a
-              key={link.title}
-              href={link.href}
-              className="flex h-8 items-center gap-2 rounded-md px-2 text-sidebar-foreground text-xs hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              {link.icon}
-              <span>{link.title}</span>
-            </a>
-          ))}
-        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

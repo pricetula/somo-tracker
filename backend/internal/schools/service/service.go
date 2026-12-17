@@ -169,7 +169,21 @@ func (s *Service) ListSchools(ctx context.Context, userID uuid.UUID, limit, offs
 
 // CreateSchool creates a new school within an organization.
 func (s *Service) CreateSchool(ctx context.Context, orgID uuid.UUID, name string, countryID, educationSystemID uuid.NullUUID) (*storegen.School, error) {
-	return s.store.CreateSchool(ctx, orgID, name, countryID, educationSystemID)
+	school, err := s.store.CreateSchool(ctx, orgID, name, countryID, educationSystemID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Seed per-school configuration if an education system is specified.
+	// Done after creation so grading bands, subjects, academic years, etc.
+	// are populated from the education system.
+	if educationSystemID.Valid {
+		if err := s.SeedSchoolConfig(ctx, school.ID, educationSystemID.UUID); err != nil {
+			return nil, fmt.Errorf("seed school config: %w", err)
+		}
+	}
+
+	return school, nil
 }
 
 // CreateSchoolWithTx creates a new school within an organization within a transaction.

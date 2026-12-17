@@ -77,7 +77,7 @@ export function DataTableToolbar({
         id={searchId}
         className="flex mb-1 bg-input/20 items-center gap-1 rounded-md border border-input px-2 focus-within:ring-2 focus-within:ring-ring/30"
       >
-        <Search className="size-4 text-muted-foreground" />
+        <Search className="size-4" />
         <Input
           id={searchId}
           value={searchInput}

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { School } from "@/features/schools";
@@ -34,20 +33,14 @@ const schoolColumns: ColumnDef<any, School, unknown>[] = [
   },
 ];
 
-function getSchoolId(row: School) {
-  return row.id;
-}
-
 export default function SchoolsListPage() {
-  const router = useRouter();
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Schools</h1>
           <p className="text-muted-foreground">
-            Manage school configuration for your organization.
+            Manage schools for your organization.
           </p>
         </div>
         <Link href="/schools/add">
@@ -60,10 +53,9 @@ export default function SchoolsListPage() {
         queryKey={schoolKeys.list()}
         columns={schoolColumns}
         fetchPage={listSchoolsPage}
-        getRowId={getSchoolId}
+        getRowId={(row) => row.id}
         pageSize={20}
         enableVirtualization={false}
-        onRowClick={(row) => router.push(`/schools/${String(row.id)}`)}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import { AppSidebar } from "@/components/shared/app-sidebar";
+import { ModeToggle } from "@/components/shared/mode-toggle";
 import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
@@ -25,6 +26,9 @@ export function AuthorizedLayout({
               className="mr-2 data-vertical:h-4 data-vertical:self-auto"
             />
             <div>breadcrumb</div>
+          </div>
+          <div className="flex items-center gap-2 px-4">
+            <ModeToggle />
           </div>
         </header>
         <main>{children}</main>

@@ -65,9 +65,9 @@ export function NavUser() {
         <SidebarMenuItem>
           <DropdownMenu>
             <DropdownMenuTrigger render={<SidebarMenuButton size="lg" disabled />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-muted">
+              <Avatar>
                 <AvatarFallback>{initials}</AvatarFallback>
-              </div>
+              </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate text-muted-foreground">Loading…</span>
               </div>
@@ -77,7 +77,9 @@ export function NavUser() {
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="text-xs text-muted-foreground">Account</DropdownMenuLabel>
                 <DropdownMenuItem className="gap-2 p-2 opacity-50" disabled>
-                  <AvatarFallback>{initials}</AvatarFallback>
+                  <Avatar>
+                    <AvatarFallback>{initials}</AvatarFallback>
+                  </Avatar>
                   <span className="text-muted-foreground">Signing in…</span>
                 </DropdownMenuItem>
               </DropdownMenuGroup>

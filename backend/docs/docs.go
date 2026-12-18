@@ -1444,6 +1444,12 @@ const docTemplate = `{
         "handler.UserResponse": {
             "type": "object",
             "properties": {
+                "active_school_id": {
+                    "type": "string"
+                },
+                "active_school_role": {
+                    "type": "string"
+                },
                 "email": {
                     "type": "string"
                 },

@@ -442,13 +442,8 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "create session", err)
 	}
 
-	// Seed per-school configuration if education system is specified.
-	// Done inside the transaction so seeding is atomic with onboarding.
-	if educationSystemID.Valid {
-		if err := s.schoolsSvc.SeedSchoolConfigWithTx(ctx, tx, school.ID, educationSystemID.UUID); err != nil {
-			return "", apperr.Wrap(apperr.INTERNAL_ERROR, "seed school config", err)
-		}
-	}
+	// Per-school seeding is enqueued asynchronously by CreateSchoolWithTx via
+	// the school_seeding_outbox table. No synchronous seeding here.
 
 	if tx != nil {
 		if err := tx.Commit(); err != nil {

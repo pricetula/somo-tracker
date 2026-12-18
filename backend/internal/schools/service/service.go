@@ -13,10 +13,6 @@ import (
 	storegen "somotracker/internal/schools/store/gen"
 )
 
-// defaultSchoolGradingScaleName is the name of the grading scale created for a
-// school when its configuration is seeded from an education system.
-const defaultSchoolGradingScaleName = "School Default Grading Scale"
-
 // Service handles school business logic.
 type Service struct {
 	store store.StoreInterface

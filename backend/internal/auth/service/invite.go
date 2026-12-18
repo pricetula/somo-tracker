@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"somotracker/internal/auth/store"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
@@ -19,16 +21,34 @@ import (
 // InviteTTL is how long a school invite remains valid before expiring.
 const InviteTTL = 7 * 24 * time.Hour
 
+// GetSchoolStatusFunc looks up the current status of a school by ID.
+// Used by InviteService to verify a school is still ACTIVE before accepting an invite.
+type GetSchoolStatusFunc func(ctx context.Context, schoolID uuid.UUID) (string, error)
+
 // InviteService handles school invite business logic.
 type InviteService struct {
-	store store.StoreInterface
-	cfg   *config.Config
-	log   *logger.Logger
+	store          store.StoreInterface
+	cfg            *config.Config
+	log            *logger.Logger
+	getSchoolStatus GetSchoolStatusFunc
+	redisClient    *redis.Client
 }
 
 // NewInviteService creates an invite service.
 func NewInviteService(s store.StoreInterface, cfg *config.Config, log *logger.Logger) *InviteService {
 	return &InviteService{store: s, cfg: cfg, log: log}
+}
+
+// WithSchoolStatusLookup sets the school status lookup function.
+func (s *InviteService) WithSchoolStatusLookup(lookup GetSchoolStatusFunc) *InviteService {
+	s.getSchoolStatus = lookup
+	return s
+}
+
+// WithRedis sets the Redis client for session cache invalidation.
+func (s *InviteService) WithRedis(redisClient *redis.Client) *InviteService {
+	s.redisClient = redisClient
+	return s
 }
 
 // CreateInviteRequest is the input for creating a school invite.
@@ -122,6 +142,11 @@ func (s *InviteService) CreateInvite(ctx context.Context, inviterID, schoolID uu
 }
 
 // AcceptInvite accepts a pending school invite and creates a user-school membership.
+// Edge cases handled:
+//   - Concurrent accept: checks RowsAffected on AcceptSchoolInvite to detect if another
+//     request already accepted the same invite.
+//   - Existing membership: rejects if the user already has an ACTIVE membership on the school.
+//   - Deactivated school: verifies the school is still ACTIVE before accepting.
 func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req AcceptInviteRequest) error {
 	invite, err := s.store.GetSchoolInviteByToken(ctx, req.Token)
 	if err != nil {
@@ -136,8 +161,22 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 		return apperr.New(apperr.INVALID_REQUEST, "invite expired")
 	}
 
+	// Verify the school is still ACTIVE (not suspended/revoked while invite was pending)
+	if s.getSchoolStatus != nil {
+		schoolStatus, err := s.getSchoolStatus(ctx, invite.SchoolID)
+		if err != nil {
+			return apperr.Wrap(apperr.INTERNAL_ERROR, "verify school status", err)
+		}
+		if schoolStatus != "ACTIVE" {
+			return apperr.New(apperr.FORBIDDEN, "school is not active")
+		}
+	}
+
 	// Get the user to verify email matches
 	user, err := s.store.GetUserByID(ctx, userID)
+	if err != nil {
+		return apperr.New(apperr.NOT_FOUND, "user not found")
+	}
 	if err != nil {
 		return apperr.New(apperr.NOT_FOUND, "user not found")
 	}
@@ -147,7 +186,15 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 		return apperr.New(apperr.FORBIDDEN, "invite email does not match your account")
 	}
 
-	// Create the user-school membership and mark invite accepted in one transaction
+	// Pre-check: user must not already have an ACTIVE membership on this school.
+	// Prevents unique constraint violation on (user_id, school_id) and gives a
+	// clear error message instead of a 500.
+	existingMembership, err := s.store.GetUserSchoolByID(ctx, userID, invite.SchoolID)
+	if err == nil && existingMembership != nil && existingMembership.Status == "ACTIVE" {
+		return apperr.New(apperr.INVALID_REQUEST, "user is already a member of this school")
+	}
+
+	// Create the user-school membership and mark invite accepted in one transaction.
 	tx, err := s.store.BeginTx(ctx)
 	if err != nil {
 		return apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", err)
@@ -161,8 +208,13 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 		return apperr.Wrap(apperr.INTERNAL_ERROR, "create school membership", err)
 	}
 
-	if err := txStore.AcceptSchoolInvite(ctx, invite.ID); err != nil {
+	result, err := txStore.AcceptSchoolInvite(ctx, invite.ID)
+	if err != nil {
 		return apperr.Wrap(apperr.INTERNAL_ERROR, "mark invite accepted", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return apperr.New(apperr.INVALID_REQUEST, "invite was already accepted")
 	}
 
 	if tx != nil {
@@ -171,7 +223,45 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 		}
 	}
 
+	// Invalidate the user's session cache so the new role is picked up immediately
+	// instead of waiting for the 5-minute TTL. We delete all session cache keys
+	// for the user by scanning for session:* keys — this is best-effort; a 5-minute
+	// TTL bounds the staleness window if Redis is unavailable.
+	if s.redisClient != nil {
+		if err := s.invalidateUserSessionCache(ctx, userID); err != nil {
+			s.log.Error(ctx, err, "session cache invalidation failed", "user_id", userID)
+		}
+	}
+
 	return nil
+}
+
+// invalidateUserSessionCache deletes Redis session cache entries for a user.
+// Session cache keys are stored as session:<token_hash>. Since we don't know the
+// user's token hashes here, we scan for all session:* keys and delete those whose
+// cached user_id matches. This is best-effort; the 5-minute session cache TTL
+// bounds the staleness window if invalidation fails.
+func (s *InviteService) invalidateUserSessionCache(ctx context.Context, userID uuid.UUID) error {
+	iter := s.redisClient.Scan(ctx, 0, "session:*", 0).Iterator()
+	for iter.Next(ctx) {
+		key := iter.Val()
+		val, err := s.redisClient.Get(ctx, key).Result()
+		if err != nil {
+			continue
+		}
+		var cached struct {
+			UserID string `json:"user_id"`
+		}
+		if err := json.Unmarshal([]byte(val), &cached); err != nil {
+			continue
+		}
+		if cached.UserID == userID.String() {
+			if err := s.redisClient.Del(ctx, key).Err(); err != nil {
+				s.log.Error(ctx, err, "delete session cache key failed", "key", key)
+			}
+		}
+	}
+	return iter.Err()
 }
 
 // RescindInvite marks a pending invite as rescinded.

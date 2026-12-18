@@ -36,6 +36,9 @@ func (m *inviteMockStore) GetUserByID(ctx context.Context, id uuid.UUID) (storeg
 
 func (m *inviteMockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
 	args := m.Called(ctx, userID, schoolID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*storegen.UserSchool), args.Error(1)
 }
 
@@ -64,9 +67,9 @@ func (m *inviteMockStore) CreateUserSchool(ctx context.Context, orgID, userID, s
 	return args.Get(0).(storegen.UserSchool), args.Error(1)
 }
 
-func (m *inviteMockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error {
+func (m *inviteMockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error) {
 	args := m.Called(ctx, id)
-	return args.Error(0)
+	return args.Get(0).(sql.Result), args.Error(1)
 }
 
 func (m *inviteMockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
@@ -218,7 +221,7 @@ var _ interface {
 	GetSchoolInviteByToken(context.Context, string) (storegen.SchoolInvite, error)
 	GetSchoolInviteByID(context.Context, uuid.UUID) (storegen.SchoolInvite, error)
 	CreateUserSchool(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (storegen.UserSchool, error)
-	AcceptSchoolInvite(context.Context, uuid.UUID) error
+	AcceptSchoolInvite(context.Context, uuid.UUID) (sql.Result, error)
 	RescindSchoolInvite(context.Context, uuid.UUID) error
 	BeginTx(context.Context) (*sql.Tx, error)
 	WithTx(*sql.Tx) store.StoreInterface
@@ -358,10 +361,12 @@ func TestInviteHandler_AcceptInvite_Success(t *testing.T) {
 	store := &inviteMockStore{}
 	store.On("GetSchoolInviteByToken", ctx, "valid-token").Return(invite, nil).Once()
 	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	// No existing membership
+	store.On("GetUserSchoolByID", ctx, userID, invite.SchoolID).Return(nil, sql.ErrNoRows).Once()
 	store.On("BeginTx", ctx).Return(nil, nil).Once()
 	store.On("WithTx", mock.Anything).Return(store).Once()
 	store.On("CreateUserSchool", ctx, invite.OrganizationID, userID, invite.SchoolID, "teacher").Return(storegen.UserSchool{}, nil).Once()
-	store.On("AcceptSchoolInvite", ctx, invite.ID).Return(nil).Once()
+	store.On("AcceptSchoolInvite", ctx, invite.ID).Return(mockResult{}, nil).Once()
 
 	svc := service.NewInviteService(store, testHandlerConfig(), logger.Default())
 	app := setupInviteHandlerApp(t, svc, true)

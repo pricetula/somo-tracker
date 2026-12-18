@@ -511,6 +511,7 @@ func (s *Store) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
 }
 
 // AcceptSchoolInvite marks a pending invite as accepted.
-func (s *Store) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error {
+// Returns sql.Result so callers can check RowsAffected() for concurrency safety.
+func (s *Store) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error) {
 	return s.q.AcceptSchoolInvite(ctx, id)
 }

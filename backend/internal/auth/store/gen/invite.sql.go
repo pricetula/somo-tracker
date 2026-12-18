@@ -13,15 +13,14 @@ import (
 	"github.com/google/uuid"
 )
 
-const acceptSchoolInvite = `-- name: AcceptSchoolInvite :exec
+const acceptSchoolInvite = `-- name: AcceptSchoolInvite :execresult
 UPDATE school_invites
 SET status = 'accepted', accepted_at = NOW()
 WHERE id = $1 AND status = 'pending'
 `
 
-func (q *Queries) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, acceptSchoolInvite, id)
-	return err
+func (q *Queries) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	return q.db.ExecContext(ctx, acceptSchoolInvite, id)
 }
 
 const createSchoolInvite = `-- name: CreateSchoolInvite :one

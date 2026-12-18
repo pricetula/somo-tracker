@@ -197,6 +197,9 @@ func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.S
 
 func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
 	args := m.Called(ctx, userID, schoolID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*storegen.UserSchool), args.Error(1)
 }
 
@@ -245,9 +248,9 @@ func (m *mockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error
 	return args.Error(0)
 }
 
-func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error {
+func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error) {
 	args := m.Called(ctx, id)
-	return args.Error(0)
+	return args.Get(0).(sql.Result), args.Error(1)
 }
 
 // mockSchoolsSvc implements schoolsSvc.ServiceInterface for service tests.

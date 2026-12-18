@@ -230,7 +230,11 @@ func New(cfg *config.Config) (*App, error) {
 	})
 
 	// Invite service and handler
-	inviteSvc := service.NewInviteService(authStore, cfg, log)
+	inviteSvc := service.NewInviteService(authStore, cfg, log).
+		WithSchoolStatusLookup(func(ctx context.Context, schoolID uuid.UUID) (string, error) {
+			return schoolsSvcInst.GetSchoolStatus(ctx, schoolID)
+		}).
+		WithRedis(redisClient.Client)
 	inviteHdl := handler.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacAuthStore{store: authStore},
 		Log:   log,

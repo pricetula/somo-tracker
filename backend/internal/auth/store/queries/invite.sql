@@ -18,7 +18,7 @@ UPDATE school_invites
 SET status = 'rescinded'
 WHERE id = $1 AND status = 'pending';
 
--- name: AcceptSchoolInvite :exec
+-- name: AcceptSchoolInvite :execresult
 UPDATE school_invites
 SET status = 'accepted', accepted_at = NOW()
 WHERE id = $1 AND status = 'pending';

@@ -72,7 +72,9 @@ type StoreInterface interface {
 	GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error)
 	GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error)
 	RescindSchoolInvite(ctx context.Context, id uuid.UUID) error
-	AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error
+	// AcceptSchoolInvite returns sql.Result so callers can check RowsAffected()
+	// for concurrency safety (two requests accepting the same invite simultaneously).
+	AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error)
 
 	// Account recovery (ADR-0026)
 

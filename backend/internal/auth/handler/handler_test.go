@@ -214,8 +214,8 @@ func (m *mockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error
 	return nil
 }
 
-func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error {
-	return nil
+func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	return mockResult{}, nil
 }
 
 // Ensure mockStore satisfies store.StoreInterface.

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -235,10 +236,12 @@ func TestInviteService_AcceptInvite_HappyPath(t *testing.T) {
 	store := &mockStore{}
 	store.On("GetSchoolInviteByToken", ctx, "valid-token").Return(invite, nil).Once()
 	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	// No existing membership: GetUserSchoolByID returns "not found" error
+	store.On("GetUserSchoolByID", ctx, userID, schoolID).Return(nil, sql.ErrNoRows).Once()
 	store.On("BeginTx", ctx).Return(nil, nil).Once()
 	store.On("WithTx", mock.Anything).Return(store).Once()
 	store.On("CreateUserSchool", ctx, orgID, userID, schoolID, "teacher").Return(storegen.UserSchool{}, nil).Once()
-	store.On("AcceptSchoolInvite", ctx, inviteID).Return(nil).Once()
+	store.On("AcceptSchoolInvite", ctx, inviteID).Return(mockResult{Rows: 1}, nil).Once()
 
 	svc := newTestInviteService(store)
 
@@ -308,6 +311,110 @@ func TestInviteService_AcceptInvite_NotFound(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.NOT_FOUND, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_AcceptInvite_AlreadyMember(t *testing.T) {
+	ctx := context.Background()
+	userID := mustUUID(t)
+	inviteID := mustUUID(t)
+	orgID := mustUUID(t)
+	schoolID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "user@example.com",
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(time.Hour),
+	}
+	user := storegen.User{ID: userID, OrganizationID: orgID, Email: "User@Example.com"}
+	existingMembership := storegen.UserSchool{Status: "ACTIVE"}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByToken", ctx, "token").Return(invite, nil).Once()
+	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	store.On("GetUserSchoolByID", ctx, userID, schoolID).Return(&existingMembership, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_AcceptInvite_SchoolNotActive(t *testing.T) {
+	ctx := context.Background()
+	userID := mustUUID(t)
+	inviteID := mustUUID(t)
+	orgID := mustUUID(t)
+	schoolID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "user@example.com",
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(time.Hour),
+	}
+	user := storegen.User{ID: userID, OrganizationID: orgID, Email: "User@Example.com"}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByToken", ctx, "token").Return(invite, nil).Once()
+	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	// School is SUSPENDED
+	store.On("GetUserSchoolByID", ctx, userID, schoolID).Return(nil, sql.ErrNoRows).Once()
+
+	svc := newTestInviteService(store)
+	// Override the school status lookup to return SUSPENDED
+	svc.getSchoolStatus = func(ctx context.Context, id uuid.UUID) (string, error) {
+		return "SUSPENDED", nil
+	}
+
+	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.FORBIDDEN, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_AcceptInvite_ConcurrentAccept(t *testing.T) {
+	ctx := context.Background()
+	userID := mustUUID(t)
+	inviteID := mustUUID(t)
+	orgID := mustUUID(t)
+	schoolID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "user@example.com",
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(time.Hour),
+	}
+	user := storegen.User{ID: userID, OrganizationID: orgID, Email: "User@Example.com"}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByToken", ctx, "token").Return(invite, nil).Once()
+	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	store.On("GetUserSchoolByID", ctx, userID, schoolID).Return(nil, sql.ErrNoRows).Once()
+	store.On("BeginTx", ctx).Return(nil, nil).Once()
+	store.On("WithTx", mock.Anything).Return(store).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, schoolID, "teacher").Return(storegen.UserSchool{}, nil).Once()
+	// RowsAffected == 0 means another request already accepted this invite
+	store.On("AcceptSchoolInvite", ctx, inviteID).Return(mockResult{Rows: 0}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
 }
 
 func TestInviteService_RescindInvite_InviterRescindsOwn(t *testing.T) {

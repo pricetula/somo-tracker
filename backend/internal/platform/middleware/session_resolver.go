@@ -20,11 +20,12 @@ import (
 
 // CachedSession is the resolved session data stored in Redis cache.
 type CachedSession struct {
-	UserID         string    `json:"user_id"`
-	OrganizationID string    `json:"organization_id"`
-	SessionType    string    `json:"session_type"`
-	ActiveSchoolID *string   `json:"active_school_id,omitempty"`
-	ExpiresAt      time.Time `json:"expires_at"`
+	UserID          string    `json:"user_id"`
+	OrganizationID  string    `json:"organization_id"`
+	SessionType     string    `json:"session_type"`
+	ActiveSchoolID  *string   `json:"active_school_id,omitempty"`
+	ActiveSchoolRole *string  `json:"active_school_role,omitempty"`
+	ExpiresAt       time.Time `json:"expires_at"`
 }
 
 // SessionCacheTTL is how long resolved sessions are cached in Redis.
@@ -132,6 +133,9 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 			if cached.ActiveSchoolID != nil {
 				c.Locals("activeSchoolID", *cached.ActiveSchoolID)
 			}
+			if cached.ActiveSchoolRole != nil {
+				c.Locals("activeSchoolRole", *cached.ActiveSchoolRole)
+			}
 			return c.Next()
 		}
 
@@ -179,6 +183,7 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 		}
 
 		// Revalidate school is still ACTIVE (if session has an active school)
+		var activeSchoolRole *string
 		if session.ActiveSchoolID.Valid {
 			schoolStatus, err := sr.schools.GetSchoolStatus(c.Context(), session.ActiveSchoolID.UUID)
 			if err != nil {
@@ -198,6 +203,12 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 			if userSchool.Status != "ACTIVE" {
 				return c.Next()
 			}
+
+			// Cache the active school's role so downstream handlers (e.g. /me)
+			// can surface it without another DB lookup.
+			role := userSchool.Role
+			activeSchoolRole = &role
+			c.Locals("activeSchoolRole", role)
 		}
 
 		// Attach userID to context for rate limiting and authorization
@@ -215,11 +226,12 @@ func (sr *SessionResolver) Resolve() fiber.Handler {
 			activeSchoolID = &s
 		}
 		sr.setCachedSession(c.Context(), tokenHash, &CachedSession{
-			UserID:         session.UserID.String(),
-			OrganizationID: session.OrganizationID.String(),
-			SessionType:    session.SessionType,
-			ActiveSchoolID: activeSchoolID,
-			ExpiresAt:      session.ExpiresAt,
+			UserID:          session.UserID.String(),
+			OrganizationID:  session.OrganizationID.String(),
+			SessionType:     session.SessionType,
+			ActiveSchoolID:  activeSchoolID,
+			ActiveSchoolRole: activeSchoolRole,
+			ExpiresAt:       session.ExpiresAt,
 		})
 
 		return c.Next()
@@ -250,6 +262,16 @@ func GetUserIDFromContext(c fiber.Ctx) string {
 func GetOrganizationIDFromContext(c fiber.Ctx) string {
 	if id := c.Locals("organizationID"); id != nil {
 		return id.(string)
+	}
+	return ""
+}
+
+// GetActiveSchoolRoleFromContext retrieves the active school role from fiber context locals.
+func GetActiveSchoolRoleFromContext(c fiber.Ctx) string {
+	if role := c.Locals("activeSchoolRole"); role != nil {
+		if s, ok := role.(string); ok {
+			return s
+		}
 	}
 	return ""
 }

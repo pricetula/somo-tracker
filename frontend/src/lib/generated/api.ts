@@ -1684,6 +1684,8 @@ export interface components {
             session_type?: string;
         };
         "handler.UserResponse": {
+            active_school_id?: string;
+            active_school_role?: string;
             email?: string;
             id?: string;
             name?: string;

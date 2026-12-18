@@ -233,7 +233,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 
 const createUserSchool = `-- name: CreateUserSchool :one
 INSERT INTO user_schools (organization_id, user_id, school_id, role, status)
-VALUES ($1, $2, $3, 'owner', 'ACTIVE')
+VALUES ($1, $2, $3, $4, 'ACTIVE')
 RETURNING id, organization_id, user_id, school_id, role, status, created_at, revoked_at
 `
 
@@ -241,10 +241,16 @@ type CreateUserSchoolParams struct {
 	OrganizationID uuid.UUID
 	UserID         uuid.UUID
 	SchoolID       uuid.UUID
+	Role           string
 }
 
 func (q *Queries) CreateUserSchool(ctx context.Context, arg CreateUserSchoolParams) (UserSchool, error) {
-	row := q.db.QueryRowContext(ctx, createUserSchool, arg.OrganizationID, arg.UserID, arg.SchoolID)
+	row := q.db.QueryRowContext(ctx, createUserSchool,
+		arg.OrganizationID,
+		arg.UserID,
+		arg.SchoolID,
+		arg.Role,
+	)
 	var i UserSchool
 	err := row.Scan(
 		&i.ID,

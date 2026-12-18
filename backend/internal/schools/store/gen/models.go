@@ -55,6 +55,50 @@ func (ns NullGradingScaleType) Value() (driver.Value, error) {
 	return string(ns.GradingScaleType), nil
 }
 
+type InviteStatus string
+
+const (
+	InviteStatusPending   InviteStatus = "pending"
+	InviteStatusAccepted  InviteStatus = "accepted"
+	InviteStatusRescinded InviteStatus = "rescinded"
+	InviteStatusExpired   InviteStatus = "expired"
+)
+
+func (e *InviteStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InviteStatus(s)
+	case string:
+		*e = InviteStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InviteStatus: %T", src)
+	}
+	return nil
+}
+
+type NullInviteStatus struct {
+	InviteStatus InviteStatus
+	Valid        bool // Valid is true if InviteStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInviteStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.InviteStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InviteStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInviteStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InviteStatus), nil
+}
+
 type OrganizationStatus string
 
 const (
@@ -454,6 +498,20 @@ type SchoolGradingScale struct {
 	IsActive          bool
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+}
+
+type SchoolInvite struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	SchoolID       uuid.UUID
+	Email          string
+	InvitedBy      uuid.UUID
+	Role           string
+	Token          string
+	Status         InviteStatus
+	ExpiresAt      time.Time
+	AcceptedAt     sql.NullTime
+	CreatedAt      time.Time
 }
 
 type SchoolSeedingOutbox struct {

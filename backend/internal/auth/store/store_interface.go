@@ -28,7 +28,7 @@ type StoreInterface interface {
 	GetUserByNormalizedEmail(ctx context.Context, email string) (storegen.User, error)
 	CreateOrganization(ctx context.Context, name string) (storegen.Organization, error)
 	CreateUser(ctx context.Context, orgID uuid.UUID, email, normalizedEmail, name string) (storegen.User, error)
-	CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID) (storegen.UserSchool, error)
+	CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID, role string) (storegen.UserSchool, error)
 	UpdateOrganization(ctx context.Context, orgID uuid.UUID, name string) error
 	UpdateUser(ctx context.Context, userID uuid.UUID, name string) error
 	UpdateSessionType(ctx context.Context, userID uuid.UUID) error
@@ -66,6 +66,13 @@ type StoreInterface interface {
 	// schools, users, and the organization itself. Operations run in a single
 	// transaction ordered to respect foreign key constraints.
 	CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error
+
+	// School invite management
+	CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
+	GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error)
+	GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error)
+	RescindSchoolInvite(ctx context.Context, id uuid.UUID) error
+	AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error
 
 	// Account recovery (ADR-0026)
 

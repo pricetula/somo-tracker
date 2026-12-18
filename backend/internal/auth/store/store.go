@@ -95,12 +95,13 @@ func (s *Store) CreateUser(ctx context.Context, orgID uuid.UUID, email, normaliz
 	}, nil
 }
 
-// CreateUserSchool links a user to a school as an owner within their organization.
-func (s *Store) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+// CreateUserSchool links a user to a school within their organization with the given role.
+func (s *Store) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID, role string) (storegen.UserSchool, error) {
 	return s.q.CreateUserSchool(ctx, storegen.CreateUserSchoolParams{
 		OrganizationID: orgID,
 		UserID:         userID,
 		SchoolID:       schoolID,
+		Role:           role,
 	})
 }
 
@@ -479,4 +480,37 @@ func (s *Store) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error 
 	}
 
 	return nil
+}
+
+// CreateSchoolInvite creates a pending school invite.
+func (s *Store) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	return s.q.CreateSchoolInvite(ctx, storegen.CreateSchoolInviteParams{
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          email,
+		InvitedBy:      invitedBy,
+		Role:           role,
+		Token:          token,
+		ExpiresAt:      expiresAt,
+	})
+}
+
+// GetSchoolInviteByToken retrieves a pending invite by its token.
+func (s *Store) GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error) {
+	return s.q.GetSchoolInviteByToken(ctx, token)
+}
+
+// GetSchoolInviteByID retrieves an invite by its ID.
+func (s *Store) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
+	return s.q.GetSchoolInviteByID(ctx, id)
+}
+
+// RescindSchoolInvite marks a pending invite as rescinded.
+func (s *Store) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
+	return s.q.RescindSchoolInvite(ctx, id)
+}
+
+// AcceptSchoolInvite marks a pending invite as accepted.
+func (s *Store) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error {
+	return s.q.AcceptSchoolInvite(ctx, id)
 }

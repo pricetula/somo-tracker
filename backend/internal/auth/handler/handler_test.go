@@ -96,7 +96,7 @@ func (m *mockStore) CreateSchool(ctx context.Context, orgID uuid.UUID, name stri
 	return storegen.School{}, nil
 }
 
-func (m *mockStore) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+func (m *mockStore) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID, role string) (storegen.UserSchool, error) {
 	return storegen.UserSchool{}, nil
 }
 
@@ -195,6 +195,26 @@ func (m *mockStore) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UU
 }
 
 func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error {
+	return nil
+}
+
+func (m *mockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	return storegen.SchoolInvite{}, nil
+}
+
+func (m *mockStore) GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error) {
+	return storegen.SchoolInvite{}, nil
+}
+
+func (m *mockStore) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
+	return storegen.SchoolInvite{}, nil
+}
+
+func (m *mockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
+	return nil
+}
+
+func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 

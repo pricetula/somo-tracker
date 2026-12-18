@@ -23,6 +23,7 @@ import (
 	"somotracker/internal/platform/email"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/ratelimit"
+	"somotracker/internal/platform/rbac"
 	schoolsSvc "somotracker/internal/schools/service"
 )
 
@@ -411,7 +412,7 @@ func (s *Service) Onboard(ctx context.Context, userID, orgID uuid.UUID, oldToken
 	}
 
 	// Add the user as an owner of the new school
-	if _, err := txStore.CreateUserSchool(ctx, orgID, userID, school.ID); err != nil {
+	if _, err := txStore.CreateUserSchool(ctx, orgID, userID, school.ID, string(rbac.RoleOwner)); err != nil {
 		return "", apperr.Wrap(apperr.INTERNAL_ERROR, "add user to school", err)
 	}
 

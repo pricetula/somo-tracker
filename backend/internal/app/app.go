@@ -65,6 +65,7 @@ type App struct {
 	log                  *logger.Logger
 	authSvc              *service.Service
 	authHdl              *handler.Handler
+	inviteHdl            *handler.InviteHandler
 	countriesSvc         *countriesSvc.Service
 	countriesHdl         *countriesHdl.Handler
 	schoolsSvc           *schoolsSvc.Service
@@ -228,6 +229,13 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
+	// Invite service and handler
+	inviteSvc := service.NewInviteService(authStore, cfg, log)
+	inviteHdl := handler.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacAuthStore{store: authStore},
+		Log:   log,
+	})
+
 	// Countries store, service, handler
 	countriesStoreInst := countriesStore.New(countriesQueries)
 	countriesSvcInst := countriesSvc.New(countriesStoreInst, cfg, log)
@@ -271,6 +279,7 @@ func New(cfg *config.Config) (*App, error) {
 		log:                  log,
 		authSvc:              authSvc,
 		authHdl:              authHdl,
+		inviteHdl:            inviteHdl,
 		countriesSvc:         countriesSvcInst,
 		countriesHdl:         countriesHdlInst,
 		schoolsSvc:           schoolsSvcInst,
@@ -416,6 +425,10 @@ func (a *App) registerRoutes(app *fiber.App) {
 	// Public auth routes
 	auth := api.Group("/auth")
 	a.authHdl.RegisterRoutes(auth)
+
+	// School invite routes
+	invites := api.Group("/school-invites")
+	a.inviteHdl.RegisterRoutes(invites)
 
 	// Education routes (flat resource paths under /api/v1)
 	a.countriesHdl.RegisterRoutes(api)

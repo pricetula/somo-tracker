@@ -456,6 +456,17 @@ type SchoolGradingScale struct {
 	UpdatedAt         time.Time
 }
 
+type SchoolSeedingOutbox struct {
+	ID                uuid.UUID
+	SchoolID          uuid.UUID
+	EducationSystemID uuid.NullUUID
+	Status            string
+	Attempts          int32
+	NextAttemptAt     time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type SchoolSubject struct {
 	ID               uuid.UUID
 	SchoolID         uuid.UUID

@@ -13,6 +13,30 @@ import (
 	"github.com/google/uuid"
 )
 
+const claimNextPendingSchoolSeedingOutbox = `-- name: ClaimNextPendingSchoolSeedingOutbox :one
+SELECT id, school_id, education_system_id, status, attempts, next_attempt_at, created_at, updated_at
+FROM school_seeding_outbox
+WHERE status = 'pending' AND next_attempt_at <= NOW()
+ORDER BY next_attempt_at ASC
+FOR UPDATE SKIP LOCKED
+`
+
+func (q *Queries) ClaimNextPendingSchoolSeedingOutbox(ctx context.Context) (SchoolSeedingOutbox, error) {
+	row := q.db.QueryRowContext(ctx, claimNextPendingSchoolSeedingOutbox)
+	var i SchoolSeedingOutbox
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.EducationSystemID,
+		&i.Status,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createSchool = `-- name: CreateSchool :one
 INSERT INTO schools (organization_id, name, country_id, education_system_id, status)
 VALUES ($1, $2, $3, $4, 'ACTIVE')
@@ -56,6 +80,33 @@ func (q *Queries) CreateSchool(ctx context.Context, arg CreateSchoolParams) (Cre
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const createSchoolSeedingOutbox = `-- name: CreateSchoolSeedingOutbox :one
+INSERT INTO school_seeding_outbox (school_id, education_system_id, status, attempts, next_attempt_at, created_at, updated_at)
+VALUES ($1, $2, 'pending', 0, NOW(), NOW(), NOW())
+RETURNING id, school_id, education_system_id, status, attempts, next_attempt_at, created_at, updated_at
+`
+
+type CreateSchoolSeedingOutboxParams struct {
+	SchoolID          uuid.UUID
+	EducationSystemID uuid.NullUUID
+}
+
+func (q *Queries) CreateSchoolSeedingOutbox(ctx context.Context, arg CreateSchoolSeedingOutboxParams) (SchoolSeedingOutbox, error) {
+	row := q.db.QueryRowContext(ctx, createSchoolSeedingOutbox, arg.SchoolID, arg.EducationSystemID)
+	var i SchoolSeedingOutbox
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.EducationSystemID,
+		&i.Status,
+		&i.Attempts,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -310,6 +361,40 @@ func (q *Queries) ListSchoolsByUser(ctx context.Context, arg ListSchoolsByUserPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const markSchoolSeedingOutboxFailed = `-- name: MarkSchoolSeedingOutboxFailed :exec
+UPDATE school_seeding_outbox
+SET status = $2, attempts = $3, next_attempt_at = $4, updated_at = NOW()
+WHERE id = $1
+`
+
+type MarkSchoolSeedingOutboxFailedParams struct {
+	ID            uuid.UUID
+	Status        string
+	Attempts      int32
+	NextAttemptAt time.Time
+}
+
+func (q *Queries) MarkSchoolSeedingOutboxFailed(ctx context.Context, arg MarkSchoolSeedingOutboxFailedParams) error {
+	_, err := q.db.ExecContext(ctx, markSchoolSeedingOutboxFailed,
+		arg.ID,
+		arg.Status,
+		arg.Attempts,
+		arg.NextAttemptAt,
+	)
+	return err
+}
+
+const markSchoolSeedingOutboxSent = `-- name: MarkSchoolSeedingOutboxSent :exec
+UPDATE school_seeding_outbox
+SET status = 'sent', updated_at = NOW()
+WHERE id = $1
+`
+
+func (q *Queries) MarkSchoolSeedingOutboxSent(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, markSchoolSeedingOutboxSent, id)
+	return err
 }
 
 const updateSchool = `-- name: UpdateSchool :exec

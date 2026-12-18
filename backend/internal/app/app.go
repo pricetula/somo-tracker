@@ -37,6 +37,7 @@ import (
 	"somotracker/internal/platform/redis"
 	"somotracker/internal/platform/seed"
 	"somotracker/internal/platform/versioning"
+	"somotracker/internal/schools"
 	schoolsHdl "somotracker/internal/schools/handler"
 	schoolsSvc "somotracker/internal/schools/service"
 	schoolsStore "somotracker/internal/schools/store"
@@ -78,6 +79,7 @@ type App struct {
 	sessionResolver      *middleware.SessionResolver
 	outboxWorker         *outbox.Worker
 	cleanupWorker        *cleanup.Worker
+	schoolSeeder         *schools.SchoolSeeder
 	healthHdl            *health.Handler
 	versionRegistry      *versioning.Registry
 	versioningMiddleware *versioning.DeprecationMiddleware
@@ -193,7 +195,13 @@ func New(cfg *config.Config) (*App, error) {
 
 	// Schools store, service, handler
 	schoolsStoreInst := schoolsStore.New(schoolsQueries, dbPool)
-	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, systemsSvcInst, yearsSvcInst, termsSvcInst, cfg, log)
+	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, cfg, log)
+
+	// CurriculumReader adapter bridges systems service -> schools.CurriculumReader.
+	curriculumReader := schools.NewSystemsCurriculumReader(systemsSvcInst)
+
+	// SchoolSeeder processes pending school_seeding_outbox rows asynchronously.
+	schoolSeeder := schools.NewSchoolSeeder(schoolsStoreInst, curriculumReader, log)
 
 	// Auth service
 	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, log, schoolsSvcInst)
@@ -277,6 +285,7 @@ func New(cfg *config.Config) (*App, error) {
 		sessionResolver:      sessionResolver,
 		outboxWorker:         outboxWorker,
 		cleanupWorker:        cleanupWorker,
+		schoolSeeder:         schoolSeeder,
 		healthHdl:            healthHdl,
 		versionRegistry:      versionRegistry,
 		versioningMiddleware: versioningMiddleware,
@@ -341,6 +350,9 @@ func (a *App) Start(ctx context.Context) error {
 	// Start the outbox worker (delivers pending email_outbox rows via Brevo).
 	go a.outboxWorker.Start(ctx)
 
+	// Start the school seeder (processes pending school_seeding_outbox rows).
+	go a.schoolSeeder.Start(ctx)
+
 	// Start the cleanup worker (removes data from abandoned onboarding flows).
 	go a.cleanupWorker.Start(ctx)
 
@@ -367,6 +379,7 @@ func (a *App) Start(ctx context.Context) error {
 func (a *App) Shutdown(ctx context.Context) error {
 	a.log.Info(ctx, "shutting down API")
 	a.outboxWorker.Stop()
+	a.schoolSeeder.Stop()
 	a.cleanupWorker.Stop()
 	if err := a.server.Shutdown(ctx); err != nil {
 		a.log.Error(ctx, err, "server shutdown failed")

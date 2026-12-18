@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	"somotracker/internal/platform/db"
@@ -208,4 +209,40 @@ func (s *Store) UpsertClass(ctx context.Context, schoolID, gradeYearID, streamID
 		return nil, err
 	}
 	return &class, nil
+}
+
+// CreateSchoolSeedingOutbox inserts a pending seeding job for a new school.
+func (s *Store) CreateSchoolSeedingOutbox(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.NullUUID) (*storegen.SchoolSeedingOutbox, error) {
+	row, err := s.q.CreateSchoolSeedingOutbox(ctx, storegen.CreateSchoolSeedingOutboxParams{
+		SchoolID:          schoolID,
+		EducationSystemID: educationSystemID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// ClaimNextPendingSchoolSeedingOutbox claims the next pending seeding job due for processing.
+func (s *Store) ClaimNextPendingSchoolSeedingOutbox(ctx context.Context) (*storegen.SchoolSeedingOutbox, error) {
+	row, err := s.q.ClaimNextPendingSchoolSeedingOutbox(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// MarkSchoolSeedingOutboxSent marks a seeding job as sent.
+func (s *Store) MarkSchoolSeedingOutboxSent(ctx context.Context, id uuid.UUID) error {
+	return s.q.MarkSchoolSeedingOutboxSent(ctx, id)
+}
+
+// MarkSchoolSeedingOutboxFailed marks a seeding job as failed (or pending with backoff).
+func (s *Store) MarkSchoolSeedingOutboxFailed(ctx context.Context, id uuid.UUID, status string, attempts int32, nextAttemptAt time.Time) error {
+	return s.q.MarkSchoolSeedingOutboxFailed(ctx, storegen.MarkSchoolSeedingOutboxFailedParams{
+		ID:             id,
+		Status:         status,
+		Attempts:       attempts,
+		NextAttemptAt:  nextAttemptAt,
+	})
 }

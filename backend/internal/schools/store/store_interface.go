@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	storegen "somotracker/internal/schools/store/gen"
@@ -25,6 +26,12 @@ type StoreInterface interface {
 	UpsertGradeYear(ctx context.Context, schoolID, educationLevelID uuid.UUID, gradeName string, gradeNumber int32, isActive bool) (uuid.UUID, error)
 	UpsertStream(ctx context.Context, schoolID uuid.UUID, name string, sortOrder int32, isActive bool) (*storegen.Stream, error)
 	UpsertClass(ctx context.Context, schoolID, gradeYearID, streamID uuid.UUID, className string, isActive bool) (*storegen.Class, error)
+
+	// School seeding outbox
+	CreateSchoolSeedingOutbox(ctx context.Context, schoolID uuid.UUID, educationSystemID uuid.NullUUID) (*storegen.SchoolSeedingOutbox, error)
+	ClaimNextPendingSchoolSeedingOutbox(ctx context.Context) (*storegen.SchoolSeedingOutbox, error)
+	MarkSchoolSeedingOutboxSent(ctx context.Context, id uuid.UUID) error
+	MarkSchoolSeedingOutboxFailed(ctx context.Context, id uuid.UUID, status string, attempts int32, nextAttemptAt time.Time) error
 
 	// Transaction support
 	WithTx(tx *sql.Tx) StoreInterface

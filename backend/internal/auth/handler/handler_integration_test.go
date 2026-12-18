@@ -36,15 +36,6 @@ import (
 	schoolsSvc "somotracker/internal/schools/service"
 	schoolsStore "somotracker/internal/schools/store"
 	schoolsStoreGen "somotracker/internal/schools/store/gen"
-	systemsSvc "somotracker/internal/systems/service"
-	systemsStore "somotracker/internal/systems/store"
-	systemsStoreGen "somotracker/internal/systems/store/gen"
-	termsSvc "somotracker/internal/terms/service"
-	termsStore "somotracker/internal/terms/store"
-	termsStoreGen "somotracker/internal/terms/store/gen"
-	yearsSvc "somotracker/internal/years/service"
-	yearsStore "somotracker/internal/years/store"
-	yearsStoreGen "somotracker/internal/years/store/gen"
 )
 
 // recordingCodeSender implements brevo.CodeSender and records the last
@@ -264,11 +255,8 @@ func buildAuthHandler(t *testing.T, ctx context.Context, pool *db.Pool, redisCli
 
 	// Real schools service, so onboarding creates a school through the
 	// schools domain and seeds its configuration.
-	systemsSvcInst := systemsSvc.New(systemsStore.New(systemsStoreGen.New(pool.StdlibDB)), cfg, logger.Default())
-	yearsSvcInst := yearsSvc.New(yearsStore.New(yearsStoreGen.New(pool.StdlibDB)), cfg, logger.Default())
-	termsSvcInst := termsSvc.New(termsStore.New(termsStoreGen.New(pool.StdlibDB)), cfg, logger.Default())
 	schoolsStoreInst := schoolsStore.New(schoolsStoreGen.New(pool.StdlibDB), pool)
-	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, systemsSvcInst, yearsSvcInst, termsSvcInst, cfg, logger.Default())
+	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, cfg, logger.Default())
 
 	authSvc := service.New(authStore, codeSender, rateLimiter, keyBuilder, cfg, logger.Default(), schoolsSvcInst)
 

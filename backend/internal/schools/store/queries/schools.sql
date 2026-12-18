@@ -117,3 +117,25 @@ ON CONFLICT (grade_year_id, stream_id) DO UPDATE SET
   is_active = EXCLUDED.is_active,
   updated_at = NOW()
 RETURNING id, school_id, grade_year_id, stream_id, class_name, is_active, created_at, updated_at;
+
+-- name: CreateSchoolSeedingOutbox :one
+INSERT INTO school_seeding_outbox (school_id, education_system_id, status, attempts, next_attempt_at, created_at, updated_at)
+VALUES ($1, $2, 'pending', 0, NOW(), NOW(), NOW())
+RETURNING id, school_id, education_system_id, status, attempts, next_attempt_at, created_at, updated_at;
+
+-- name: ClaimNextPendingSchoolSeedingOutbox :one
+SELECT id, school_id, education_system_id, status, attempts, next_attempt_at, created_at, updated_at
+FROM school_seeding_outbox
+WHERE status = 'pending' AND next_attempt_at <= NOW()
+ORDER BY next_attempt_at ASC
+FOR UPDATE SKIP LOCKED;
+
+-- name: MarkSchoolSeedingOutboxSent :exec
+UPDATE school_seeding_outbox
+SET status = 'sent', updated_at = NOW()
+WHERE id = $1;
+
+-- name: MarkSchoolSeedingOutboxFailed :exec
+UPDATE school_seeding_outbox
+SET status = $2, attempts = $3, next_attempt_at = $4, updated_at = NOW()
+WHERE id = $1;

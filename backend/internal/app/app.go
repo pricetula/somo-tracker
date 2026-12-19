@@ -235,7 +235,8 @@ func New(cfg *config.Config) (*App, error) {
 		WithSchoolStatusLookup(func(ctx context.Context, schoolID uuid.UUID) (string, error) {
 			return schoolsSvcInst.GetSchoolStatus(ctx, schoolID)
 		}).
-		WithRedis(redisClient.Client)
+		WithRedis(redisClient.Client).
+		WithInviteEmailSender(codeSender)
 	inviteHdl := handler.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacAuthStore{store: authStore},
 		Log:   log,

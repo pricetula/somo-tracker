@@ -749,3 +749,207 @@ func TestInviteService_RescindInvite_GetSchoolInviteByIDError(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
 }
+
+// mockInviteEmailSender is a testify-based mock for InviteEmailSender.
+type mockInviteEmailSender struct {
+	mock.Mock
+}
+
+func (m *mockInviteEmailSender) SendInvite(ctx context.Context, email, token, inviterEmail, acceptURL string) error {
+	args := m.Called(ctx, email, token, inviterEmail, acceptURL)
+	return args.Error(0)
+}
+
+// compile-time check
+var _ InviteEmailSender = (*mockInviteEmailSender)(nil)
+
+func TestInviteService_CreateInvite_SendsEmail(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
+	createdInvite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Token:          "invite-token-123",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(InviteTTL),
+	}
+
+	emailSender := &mockInviteEmailSender{}
+	emailSender.On("SendInvite", ctx, "teacher@example.com", mock.Anything, "owner@example.com", mock.Anything).Return(nil).Once()
+
+	store := &mockStore{}
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+		Return(createdInvite, nil).Once()
+
+	cfg := testConfig()
+	cfg.AppURL = "https://app.example.com"
+
+	svc := newTestInviteService(store)
+	svc.cfg = cfg
+	svc.WithInviteEmailSender(emailSender)
+
+	resp, err := svc.CreateInvite(ctx, inviterID, schoolID, CreateInviteRequest{
+		Email: "teacher@example.com",
+		Role:  "teacher",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "teacher@example.com", resp.Email)
+	assert.NotEmpty(t, resp.Token)
+	emailSender.AssertExpectations(t)
+}
+
+func TestInviteService_CreateInvite_EmailFailureDoesNotFailInvite(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
+	createdInvite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Token:          "invite-token-123",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(InviteTTL),
+	}
+
+	emailSender := &mockInviteEmailSender{}
+	emailSender.On("SendInvite", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(errors.New("brevo API error")).Once()
+
+	store := &mockStore{}
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+		Return(createdInvite, nil).Once()
+
+	cfg := testConfig()
+	cfg.AppURL = "https://app.example.com"
+
+	svc := newTestInviteService(store)
+	svc.cfg = cfg
+	svc.WithInviteEmailSender(emailSender)
+
+	// Email failure should NOT fail the invite creation
+	resp, err := svc.CreateInvite(ctx, inviterID, schoolID, CreateInviteRequest{
+		Email: "teacher@example.com",
+		Role:  "teacher",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "teacher@example.com", resp.Email)
+	assert.NotEmpty(t, resp.Token)
+}
+
+func TestInviteService_CreateInvite_NoEmailSender_SkipsEmail(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
+	createdInvite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Token:          "invite-token-123",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(InviteTTL),
+	}
+
+	store := &mockStore{}
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+		Return(createdInvite, nil).Once()
+
+	// No email sender configured, AppURL empty
+	svc := newTestInviteService(store)
+
+	resp, err := svc.CreateInvite(ctx, inviterID, schoolID, CreateInviteRequest{
+		Email: "teacher@example.com",
+		Role:  "teacher",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "teacher@example.com", resp.Email)
+	assert.Equal(t, "invite-token-123", resp.Token)
+}
+
+func TestInviteService_CreateInvite_EmptyAppURL_SkipsEmail(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
+	createdInvite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Token:          "invite-token-123",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(InviteTTL),
+	}
+
+	emailSender := &mockInviteEmailSender{}
+	// SendInvite should NOT be called
+	emailSender.On("SendInvite", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil).Times(0)
+
+	store := &mockStore{}
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+		Return(createdInvite, nil).Once()
+
+	cfg := testConfig()
+	// AppURL is intentionally empty — no email should be sent
+
+	svc := newTestInviteService(store)
+	svc.cfg = cfg
+	svc.WithInviteEmailSender(emailSender)
+
+	resp, err := svc.CreateInvite(ctx, inviterID, schoolID, CreateInviteRequest{
+		Email: "teacher@example.com",
+		Role:  "teacher",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "teacher@example.com", resp.Email)
+	assert.NotEmpty(t, resp.Token)
+	// No email should have been sent because AppURL is empty
+	emailSender.AssertNotCalled(t, "SendInvite")
+}

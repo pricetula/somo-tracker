@@ -59,16 +59,18 @@ This review documents the current state of the school invite flow implemented in
 
 ### Gap 1 — No email delivery (highest priority UX gap)
 
-**Status:** Not implemented.
+**Status:** Implemented.
 
-The `CreateInvite` response returns the invite token to the caller, but **nothing emails the token to the invitee**. The inviter must manually copy/paste the token and send it out-of-band. Without email delivery, the invite flow cannot be used at scale.
+Invite emails are now sent via Brevo when an invite is created. The `InviteService` accepts an `InviteEmailSender` (implemented by `*brevo.Sender`) via `WithInviteEmailSender`. After creating the invite in `CreateInvite`, the service sends an email with a magic accept link (`{AppURL}/accept-invite?token={token}`).
 
-**Needed:**
-- Brevo email sender integration in `InviteService` (or via the existing outbox pattern used for OTPs).
-- Invite email template (subject, HTML, text) with a magic link (e.g., `/accept-invite?token=...`).
-- Token delivery tied to invite creation (or a separate "resend" action).
+If email delivery fails, the error is logged but the invite creation succeeds — the invite exists in the DB and can be re-sent later.
 
-**Related:** `docs/adr/0004-email-outbox-delivery.md` — the existing outbox pattern could be reused.
+**Files changed:**
+- `backend/internal/platform/config/config.go` — added `AppURL` config field
+- `backend/internal/platform/brevo/invite.go` — new `SendInvite` method on `*Sender`, `InviteEmailSender` interface
+- `backend/internal/auth/service/invite.go` — added `inviteEmailSender` field, `WithInviteEmailSender`, email sending in `CreateInvite`
+- `backend/internal/app/app.go` — wired `codeSender` as `InviteEmailSender` into `InviteService`
+- Tests: `backend/internal/platform/brevo/invite_test.go`, `backend/internal/auth/service/invite_test.go`
 
 ---
 

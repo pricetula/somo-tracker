@@ -87,6 +87,36 @@ func (q *Queries) CreateSchoolInvite(ctx context.Context, arg CreateSchoolInvite
 	return i, err
 }
 
+const expireSchoolInvites = `-- name: ExpireSchoolInvites :many
+UPDATE school_invites
+SET status = 'expired'
+WHERE expires_at < NOW() AND status = 'pending'
+RETURNING id
+`
+
+func (q *Queries) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.QueryContext(ctx, expireSchoolInvites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getSchoolInviteByID = `-- name: GetSchoolInviteByID :one
 SELECT id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
 FROM school_invites

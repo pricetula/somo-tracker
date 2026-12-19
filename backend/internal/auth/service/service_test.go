@@ -261,6 +261,14 @@ func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, s
 	return args.Get(0).([]storegen.SchoolInvite), args.Error(1)
 }
 
+func (m *mockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
+	args := m.Called(ctx)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]uuid.UUID), args.Error(1)
+}
+
 // mockSchoolsSvc implements schoolsSvc.ServiceInterface for service tests.
 type mockSchoolsSvc struct {
 	mock.Mock

@@ -1219,3 +1219,49 @@ func TestInviteService_ListInvites_DefaultLimit(t *testing.T) {
 	assert.False(t, resp.HasMore)
 }
 
+func TestInviteService_ExpireInvites_ExpiredPendingInvites(t *testing.T) {
+	ctx := context.Background()
+
+	expiredID1 := mustUUID(t)
+	expiredID2 := mustUUID(t)
+
+	store := &mockStore{}
+	store.On("ExpireSchoolInvites", ctx).
+		Return([]uuid.UUID{expiredID1, expiredID2}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.ExpireInvites(ctx)
+
+	require.NoError(t, err)
+}
+
+func TestInviteService_ExpireInvites_NoExpiredInvites(t *testing.T) {
+	ctx := context.Background()
+
+	store := &mockStore{}
+	store.On("ExpireSchoolInvites", ctx).
+		Return([]uuid.UUID{}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.ExpireInvites(ctx)
+
+	require.NoError(t, err)
+}
+
+func TestInviteService_ExpireInvites_StoreError(t *testing.T) {
+	ctx := context.Background()
+
+	store := &mockStore{}
+	store.On("ExpireSchoolInvites", ctx).
+		Return(nil, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.ExpireInvites(ctx)
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
+}
+

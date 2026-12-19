@@ -78,6 +78,9 @@ type StoreInterface interface {
 	// ListSchoolInvites returns a page of invites for a school with cursor-based
 	// pagination. limit+1 rows are fetched so the caller can detect has_more.
 	ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error)
+	// ExpireSchoolInvites transitions pending invites whose expires_at has passed
+	// to 'expired' status. Returns the IDs of expired invites.
+	ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error)
 
 	// Account recovery (ADR-0026)
 

@@ -222,6 +222,10 @@ func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, s
 	return nil, nil
 }
 
+func (m *mockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 

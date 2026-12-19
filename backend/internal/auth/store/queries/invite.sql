@@ -44,3 +44,9 @@ FROM school_invites
 WHERE school_id = $1
   AND ($2::text = '' OR status = $2::invite_status)
   AND ($3::text = '' OR email ILIKE '%' || $3::text || '%');
+
+-- name: ExpireSchoolInvites :many
+UPDATE school_invites
+SET status = 'expired'
+WHERE expires_at < NOW() AND status = 'pending'
+RETURNING id;

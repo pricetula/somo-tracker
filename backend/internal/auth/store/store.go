@@ -528,3 +528,9 @@ func (s *Store) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, statu
 		Limit:            limit,
 	})
 }
+
+// ExpireSchoolInvites transitions pending invites whose expires_at has passed
+// to 'expired' status. Returns the IDs of expired invites.
+func (s *Store) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
+	return s.q.ExpireSchoolInvites(ctx)
+}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -65,6 +66,7 @@ type App struct {
 	log                  *logger.Logger
 	authSvc              *service.Service
 	authHdl              *handler.Handler
+	inviteSvc            *service.InviteService
 	inviteHdl            *handler.InviteHandler
 	countriesSvc         *countriesSvc.Service
 	countriesHdl         *countriesHdl.Handler
@@ -282,6 +284,7 @@ func New(cfg *config.Config) (*App, error) {
 		log:                  log,
 		authSvc:              authSvc,
 		authHdl:              authHdl,
+		inviteSvc:            inviteSvc,
 		inviteHdl:            inviteHdl,
 		countriesSvc:         countriesSvcInst,
 		countriesHdl:         countriesHdlInst,
@@ -367,6 +370,23 @@ func (a *App) Start(ctx context.Context) error {
 
 	// Start the cleanup worker (removes data from abandoned onboarding flows).
 	go a.cleanupWorker.Start(ctx)
+
+	// Periodically expire pending invites whose expires_at has passed.
+	// Runs every 5 minutes; errors are logged but do not stop the ticker.
+	go func() {
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := a.inviteSvc.ExpireInvites(ctx); err != nil {
+					a.log.Error(ctx, err, "expire invites failed")
+				}
+			}
+		}
+	}()
 
 	a.log.Info(ctx, "starting API", "port", a.cfg.ServerPort)
 

@@ -247,9 +247,11 @@ func TestInviteService_AcceptInvite_HappyPath(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "valid-token"})
+	resp, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "valid-token"})
 
 	require.NoError(t, err)
+	assert.Equal(t, schoolID.String(), resp.SchoolID)
+	assert.Equal(t, "teacher", resp.Role)
 }
 
 func TestInviteService_AcceptInvite_Expired(t *testing.T) {
@@ -269,7 +271,7 @@ func TestInviteService_AcceptInvite_Expired(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "expired-token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "expired-token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
@@ -294,7 +296,7 @@ func TestInviteService_AcceptInvite_EmailMismatch_Forbidden(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.FORBIDDEN, err.(*apperr.Error).Code)
@@ -309,7 +311,7 @@ func TestInviteService_AcceptInvite_NotFound(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "unknown-token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "unknown-token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.NOT_FOUND, err.(*apperr.Error).Code)
@@ -341,7 +343,7 @@ func TestInviteService_AcceptInvite_AlreadyMember(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
@@ -377,7 +379,7 @@ func TestInviteService_AcceptInvite_SchoolNotActive(t *testing.T) {
 		return "SUSPENDED", nil
 	}
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.FORBIDDEN, err.(*apperr.Error).Code)
@@ -413,7 +415,7 @@ func TestInviteService_AcceptInvite_ConcurrentAccept(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
@@ -630,7 +632,7 @@ func TestInviteService_AcceptInvite_GetUserByIDError(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.NOT_FOUND, err.(*apperr.Error).Code)
@@ -664,7 +666,7 @@ func TestInviteService_AcceptInvite_SchoolStatusLookupError(t *testing.T) {
 		return "", errors.New("school service unavailable")
 	}
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
@@ -696,7 +698,7 @@ func TestInviteService_AcceptInvite_BeginTxError(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
@@ -730,7 +732,7 @@ func TestInviteService_AcceptInvite_CreateUserSchoolError(t *testing.T) {
 
 	svc := newTestInviteService(store)
 
-	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+	_, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
 
 	require.Error(t, err)
 	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)

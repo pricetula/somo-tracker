@@ -425,6 +425,8 @@ func TestInviteHandler_AcceptInvite_Success(t *testing.T) {
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, true, m["ok"])
+	assert.Equal(t, invite.SchoolID.String(), m["school_id"])
+	assert.Equal(t, "teacher", m["role"])
 }
 
 func TestInviteHandler_AcceptInvite_NoSession(t *testing.T) {

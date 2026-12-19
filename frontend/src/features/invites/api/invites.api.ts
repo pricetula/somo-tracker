@@ -26,6 +26,13 @@ type AcceptInviteInput = {
 
 export type { AcceptInviteInput };
 
+type AcceptInviteResponse = {
+  school_id: string;
+  role: string;
+};
+
+export type { AcceptInviteResponse };
+
 export async function createInvite(input: CreateInviteInput): Promise<Invite> {
   const res = await fetch(`/api/v1/school-invites`, {
     method: "POST",
@@ -54,7 +61,7 @@ export async function createInvite(input: CreateInviteInput): Promise<Invite> {
   };
 }
 
-export async function acceptInvite(input: AcceptInviteInput): Promise<void> {
+export async function acceptInvite(input: AcceptInviteInput): Promise<AcceptInviteResponse> {
   const res = await fetch(`/api/v1/school-invites/accept`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -67,6 +74,12 @@ export async function acceptInvite(input: AcceptInviteInput): Promise<void> {
   if (!res.ok) {
     throw new Error("Failed to accept invite");
   }
+
+  const raw = await res.json();
+  return {
+    school_id: raw.school_id ?? "",
+    role: raw.role ?? "",
+  };
 }
 
 type ListInvitesParams = {

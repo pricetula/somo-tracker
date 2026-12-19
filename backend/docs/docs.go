@@ -640,7 +640,7 @@ const docTemplate = `{
         },
         "/api/v1/school-invites/accept": {
             "post": {
-                "description": "Accept a pending school invite and create a user-school membership.",
+                "description": "Accept a pending school invite and create a user-school membership. Returns school_id and role for post-accept redirect.",
                 "consumes": [
                     "application/json"
                 ],

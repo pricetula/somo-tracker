@@ -109,7 +109,7 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 
 	// The handlers are only used to bind route paths; no request is served.
 	authHdl := authHandler.New(nil, cfg, log, nil, nil, nil, rbac.MiddlewareConfig{})
-	inviteHdl := authHandler.NewInviteHandler(nil, cfg, log, rbac.MiddlewareConfig{})
+	inviteHdl := authHandler.NewInviteHandler(nil, cfg, log, rbac.MiddlewareConfig{}, nil)
 	countriesHdlInst := countriesHdl.New(nil, cfg, log)
 	schoolsHdlInst := schoolsHdl.New(nil, nil, cfg, log, rbac.MiddlewareConfig{})
 	systemsHdlInst := systemsHdl.New(nil, cfg, log)

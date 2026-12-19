@@ -22,6 +22,9 @@ type Config struct {
 	BrevoSenderEmail string
 	BrevoSenderName  string
 
+	// App base URL (used for email links, e.g. invite accept links)
+	AppURL string
+
 	// OTP security
 	EmailHMACKey string
 
@@ -154,6 +157,8 @@ func Load() (*Config, error) {
 		BrevoAPIKey:      firstNonEmpty("BREVO_API_KEY"),
 		BrevoSenderEmail: firstNonEmpty("BREVO_SENDER_EMAIL"),
 		BrevoSenderName:  firstNonEmpty("BREVO_SENDER_NAME"),
+
+		AppURL: firstNonEmpty("APP_URL"),
 
 		EmailHMACKey: firstNonEmpty("EMAIL_HMAC_KEY"),
 

@@ -25,13 +25,20 @@ const InviteTTL = 7 * 24 * time.Hour
 // Used by InviteService to verify a school is still ACTIVE before accepting an invite.
 type GetSchoolStatusFunc func(ctx context.Context, schoolID uuid.UUID) (string, error)
 
+// InviteEmailSender sends school invite emails.
+// Implemented by *brevo.Sender (see backend/internal/platform/brevo/invite.go).
+type InviteEmailSender interface {
+	SendInvite(ctx context.Context, email, token, inviterEmail, acceptURL string) error
+}
+
 // InviteService handles school invite business logic.
 type InviteService struct {
-	store          store.StoreInterface
-	cfg            *config.Config
-	log            *logger.Logger
-	getSchoolStatus GetSchoolStatusFunc
-	redisClient    *redis.Client
+	store            store.StoreInterface
+	cfg              *config.Config
+	log              *logger.Logger
+	getSchoolStatus  GetSchoolStatusFunc
+	redisClient      *redis.Client
+	inviteEmailSender InviteEmailSender
 }
 
 // NewInviteService creates an invite service.
@@ -48,6 +55,12 @@ func (s *InviteService) WithSchoolStatusLookup(lookup GetSchoolStatusFunc) *Invi
 // WithRedis sets the Redis client for session cache invalidation.
 func (s *InviteService) WithRedis(redisClient *redis.Client) *InviteService {
 	s.redisClient = redisClient
+	return s
+}
+
+// WithInviteEmailSender sets the email sender for invite delivery.
+func (s *InviteService) WithInviteEmailSender(sender InviteEmailSender) *InviteService {
+	s.inviteEmailSender = sender
 	return s
 }
 
@@ -129,6 +142,16 @@ func (s *InviteService) CreateInvite(ctx context.Context, inviterID, schoolID uu
 	invite, err := s.store.CreateSchoolInvite(ctx, inviter.OrganizationID, schoolID, inviterID, normalizedEmail, requestedRole.String(), token, expiresAt)
 	if err != nil {
 		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "create invite", err)
+	}
+
+	// Send invite email to the invitee. If email delivery fails, we log the
+	// error but do not fail the invite creation — the invite exists in the DB
+	// and can be re-sent later via a resend endpoint.
+	if s.inviteEmailSender != nil && s.cfg.AppURL != "" {
+		acceptURL := s.cfg.AppURL + "/accept-invite"
+		if err := s.inviteEmailSender.SendInvite(ctx, normalizedEmail, token, inviter.Email, acceptURL); err != nil {
+			s.log.Error(ctx, err, "failed to send invite email", "email", normalizedEmail, "invite_id", invite.ID)
+		}
 	}
 
 	return &CreateInviteResponse{

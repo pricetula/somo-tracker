@@ -1,0 +1,126 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { FormProvider, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useCreateInvite } from "@/features/invites";
+import { inviteCreateSchema } from "@/features/invites/schemas/invite.schema";
+import type { InviteCreateFormValues } from "@/features/invites/schemas/invite.schema";
+import { useToast } from "@/components/ui/use-toast";
+
+type InvitesAddViewProps = {
+  exitHref: string;
+  onExit?: () => void;
+};
+
+/**
+ * Invite form shared by the full-page route and any future dialog variant.
+ * The container decides how exiting the form is handled.
+ */
+export default function InvitesAddView({
+  exitHref,
+  onExit,
+}: Readonly<InvitesAddViewProps>) {
+  const router = useRouter();
+  const createInvite = useCreateInvite();
+  const { toast } = useToast();
+
+  const handleExit = () => {
+    if (onExit) {
+      onExit();
+      return;
+    }
+    router.push(exitHref);
+  };
+
+  const form = useForm<InviteCreateFormValues>({
+    resolver: zodResolver(inviteCreateSchema),
+    defaultValues: {
+      email: "",
+      role: "teacher",
+    },
+    mode: "onChange",
+  });
+
+  const handleSubmit = async (values: InviteCreateFormValues) => {
+    try {
+      await createInvite.mutateAsync(values);
+      toast({ title: "Invite sent", description: values.email });
+      handleExit();
+    } catch {
+      // The mutation exposes the request error below.
+    }
+  };
+
+  return (
+    <FormProvider {...form}>
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="invite_email">Email address</Label>
+          <Input
+            id="invite_email"
+            type="email"
+            placeholder="teacher@example.com"
+            {...form.register("email")}
+            disabled={createInvite.isPending}
+          />
+          {form.formState.errors.email && (
+            <p className="text-sm text-destructive">
+              {form.formState.errors.email.message}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="invite_role">Role</Label>
+          <select
+            id="invite_role"
+            className={`
+              flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm
+              ${createInvite.isPending ? "opacity-50" : ""}
+            `}
+            {...form.register("role")}
+            disabled={createInvite.isPending}
+          >
+            <option value="viewer">Viewer</option>
+            <option value="teacher">Teacher</option>
+            <option value="admin">Admin</option>
+            <option value="owner">Owner</option>
+          </select>
+          {form.formState.errors.role && (
+            <p className="text-sm text-destructive">
+              {form.formState.errors.role.message}
+            </p>
+          )}
+        </div>
+
+        {createInvite.error && (
+          <p className="text-sm text-destructive">
+            {createInvite.error.message}
+          </p>
+        )}
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleExit}
+            disabled={createInvite.isPending}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            disabled={createInvite.isPending}
+          >
+            {createInvite.isPending ? "Sending…" : "Send invite"}
+          </Button>
+        </div>
+      </form>
+    </FormProvider>
+  );
+}

@@ -50,3 +50,9 @@ UPDATE school_invites
 SET status = 'expired'
 WHERE expires_at < NOW() AND status = 'pending'
 RETURNING id;
+
+-- name: ResendSchoolInvite :one
+UPDATE school_invites
+SET token = $2, expires_at = $3, status = 'pending'
+WHERE id = $1 AND status IN ('pending', 'expired')
+RETURNING id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at;

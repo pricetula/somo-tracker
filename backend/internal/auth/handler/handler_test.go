@@ -226,6 +226,10 @@ func (m *mockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error
 	return nil, nil
 }
 
+func (m *mockStore) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	return storegen.SchoolInvite{}, nil
+}
+
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 

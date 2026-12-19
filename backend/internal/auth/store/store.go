@@ -534,3 +534,13 @@ func (s *Store) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, statu
 func (s *Store) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
 	return s.q.ExpireSchoolInvites(ctx)
 }
+
+// ResendSchoolInvite regenerates the token, resets expires_at, and sets
+// status to 'pending' for a pending or expired invite. Returns the updated invite.
+func (s *Store) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	return s.q.ResendSchoolInvite(ctx, storegen.ResendSchoolInviteParams{
+		ID:         inviteID,
+		Token:      token,
+		ExpiresAt:  expiresAt,
+	})
+}

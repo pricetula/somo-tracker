@@ -81,6 +81,10 @@ type StoreInterface interface {
 	// ExpireSchoolInvites transitions pending invites whose expires_at has passed
 	// to 'expired' status. Returns the IDs of expired invites.
 	ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error)
+	// ResendSchoolInvite regenerates the token, resets expires_at, and sets
+	// status to 'pending' for a pending or expired invite. Returns the updated
+	// invite. Only pending or expired invites can be re-sent.
+	ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
 
 	// Account recovery (ADR-0026)
 

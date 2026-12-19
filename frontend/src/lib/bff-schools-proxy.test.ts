@@ -88,31 +88,34 @@ function normalizePath(path: string): string {
 /**
  * extractBackendPath extracts the static path prefix from an apiRequest() call.
  * Handles single-line and multi-line calls, string and template literals.
+ * Template literal interpolations like ${params.id} are replaced with {param}
+ * placeholders so that path params from directory structure can be matched later.
  */
 function extractBackendPath(source: string): string | null {
   const match = source.match(/apiRequest\(\s*[\s\S]*?([`'"])([^\n`']+?)\1/);
   if (!match) return null;
   let path = match[2];
-  const interpolationIdx = path.indexOf("${");
-  if (interpolationIdx >= 0) {
-    path = path.slice(0, interpolationIdx);
-  }
+  // Replace template literal interpolations like ${params.id} with {param}
+  // placeholder so that path params from directory structure can be matched later
+  path = path.replace(/\$\{[^}]+\}/g, "{param}");
   return normalizePath(path);
 }
 
 /**
  * pathParamsFromDir extracts path parameters from directory segments like
- * [yearId] → {yearId}. Only the last segment is used since earlier segments
- * (like [yearId] in a terms route) may be passed in the request body,
- * not as URL path params.
+ * [yearId] → {yearId}. Returns all path params found in the directory path
+ * (excluding the route.ts file itself), in order.
  */
-function pathParamsFromDir(file: string): string | null {
+function pathParamsFromDir(file: string): string[] {
   const rel = relative(bffApiDir, file);
   const parts = rel.split(sep);
-  const last = parts[parts.length - 2]; // segment before route.ts
-  const m = last.match(/^\[(.+)\]$/);
-  if (!m) return null;
-  return `{${m[1]}}`;
+  const params: string[] = [];
+  // Check all path segments except the last (route.ts) for [param] patterns
+  for (let i = 0; i < parts.length - 1; i++) {
+    const m = parts[i].match(/^\[(.+)\]$/);
+    if (m) params.push(`{${m[1]}}`);
+  }
+  return params;
 }
 
 /**
@@ -142,10 +145,13 @@ function bffSchoolRoutes(): Map<string, string> {
         if (!staticPath) continue;
 
         let backendPath = staticPath;
-        // Append path param from directory structure (last segment only)
-        const param = pathParamsFromDir(file);
-        if (param && !staticPath.endsWith(param)) {
-          backendPath += "/" + param;
+        // Replace {param} placeholders with actual path params from directory structure
+        const params = pathParamsFromDir(file);
+        if (params.length > 0) {
+          let paramIdx = 0;
+          backendPath = backendPath.replace(/{param}/g, () => {
+            return params[paramIdx++] || "{param}";
+          });
         }
 
         routes.set(`${method.toUpperCase()} ${backendPath}`, file);

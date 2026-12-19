@@ -1265,3 +1265,216 @@ func TestInviteService_ExpireInvites_StoreError(t *testing.T) {
 	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
 }
 
+func TestInviteService_ResendInvite_PendingInvite(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	inviteID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
+	invite := storegen.SchoolInvite{
+		ID:         inviteID,
+		OrganizationID: orgID,
+		SchoolID:   schoolID,
+		Email:      "teacher@example.com",
+		InvitedBy:  inviterID,
+		Role:       "teacher",
+		Status:     "pending",
+		ExpiresAt:  time.Now().Add(-time.Hour), // expired
+	}
+	updatedInvite := storegen.SchoolInvite{
+		ID:         inviteID,
+		OrganizationID: orgID,
+		SchoolID:   schoolID,
+		Email:      "teacher@example.com",
+		InvitedBy:  inviterID,
+		Role:       "teacher",
+		Status:     "pending",
+		ExpiresAt:  time.Now().Add(InviteTTL),
+	}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByID", ctx, inviteID).Return(invite, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+	store.On("ResendSchoolInvite", ctx, inviteID, mock.Anything, mock.Anything).
+		Return(updatedInvite, nil).Once()
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	resp, err := svc.ResendInvite(ctx, inviterID, inviteID)
+
+	require.NoError(t, err)
+	assert.Equal(t, inviteID.String(), resp.ID)
+	assert.Equal(t, "pending", resp.Status)
+	assert.NotNil(t, resp.ExpiresAt)
+	assert.True(t, resp.ExpiresAt.After(time.Now()))
+}
+
+func TestInviteService_ResendInvite_ExpiredInvite(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	inviteID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
+	invite := storegen.SchoolInvite{
+		ID:         inviteID,
+		OrganizationID: orgID,
+		SchoolID:   schoolID,
+		Email:      "teacher@example.com",
+		InvitedBy:  inviterID,
+		Role:       "teacher",
+		Status:     "expired",
+		ExpiresAt:  time.Now().Add(-time.Hour),
+	}
+	updatedInvite := storegen.SchoolInvite{
+		ID:         inviteID,
+		OrganizationID: orgID,
+		SchoolID:   schoolID,
+		Email:      "teacher@example.com",
+		InvitedBy:  inviterID,
+		Role:       "teacher",
+		Status:     "pending",
+		ExpiresAt:  time.Now().Add(InviteTTL),
+	}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByID", ctx, inviteID).Return(invite, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+	store.On("ResendSchoolInvite", ctx, inviteID, mock.Anything, mock.Anything).
+		Return(updatedInvite, nil).Once()
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	resp, err := svc.ResendInvite(ctx, inviterID, inviteID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "pending", resp.Status)
+}
+
+func TestInviteService_ResendInvite_AcceptedInvite_Conflict(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:         inviteID,
+		Email:      "teacher@example.com",
+		Role:       "teacher",
+		Status:     "accepted",
+		ExpiresAt:  time.Now().Add(InviteTTL),
+	}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByID", ctx, inviteID).Return(invite, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.ResendInvite(ctx, inviterID, inviteID)
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.CONFLICT, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_ResendInvite_RescindedInvite_Conflict(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:         inviteID,
+		Email:      "teacher@example.com",
+		Role:       "teacher",
+		Status:     "rescinded",
+		ExpiresAt:  time.Now().Add(InviteTTL),
+	}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByID", ctx, inviteID).Return(invite, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.ResendInvite(ctx, inviterID, inviteID)
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.CONFLICT, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_ResendInvite_NotFound(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByID", ctx, inviteID).Return(storegen.SchoolInvite{}, errNoRows).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.ResendInvite(ctx, inviterID, inviteID)
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.NOT_FOUND, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_ResendInvite_NonInviterNonOwner_Forbidden(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)   // the person calling resend (non-owner, non-inviter)
+	inviteID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+
+	otherInviterID := mustUUID(t) // the original invite creator
+	inviterSchool := storegen.UserSchool{Role: "viewer", Status: "ACTIVE"}
+	invite := storegen.SchoolInvite{
+		ID:         inviteID,
+		OrganizationID: orgID,
+		SchoolID:   schoolID,
+		Email:      "teacher@example.com",
+		InvitedBy:  otherInviterID,
+		Role:       "teacher",
+		Status:     "pending",
+	}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByID", ctx, inviteID).Return(invite, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.ResendInvite(ctx, inviterID, inviteID)
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.FORBIDDEN, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_ResendInvite_NotActiveMembership_Forbidden(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:         inviteID,
+		Email:      "teacher@example.com",
+		Role:       "teacher",
+		Status:     "pending",
+		InvitedBy:  inviterID,
+	}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByID", ctx, inviteID).Return(invite, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, invite.SchoolID).Return(nil, errors.New("not found")).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.ResendInvite(ctx, inviterID, inviteID)
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.FORBIDDEN, err.(*apperr.Error).Code)
+}
+

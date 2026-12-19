@@ -261,6 +261,13 @@ definitions:
       year_label:
         type: string
     type: object
+  service.AcceptInviteResponse:
+    properties:
+      role:
+        type: string
+      school_id:
+        type: string
+    type: object
   service.CountryListResponse:
     properties:
       countries:
@@ -1107,8 +1114,7 @@ paths:
         "200":
           description: OK
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/service.AcceptInviteResponse'
         "400":
           description: Bad Request
           schema:

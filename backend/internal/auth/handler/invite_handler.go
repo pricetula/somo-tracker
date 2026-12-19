@@ -171,7 +171,7 @@ func (h *InviteHandler) CreateInvite(c fiber.Ctx) error {
 // @Accept       json
 // @Produce      json
 // @Param        request body AcceptInviteRequest true "Accept invite request"
-// @Success      200 {object} map[string]interface{}
+// @Success      200 {object} service.AcceptInviteResponse
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      401 {object} apperr.ErrorResponse
 // @Failure      403 {object} apperr.ErrorResponse

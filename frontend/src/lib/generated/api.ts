@@ -857,9 +857,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            [key: string]: unknown;
-                        };
+                        "application/json": components["schemas"]["service.AcceptInviteResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -2100,6 +2098,10 @@ export interface components {
             start_date?: string;
             updated_at?: string;
             year_label?: string;
+        };
+        "service.AcceptInviteResponse": {
+            role?: string;
+            school_id?: string;
         };
         "service.CountryListResponse": {
             countries?: components["schemas"]["service.CountryResponse"][];

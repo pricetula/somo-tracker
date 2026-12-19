@@ -13,12 +13,6 @@ import (
 	"somotracker/internal/platform/metrics"
 )
 
-// InviteEmailSender sends school invite emails.
-type InviteEmailSender interface {
-	// SendInvite sends an invite email with a magic accept link.
-	SendInvite(ctx context.Context, email, token, inviterEmail, acceptURL string) error
-}
-
 // SendInvite sends an invite email via Brevo with a magic accept link.
 // The acceptURL should be the frontend route for accepting invites
 // (e.g. https://app.example.com/accept-invite). The token is appended

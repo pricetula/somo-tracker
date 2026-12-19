@@ -292,6 +292,21 @@ func (s *InviteService) ListInvites(ctx context.Context, schoolID uuid.UUID, req
 	}, nil
 }
 
+// ExpireInvites transitions pending invites whose expires_at has passed to
+// 'expired' status. It is intended to be called periodically by a background
+// job. Errors are returned but the caller should treat them as non-fatal so
+// the next run can retry.
+func (s *InviteService) ExpireInvites(ctx context.Context) error {
+	expiredIDs, err := s.store.ExpireSchoolInvites(ctx)
+	if err != nil {
+		return apperr.Wrap(apperr.INTERNAL_ERROR, "expire invites", err)
+	}
+	if len(expiredIDs) > 0 {
+		s.log.Info(ctx, "expired pending invites", "count", len(expiredIDs))
+	}
+	return nil
+}
+
 // AcceptInvite accepts a pending school invite and creates a user-school membership.
 // Edge cases handled:
 //   - Concurrent accept: checks RowsAffected on AcceptSchoolInvite to detect if another

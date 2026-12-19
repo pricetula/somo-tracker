@@ -76,25 +76,29 @@ If email delivery fails, the error is logged but the invite creation succeeds �
 
 ### Gap 2 — No frontend UI
 
-**Status:** Partial — list page done; invite form + accept page in progress.
+**Status:** Implemented.
 
-List page implemented: `app/(authorized)/invites/page.tsx` with DataTable.
-Still needed:
-- Invite form (school owner/admin) — email + role selector. → `app/(authorized)/invites/add/page.tsx`, `features/invites/components/invites-add-view.tsx`
-- Accept-invite page (reads token from URL query param). → `app/(authorized)/invites/accept/page.tsx`
-- API: `createInvite`, `acceptInvite` functions in `features/invites/api/invites.api.ts`
+List page: `app/(authorized)/invites/page.tsx` with DataTable.
+Invite form: `app/(authorized)/invites/add/page.tsx` + `features/invites/components/invites-add-view.tsx`.
+Accept page: `app/(authorized)/invites/accept/page.tsx` (reads token from URL query param).
+API: `createInvite`, `acceptInvite` in `features/invites/api/invites.api.ts`.
 
 ---
 
 ### Gap 3 — No "expired" status transition
 
-**Status:** Not implemented.
+**Status:** Implemented.
 
-The `invite_status` enum includes `'expired'`, but **nothing transitions pending invites to `'expired'`** after `expires_at` passes. `AcceptInvite` rejects them at accept time, but they remain `pending` forever.
+Background job transitions pending invites to `'expired'` when `expires_at < NOW()`.
+Runs every 5 minutes in `app.New()` Start(). Logs count of expired invites.
 
-**Needed:**
-- Background job or cleanup worker that marks `status='expired'` where `expires_at < NOW() AND status='pending'`.
-- Or a scheduled query that expires invites on read/write paths.
+**Files changed:**
+- `backend/internal/auth/store/queries/invite.sql` — added `ExpireSchoolInvites` query
+- `backend/internal/auth/store/store_interface.go` — added `ExpireSchoolInvites` method
+- `backend/internal/auth/store/store.go` — added `ExpireSchoolInvites` implementation
+- `backend/internal/auth/service/invite.go` — added `ExpireInvites` method
+- `backend/internal/app/app.go` — wired periodic ticker (5 min) calling `ExpireInvites`
+- Tests: `backend/internal/auth/service/invite_test.go` — 3 new tests
 
 ---
 
@@ -171,8 +175,8 @@ If an invite expires or the email is lost, there's no way to regenerate the toke
 | Priority | Gap | Effort | Suggested first spec |
 |----------|-----|--------|----------------------|
 | P0 | ~~Gap 1 — No email delivery~~ (done) | Medium | Invite email via Brevo/outbox |
-| P0 | ~~Gap 2 — No frontend UI~~ (partial — list page done) | Large | Invite form + accept page |
-| P1 | ~~Gap 3 — Expired status transition~~ | Small | Background expiry job |
+| P0 | ~~Gap 2 — No frontend UI~~ (done) | Large | Invite form + accept page |
+| P1 | ~~Gap 3 — Expired status transition~~ (done) | Small | Background expiry job |
 | P1 | ~~Gap 4 — List endpoint~~ (done) | Small | `GET /api/v1/school-invites` |
 | P1 | ~~Gap 5 — Middleware as handler method~~ (done) | Small | Extract `requireSession` to standalone constructor |
 | P2 | Gap 6 — Resend functionality | Medium | `POST /api/v1/school-invites/:id/resend` |

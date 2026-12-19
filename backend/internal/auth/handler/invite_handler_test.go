@@ -81,6 +81,14 @@ func (m *inviteMockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.U
 	return args.Get(0).([]storegen.SchoolInvite), args.Error(1)
 }
 
+func (m *inviteMockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
+	args := m.Called(ctx)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]uuid.UUID), args.Error(1)
+}
+
 func (m *inviteMockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
 	args := m.Called(ctx, id)
 	return args.Error(0)
@@ -232,6 +240,7 @@ var _ interface {
 	CreateUserSchool(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (storegen.UserSchool, error)
 	AcceptSchoolInvite(context.Context, uuid.UUID) (sql.Result, error)
 	ListSchoolInvites(context.Context, uuid.UUID, string, string, time.Time, uuid.UUID, int32) ([]storegen.SchoolInvite, error)
+	ExpireSchoolInvites(context.Context) ([]uuid.UUID, error)
 	RescindSchoolInvite(context.Context, uuid.UUID) error
 	BeginTx(context.Context) (*sql.Tx, error)
 	WithTx(*sql.Tx) store.StoreInterface

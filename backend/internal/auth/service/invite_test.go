@@ -540,3 +540,212 @@ func TestInviteService_RescindInvite_NotFound(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, apperr.NOT_FOUND, err.(*apperr.Error).Code)
 }
+
+func TestInviteService_CreateInvite_GetUserByIDError(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	schoolID := mustUUID(t)
+
+	store := &mockStore{}
+	store.On("GetUserByID", ctx, inviterID).Return(storegen.User{}, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.CreateInvite(ctx, inviterID, schoolID, CreateInviteRequest{
+		Email: "someone@example.com",
+		Role:  "teacher",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.NOT_FOUND, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_CreateInvite_GetUserSchoolByIDError(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+
+	store := &mockStore{}
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(nil, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.CreateInvite(ctx, inviterID, schoolID, CreateInviteRequest{
+		Email: "someone@example.com",
+		Role:  "teacher",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.FORBIDDEN, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_CreateInvite_CreateSchoolInviteError(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
+
+	store := &mockStore{}
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+	store.On("GetUserByNormalizedEmail", ctx, "someone@example.com").Return(storegen.User{}, errNoRows).Once()
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "someone@example.com", "teacher", mock.Anything, mock.Anything).
+		Return(storegen.SchoolInvite{}, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.CreateInvite(ctx, inviterID, schoolID, CreateInviteRequest{
+		Email: "someone@example.com",
+		Role:  "teacher",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_AcceptInvite_GetUserByIDError(t *testing.T) {
+	ctx := context.Background()
+	userID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:         mustUUID(t),
+		Email:      "user@example.com",
+		Role:       "teacher",
+		Status:     "pending",
+		ExpiresAt:  time.Now().Add(time.Hour),
+	}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByToken", ctx, "token").Return(invite, nil).Once()
+	store.On("GetUserByID", ctx, userID).Return(storegen.User{}, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.NOT_FOUND, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_AcceptInvite_SchoolStatusLookupError(t *testing.T) {
+	ctx := context.Background()
+	userID := mustUUID(t)
+	inviteID := mustUUID(t)
+	orgID := mustUUID(t)
+	schoolID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "user@example.com",
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(time.Hour),
+	}
+	user := storegen.User{ID: userID, OrganizationID: orgID, Email: "User@Example.com"}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByToken", ctx, "token").Return(invite, nil).Once()
+	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	store.On("GetUserSchoolByID", ctx, userID, schoolID).Return(nil, sql.ErrNoRows).Once()
+
+	svc := newTestInviteService(store)
+	svc.getSchoolStatus = func(ctx context.Context, id uuid.UUID) (string, error) {
+		return "", errors.New("school service unavailable")
+	}
+
+	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_AcceptInvite_BeginTxError(t *testing.T) {
+	ctx := context.Background()
+	userID := mustUUID(t)
+	inviteID := mustUUID(t)
+	orgID := mustUUID(t)
+	schoolID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "user@example.com",
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(time.Hour),
+	}
+	user := storegen.User{ID: userID, OrganizationID: orgID, Email: "User@Example.com"}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByToken", ctx, "token").Return(invite, nil).Once()
+	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	store.On("GetUserSchoolByID", ctx, userID, schoolID).Return(nil, sql.ErrNoRows).Once()
+	store.On("BeginTx", ctx).Return(nil, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_AcceptInvite_CreateUserSchoolError(t *testing.T) {
+	ctx := context.Background()
+	userID := mustUUID(t)
+	inviteID := mustUUID(t)
+	orgID := mustUUID(t)
+	schoolID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "user@example.com",
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(time.Hour),
+	}
+	user := storegen.User{ID: userID, OrganizationID: orgID, Email: "User@Example.com"}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByToken", ctx, "token").Return(invite, nil).Once()
+	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	store.On("GetUserSchoolByID", ctx, userID, schoolID).Return(nil, sql.ErrNoRows).Once()
+	store.On("BeginTx", ctx).Return(nil, nil).Once()
+	store.On("WithTx", mock.Anything).Return(store).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, schoolID, "teacher").Return(storegen.UserSchool{}, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "token"})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_RescindInvite_GetSchoolInviteByIDError(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	inviteID := mustUUID(t)
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByID", ctx, inviteID).Return(storegen.SchoolInvite{}, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	err := svc.RescindInvite(ctx, inviterID, inviteID)
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
+}

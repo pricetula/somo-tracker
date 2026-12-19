@@ -75,6 +75,9 @@ type StoreInterface interface {
 	// AcceptSchoolInvite returns sql.Result so callers can check RowsAffected()
 	// for concurrency safety (two requests accepting the same invite simultaneously).
 	AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error)
+	// ListSchoolInvites returns a page of invites for a school with cursor-based
+	// pagination. limit+1 rows are fetched so the caller can detect has_more.
+	ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error)
 
 	// Account recovery (ADR-0026)
 

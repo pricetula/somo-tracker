@@ -23,6 +23,27 @@ func (q *Queries) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Res
 	return q.db.ExecContext(ctx, acceptSchoolInvite, id)
 }
 
+const countSchoolInvites = `-- name: CountSchoolInvites :one
+SELECT COUNT(*)
+FROM school_invites
+WHERE school_id = $1
+  AND ($2::text = '' OR status = $2::invite_status)
+  AND ($3::text = '' OR email ILIKE '%' || $3::text || '%')
+`
+
+type CountSchoolInvitesParams struct {
+	SchoolID uuid.UUID
+	Column2  string
+	Column3  string
+}
+
+func (q *Queries) CountSchoolInvites(ctx context.Context, arg CountSchoolInvitesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSchoolInvites, arg.SchoolID, arg.Column2, arg.Column3)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createSchoolInvite = `-- name: CreateSchoolInvite :one
 INSERT INTO school_invites (organization_id, school_id, email, invited_by, role, token, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -151,6 +172,68 @@ func (q *Queries) GetUserByNormalizedEmailForInvite(ctx context.Context, normali
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const listSchoolInvites = `-- name: ListSchoolInvites :many
+SELECT id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+FROM school_invites
+WHERE school_id = $1
+  AND ($2::text = '' OR status = $2::invite_status)
+  AND ($3::text = '' OR email ILIKE '%' || $3::text || '%')
+  AND ($4::timestamptz = '0001-01-01T00:00:00Z' OR (created_at, id) < ($4::timestamptz, $5::uuid))
+ORDER BY created_at DESC, id DESC
+LIMIT $6
+`
+
+type ListSchoolInvitesParams struct {
+	SchoolID uuid.UUID
+	Column2  string
+	Column3  string
+	Column4  time.Time
+	Column5  uuid.UUID
+	Limit    int32
+}
+
+func (q *Queries) ListSchoolInvites(ctx context.Context, arg ListSchoolInvitesParams) ([]SchoolInvite, error) {
+	rows, err := q.db.QueryContext(ctx, listSchoolInvites,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Column5,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SchoolInvite
+	for rows.Next() {
+		var i SchoolInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.SchoolID,
+			&i.Email,
+			&i.InvitedBy,
+			&i.Role,
+			&i.Token,
+			&i.Status,
+			&i.ExpiresAt,
+			&i.AcceptedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const rescindSchoolInvite = `-- name: RescindSchoolInvite :exec

@@ -697,7 +697,70 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List school invites
+         * @description List pending invites for the active school with cursor-based pagination, email search, and status filtering.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size (default 50, max 1000) */
+                    limit?: number;
+                    /** @description Opaque pagination cursor */
+                    cursor?: string;
+                    /** @description Search by invitee email */
+                    search?: string;
+                    /** @description Filter by status (pending, accepted, rescinded, expired) */
+                    status?: string;
+                    /** @description Sort field (default created_at) */
+                    sort?: string;
+                    /** @description Sort order asc or desc (default desc) */
+                    order?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["service.ListInvitesResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+            };
+        };
         put?: never;
         /**
          * Create school invite
@@ -2044,6 +2107,21 @@ export interface components {
             name?: string;
             school_id?: string;
             updated_at?: string;
+        };
+        "service.ListInviteItem": {
+            accepted_at?: string;
+            created_at?: string;
+            email?: string;
+            expires_at?: string;
+            id?: string;
+            invited_by?: string;
+            role?: string;
+            status?: string;
+        };
+        "service.ListInvitesResponse": {
+            data?: components["schemas"]["service.ListInviteItem"][];
+            has_more?: boolean;
+            next_cursor?: string;
         };
         "service.SchoolConfigResponse": {
             academic_years?: components["schemas"]["internal_schools_service.AcademicYearResponse"][];

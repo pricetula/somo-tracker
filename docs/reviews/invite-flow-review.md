@@ -99,11 +99,20 @@ The `invite_status` enum includes `'expired'`, but **nothing transitions pending
 
 ### Gap 4 — No list endpoint for pending invites
 
-**Status:** Not implemented.
+**Status:** Implemented.
 
-No `GET /api/v1/school-invites` to list pending invites for a school. Needed for:
-- UI showing "Pending Invitations" with rescind buttons.
-- Auditing who has been invited.
+`GET /api/v1/school-invites` now lists pending invites for the active school with cursor-based pagination, email search, and status filtering. Follows ADR-0027 cursor-based pagination pattern (`limit`, `cursor`, `next_cursor`, `has_more`).
+
+**Files changed:**
+- `backend/migrations/00000000000019_school_invites.sql` — no change (table already exists)
+- `backend/internal/auth/store/queries/invite.sql` — added `ListSchoolInvites` query
+- `backend/internal/auth/store/store_interface.go` — added `ListSchoolInvites` method
+- `backend/internal/auth/store/store.go` — added `ListSchoolInvites` implementation
+- `backend/internal/auth/service/invite.go` — added `ListInvitesRequest`, `ListInvitesResponse`, `ListInviteItem` types and `ListInvites` method
+- `backend/internal/auth/handler/invite_handler.go` — added `ListInvites` handler with swagger annotations, registered `GET /api/v1/school-invites`
+- `backend/internal/platform/validation/validator.go` — added `BindAndValidateQuery` method
+- Frontend: `src/features/invites/` (api, columns, filters, components, page)
+- Tests: service + handler unit tests
 
 ---
 
@@ -160,11 +169,11 @@ If an invite expires or the email is lost, there's no way to regenerate the toke
 
 | Priority | Gap | Effort | Suggested first spec |
 |----------|-----|--------|----------------------|
-| P0 | Gap 1 — No email delivery | Medium | Invite email via Brevo/outbox |
-| P0 | Gap 2 — No frontend UI | Large | Invite form + accept page |
-| P1 | Gap 3 — Expired status transition | Small | Background expiry job |
-| P1 | Gap 4 — List endpoint | Small | `GET /api/v1/school-invites` |
-| P1 | Gap 5 — Middleware as handler method | Small | Extract `requireSession` to standalone constructor |
+| P0 | ~~Gap 1 — No email delivery~~ (done) | Medium | Invite email via Brevo/outbox |
+| P0 | ~~Gap 2 — No frontend UI~~ (partial — list page done) | Large | Invite form + accept page |
+| P1 | ~~Gap 3 — Expired status transition~~ | Small | Background expiry job |
+| P1 | ~~Gap 4 — List endpoint~~ (done) | Small | `GET /api/v1/school-invites` |
+| P1 | ~~Gap 5 — Middleware as handler method~~ (done) | Small | Extract `requireSession` to standalone constructor |
 | P2 | Gap 6 — Resend functionality | Medium | `POST /api/v1/school-invites/:id/resend` |
 | P2 | Gap 7 — Pre-existing account requirement | Design decision | Confirm or build sign-up-via-invite flow |
 | P3 | Gap 8 — Minimal accept response | Small | Include school_id/role in accept response |

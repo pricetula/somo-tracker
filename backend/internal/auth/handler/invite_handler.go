@@ -57,6 +57,50 @@ type AcceptInviteRequest struct {
 	Token string `json:"token" validate:"required"`
 }
 
+// @Summary      List school invites
+// @Description  List pending invites for the active school with cursor-based pagination, email search, and status filtering.
+// @Tags         invites
+// @Produce      json
+// @Param        limit query integer false "Page size (default 50, max 1000)"
+// @Param        cursor query string false "Opaque pagination cursor"
+// @Param        search query string false "Search by invitee email"
+// @Param        status query string false "Filter by status (pending, accepted, rescinded, expired)"
+// @Param        sort query string false "Sort field (default created_at)"
+// @Param        order query string false "Sort order asc or desc (default desc)"
+// @Success      200 {object} service.ListInvitesResponse
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      401 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Router       /api/v1/school-invites [get]
+func (h *InviteHandler) ListInvites(c fiber.Ctx) error {
+	userID := rbac.GetUserIDFromContext(c)
+	if userID == "" {
+		return apperr.New(apperr.UNAUTHENTICATED, "session required")
+	}
+
+	schoolIDStr := rbac.GetActiveSchoolIDFromContext(c)
+	if schoolIDStr == "" {
+		return apperr.New(apperr.INVALID_REQUEST, "no active school in session")
+	}
+
+	schoolIDUUID, err := uuid.Parse(schoolIDStr)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid school ID")
+	}
+
+	var req service.ListInvitesRequest
+	if err := h.validator.BindAndValidateQuery(c, &req); err != nil {
+		return err
+	}
+
+	resp, err := h.inviteSvc.ListInvites(c.Context(), schoolIDUUID, req)
+	if err != nil {
+		return err
+	}
+
+	return c.Status(http.StatusOK).JSON(resp)
+}
+
 // @Summary      Create school invite
 // @Description  Create a pending invite for a user to join a school. Requires admin or owner role on the active school.
 // @Tags         invites
@@ -195,6 +239,9 @@ func (h *InviteHandler) RescindInvite(c fiber.Ctx) error {
 func (h *InviteHandler) RegisterRoutes(invites fiber.Router) {
 	// Content-Type validation applies to all invite routes.
 	invites.Use(validation.ContentTypeMiddleware())
+
+	// List invites: requires an authenticated session on the active school.
+	invites.Get("/", h.sessionResolver.RequireSession(), h.ListInvites)
 
 	// Create invite: requires admin or owner on the active school.
 	invites.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateInvite)

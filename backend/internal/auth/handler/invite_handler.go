@@ -52,6 +52,16 @@ type CreateInviteResponse struct {
 	Status    string    `json:"status"`
 }
 
+// ResendInviteResponse is the response body for POST /api/v1/school-invites/{id}/resend.
+type ResendInviteResponse struct {
+	ID        string    `json:"id"`
+	Email     string    `json:"email"`
+	Role      string    `json:"role"`
+	Status    string    `json:"status"`
+	Token     string    `json:"token"`
+	ExpiresAt *time.Time `json:"expires_at"`
+}
+
 // AcceptInviteRequest is the request body for POST /api/v1/school-invites/accept.
 type AcceptInviteRequest struct {
 	Token string `json:"token" validate:"required"`
@@ -194,6 +204,54 @@ func (h *InviteHandler) AcceptInvite(c fiber.Ctx) error {
 	})
 }
 
+// @Summary      Resend school invite
+// @Description  Resend a pending or expired school invite with a new token. Only the inviter or a school owner can resend.
+// @Tags         invites
+// @Produce      json
+// @Param        id path string true "Invite ID"
+// @Success      200 {object} service.ResendInviteResponse
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      401 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Failure      409 {object} apperr.ErrorResponse
+// @Router       /api/v1/school-invites/{id}/resend [post]
+func (h *InviteHandler) ResendInvite(c fiber.Ctx) error {
+	inviteIDStr := c.Params("id")
+	if inviteIDStr == "" {
+		return apperr.New(apperr.INVALID_REQUEST, "invite ID required")
+	}
+
+	inviteID, err := uuid.Parse(inviteIDStr)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid invite ID")
+	}
+
+	userID := rbac.GetUserIDFromContext(c)
+	if userID == "" {
+		return apperr.New(apperr.UNAUTHENTICATED, "session required")
+	}
+
+	userIDUUID, err := uuid.Parse(userID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid user ID")
+	}
+
+	resp, err := h.inviteSvc.ResendInvite(c.Context(), userIDUUID, inviteID)
+	if err != nil {
+		return err
+	}
+
+	return c.Status(http.StatusOK).JSON(ResendInviteResponse{
+		ID:        resp.ID,
+		Email:     resp.Email,
+		Role:      resp.Role,
+		Status:    resp.Status,
+		Token:     resp.Token,
+		ExpiresAt: resp.ExpiresAt,
+	})
+}
+
 // @Summary      Rescind school invite
 // @Description  Rescind a pending school invite. Only the inviter or a school owner can rescind.
 // @Tags         invites
@@ -248,6 +306,9 @@ func (h *InviteHandler) RegisterRoutes(invites fiber.Router) {
 
 	// Accept invite: requires an authenticated session.
 	invites.Post("/accept", h.sessionResolver.RequireSession(), h.AcceptInvite)
+
+	// Resend invite: requires admin or owner on the active school.
+	invites.Post("/:id/resend", rbac.RequireAdmin(h.rbacCfg), h.ResendInvite)
 
 	// Rescind invite: requires admin or owner on the active school.
 	invites.Delete("/:id", rbac.RequireAdmin(h.rbacCfg), h.RescindInvite)

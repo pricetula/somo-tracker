@@ -307,6 +307,99 @@ func (s *InviteService) ExpireInvites(ctx context.Context) error {
 	return nil
 }
 
+// ResendInviteRequest is the input for re-sending a school invite.
+type ResendInviteRequest struct {
+	InviteID uuid.UUID `validate:"required"`
+}
+
+// ResendInviteResponse is the response for re-sending a school invite.
+type ResendInviteResponse struct {
+	ID         string     `json:"id"`
+	Email      string     `json:"email"`
+	Role       string     `json:"role"`
+	Status     string     `json:"status"`
+	Token      string     `json:"token"`
+	ExpiresAt  *time.Time `json:"expires_at"`
+}
+
+// ResendInvite regenerates the token, resets expires_at, sets status to
+// 'pending', and re-sends the invite email. Only the invite's creator
+// (inviter) or a school Owner can resend. Only pending or expired invites
+// can be re-sent.
+func (s *InviteService) ResendInvite(ctx context.Context, inviterID, inviteID uuid.UUID) (*ResendInviteResponse, error) {
+	// Look up the invite
+	invite, err := s.store.GetSchoolInviteByID(ctx, inviteID)
+	if err != nil {
+		if errors.Is(err, errNoRows) {
+			return nil, apperr.New(apperr.NOT_FOUND, "invite not found")
+		}
+		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "get invite", err)
+	}
+
+	// Only pending or expired invites can be re-sent
+	if invite.Status != "pending" && invite.Status != "expired" {
+		return nil, apperr.New(apperr.CONFLICT, "invite cannot be re-sent")
+	}
+
+	// Verify the inviter has an active membership on the school
+	inviterSchool, err := s.store.GetUserSchoolByID(ctx, inviterID, invite.SchoolID)
+	if err != nil {
+		return nil, apperr.New(apperr.FORBIDDEN, "no access to this school")
+	}
+	if inviterSchool.Status != "ACTIVE" {
+		return nil, apperr.New(apperr.FORBIDDEN, "school membership is not active")
+	}
+
+	// The inviter can resend their own invite
+	if invite.InvitedBy == inviterID {
+		// proceed
+	} else {
+		// Otherwise, only a school Owner can resend
+		if rbac.Role(inviterSchool.Role) != rbac.RoleOwner {
+			return nil, apperr.New(apperr.FORBIDDEN, "only the inviter or a school owner can resend this invite")
+		}
+	}
+
+	// Generate a new secure random token
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "generate invite token", err)
+	}
+	token := hex.EncodeToString(tokenBytes)
+
+	expiresAt := time.Now().Add(InviteTTL)
+
+	// Update the invite in the database
+	updatedInvite, err := s.store.ResendSchoolInvite(ctx, inviteID, token, expiresAt)
+	if err != nil {
+		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "resend invite", err)
+	}
+
+	// Get the inviter's email for the email sender
+	inviter, err := s.store.GetUserByID(ctx, inviterID)
+	if err != nil {
+		return nil, apperr.New(apperr.NOT_FOUND, "inviter not found")
+	}
+
+	// Send invite email to the invitee. If email delivery fails, we log the
+	// error but do not fail the resend — the invite exists in the DB.
+	if s.inviteEmailSender != nil && s.cfg.AppURL != "" {
+		acceptURL := s.cfg.AppURL + "/accept-invite"
+		if err := s.inviteEmailSender.SendInvite(ctx, invite.Email, token, inviter.Email, acceptURL); err != nil {
+			s.log.Error(ctx, err, "failed to send invite email", "email", invite.Email, "invite_id", invite.ID)
+		}
+	}
+
+	return &ResendInviteResponse{
+		ID:        updatedInvite.ID.String(),
+		Email:     updatedInvite.Email,
+		Role:      updatedInvite.Role,
+		Status:    string(updatedInvite.Status),
+		Token:     updatedInvite.Token,
+		ExpiresAt: &updatedInvite.ExpiresAt,
+	}, nil
+}
+
 // AcceptInvite accepts a pending school invite and creates a user-school membership.
 // Edge cases handled:
 //   - Concurrent accept: checks RowsAffected on AcceptSchoolInvite to detect if another

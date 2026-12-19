@@ -491,6 +491,21 @@ definitions:
       next_cursor:
         type: string
     type: object
+  service.ResendInviteResponse:
+    properties:
+      email:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      role:
+        type: string
+      status:
+        type: string
+      token:
+        type: string
+    type: object
   service.SchoolConfigResponse:
     properties:
       academic_years:
@@ -1031,6 +1046,46 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Rescind school invite
+      tags:
+      - invites
+  /api/v1/school-invites/{id}/resend:
+    post:
+      description: Resend a pending or expired school invite with a new token. Only
+        the inviter or a school owner can resend.
+      parameters:
+      - description: Invite ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.ResendInviteResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Resend school invite
       tags:
       - invites
   /api/v1/school-invites/accept:

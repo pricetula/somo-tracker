@@ -134,11 +134,19 @@ Runs every 5 minutes in `app.New()` Start(). Logs count of expired invites.
 
 ### Gap 6 — No resend functionality
 
-**Status:** Not implemented.
+**Status:** Implemented.
 
-If an invite expires or the email is lost, there's no way to regenerate the token and re-send.
+`POST /api/v1/school-invites/:id/resend` regenerates the token, resets `expires_at`, sets status to `'pending'`, and re-sends the invite email. Only the inviter or a school owner can resend. Only pending or expired invites can be re-sent; accepted or rescinded invites return 409 conflict.
 
-**Needed:** `POST /api/v1/school-invites/:id/resend` (or similar) that regenerates the token, resets `expires_at`, and re-sends the email.
+**Files changed:**
+- `backend/internal/auth/store/queries/invite.sql` — added `ResendSchoolInvite` query
+- `backend/internal/auth/store/store_interface.go` — added `ResendSchoolInvite` method
+- `backend/internal/auth/store/store.go` — added `ResendSchoolInvite` implementation
+- `backend/internal/auth/service/invite.go` — added `ResendInviteRequest`, `ResendInviteResponse` types and `ResendInvite` method
+- `backend/internal/auth/handler/invite_handler.go` — added `ResendInvite` handler with swagger annotations, registered `POST /api/v1/school-invites/:id/resend`
+- Frontend: `src/app/api/school-invites/[id]/resend/route.ts` — BFF proxy route
+- Frontend: `src/lib/bff-schools-proxy.test.ts` — updated to handle nested path params
+- Tests: service + handler unit tests
 
 ---
 
@@ -179,7 +187,7 @@ If an invite expires or the email is lost, there's no way to regenerate the toke
 | P1 | ~~Gap 3 — Expired status transition~~ (done) | Small | Background expiry job |
 | P1 | ~~Gap 4 — List endpoint~~ (done) | Small | `GET /api/v1/school-invites` |
 | P1 | ~~Gap 5 — Middleware as handler method~~ (done) | Small | Extract `requireSession` to standalone constructor |
-| P2 | Gap 6 — Resend functionality | Medium | `POST /api/v1/school-invites/:id/resend` |
+| P2 | ~~Gap 6 — Resend functionality~~ (done) | Medium | `POST /api/v1/school-invites/:id/resend` |
 | P2 | Gap 7 — Pre-existing account requirement | Design decision | Confirm or build sign-up-via-invite flow |
 | P3 | Gap 8 — Minimal accept response | Small | Include school_id/role in accept response |
 | P3 | Gap 9 — O(N) Redis invalidation | Medium | User-scoped session key index |

@@ -269,6 +269,14 @@ func (m *mockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error
 	return args.Get(0).([]uuid.UUID), args.Error(1)
 }
 
+func (m *mockStore) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, inviteID, token, expiresAt)
+	if args.Get(0) == nil {
+		return storegen.SchoolInvite{}, args.Error(1)
+	}
+	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
+}
+
 // mockSchoolsSvc implements schoolsSvc.ServiceInterface for service tests.
 type mockSchoolsSvc struct {
 	mock.Mock

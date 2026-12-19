@@ -276,3 +276,35 @@ func (q *Queries) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, rescindSchoolInvite, id)
 	return err
 }
+
+const resendSchoolInvite = `-- name: ResendSchoolInvite :one
+UPDATE school_invites
+SET token = $2, expires_at = $3, status = 'pending'
+WHERE id = $1 AND status IN ('pending', 'expired')
+RETURNING id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+`
+
+type ResendSchoolInviteParams struct {
+	ID        uuid.UUID
+	Token     string
+	ExpiresAt time.Time
+}
+
+func (q *Queries) ResendSchoolInvite(ctx context.Context, arg ResendSchoolInviteParams) (SchoolInvite, error) {
+	row := q.db.QueryRowContext(ctx, resendSchoolInvite, arg.ID, arg.Token, arg.ExpiresAt)
+	var i SchoolInvite
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.SchoolID,
+		&i.Email,
+		&i.InvitedBy,
+		&i.Role,
+		&i.Token,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.AcceptedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}

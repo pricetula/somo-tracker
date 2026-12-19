@@ -177,11 +177,18 @@ Runs every 5 minutes in `app.New()` Start(). Logs count of expired invites.
 
 ### Gap 9 — Redis cache invalidation is O(N)
 
-**Status:** Implemented but not scalable.
+**Status:** Implemented.
 
-`invalidateUserSessionCache` scans **all** `session:*` keys in Redis and checks each one's cached `user_id`. At scale this is slow.
+`invalidateUserSessionCache` now uses a `user:sessions:<userID>` Redis SET index
+instead of scanning all `session:*` keys. `setCachedSession` adds the token hash
+to the user's set with matching TTL. Invalidation retrieves the set (O(1)) and
+deletes only the relevant keys (O(M) where M = user's session count), instead of
+scanning all session keys (O(N)).
 
-**Needed:** Index session keys by user ID (e.g., `user:sessions:<userID>` → set of session keys) for targeted deletion.
+**Files changed:**
+- `backend/internal/platform/middleware/session_resolver.go` — added `userSessionsKey` helper; `setCachedSession` adds token hash to user's session set
+- `backend/internal/auth/service/invite.go` — `invalidateUserSessionCache` uses `SMembers` on the index set instead of `Scan` on all `session:*` keys; removed unused `encoding/json` import
+- Tests: existing tests continue to pass (no new tests needed - behavior is transparent)
 
 ---
 
@@ -197,7 +204,7 @@ Runs every 5 minutes in `app.New()` Start(). Logs count of expired invites.
 | P2 | ~~Gap 6 — Resend functionality~~ (done) | Medium | `POST /api/v1/school-invites/:id/resend` |
 | P2 | Gap 7 — Pre-existing account requirement | Design decision | Confirm or build sign-up-via-invite flow |
 | P3 | ~~Gap 8 — Minimal accept response~~ (done) | Small | Include school_id/role in accept response |
-| P3 | Gap 9 — O(N) Redis invalidation | Medium | User-scoped session key index |
+| P3 | ~~Gap 9 — O(N) Redis invalidation~~ (done) | Medium | User-scoped session key index |
 
 **Suggested order:**
 1. **Gap 5** (quick correctness fix, unblocks clean middleware pattern)

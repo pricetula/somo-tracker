@@ -1172,3 +1172,50 @@ func TestInviteService_ListInvites_InvalidCursor(t *testing.T) {
 	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
 }
 
+func TestInviteService_CreateInvite_GetUserByNormalizedEmailError(t *testing.T) {
+	ctx := context.Background()
+	inviterID := mustUUID(t)
+	schoolID := mustUUID(t)
+	orgID := mustUUID(t)
+
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
+
+	// GetUserByNormalizedEmail returns a non-errNoRows error; the service
+	// silently continues (does not block the invite).
+	store := &mockStore{}
+	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
+	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
+	store.On("GetUserByNormalizedEmail", ctx, "someone@example.com").
+		Return(storegen.User{}, errors.New("db connection error")).Once()
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "someone@example.com", "teacher", mock.Anything, mock.Anything).
+		Return(storegen.SchoolInvite{}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.CreateInvite(ctx, inviterID, schoolID, CreateInviteRequest{
+		Email: "someone@example.com",
+		Role:  "teacher",
+	})
+
+	require.NoError(t, err)
+}
+
+func TestInviteService_ListInvites_DefaultLimit(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	store := &mockStore{}
+	// Limit 0 should default to 50, so the store is called with limit+1 = 51
+	store.On("ListSchoolInvites", ctx, schoolID, "", "", time.Time{}, uuid.Nil, int32(51)).
+		Return([]storegen.SchoolInvite{}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	resp, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{})
+
+	require.NoError(t, err)
+	assert.Empty(t, resp.Data)
+	assert.False(t, resp.HasMore)
+}
+

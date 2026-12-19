@@ -631,3 +631,18 @@ func mustUUIDHandler(t *testing.T) uuid.UUID {
 	return id
 }
 
+func TestInviteHandler_ListInvites_InvalidCursor(t *testing.T) {
+	_, _ = uuid.Parse("11111111-1111-1111-1111-111111111111")
+
+	svc := service.NewInviteService(&inviteMockStore{}, testHandlerConfig(), logger.Default())
+	app := setupInviteHandlerApp(t, svc, true)
+
+	req, err := http.NewRequest(http.MethodGet, "/api/v1/school-invites?cursor=not-valid-base64!!!", nil)
+	require.NoError(t, err)
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+}
+

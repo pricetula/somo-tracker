@@ -126,7 +126,7 @@ function bffSchoolRoutes(): Map<string, string> {
 
   // BFF proxy routes are now flat (no /api/education/ prefix), matching the
   // backend route structure (/api/v1/schools, /api/v1/countries, etc.).
-  const schoolDirs = ["schools", "academic-years", "terms", "countries", "systems"];
+  const schoolDirs = ["schools", "academic-years", "terms", "countries", "systems", "school-invites"];
 
   for (const dir of schoolDirs) {
     for (const file of listRouteFiles(join(bffApiDir, dir))) {

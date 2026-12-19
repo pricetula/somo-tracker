@@ -11,25 +11,28 @@ import (
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
+	"somotracker/internal/platform/middleware"
 	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/validation"
 )
 
 // InviteHandler handles school invite endpoints.
 type InviteHandler struct {
-	inviteSvc *service.InviteService
-	validator *validation.Validator
-	log       *logger.Logger
-	rbacCfg   rbac.MiddlewareConfig
+	inviteSvc       *service.InviteService
+	validator       *validation.Validator
+	log             *logger.Logger
+	rbacCfg         rbac.MiddlewareConfig
+	sessionResolver *middleware.SessionResolver
 }
 
 // NewInviteHandler creates an invite handler.
-func NewInviteHandler(inviteSvc *service.InviteService, cfg *config.Config, log *logger.Logger, rbacCfg rbac.MiddlewareConfig) *InviteHandler {
+func NewInviteHandler(inviteSvc *service.InviteService, cfg *config.Config, log *logger.Logger, rbacCfg rbac.MiddlewareConfig, sessionResolver *middleware.SessionResolver) *InviteHandler {
 	return &InviteHandler{
-		inviteSvc: inviteSvc,
-		validator: validation.New(),
-		log:       log,
-		rbacCfg:   rbacCfg,
+		inviteSvc:       inviteSvc,
+		validator:       validation.New(),
+		log:             log,
+		rbacCfg:         rbacCfg,
+		sessionResolver: sessionResolver,
 	}
 }
 
@@ -197,19 +200,10 @@ func (h *InviteHandler) RegisterRoutes(invites fiber.Router) {
 	invites.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateInvite)
 
 	// Accept invite: requires an authenticated session.
-	invites.Post("/accept", h.requireSession(), h.AcceptInvite)
+	invites.Post("/accept", h.sessionResolver.RequireSession(), h.AcceptInvite)
 
 	// Rescind invite: requires admin or owner on the active school.
 	invites.Delete("/:id", rbac.RequireAdmin(h.rbacCfg), h.RescindInvite)
 }
 
-// requireSession returns middleware that requires a valid session.
-func (h *InviteHandler) requireSession() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		userID := rbac.GetUserIDFromContext(c)
-		if userID == "" {
-			return apperr.New(apperr.UNAUTHENTICATED, "session required")
-		}
-		return c.Next()
-	}
-}
+

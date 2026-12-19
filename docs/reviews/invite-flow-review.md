@@ -1,0 +1,195 @@
+# Invite Flow Review
+
+## Metadata
+
+| Field | Value |
+|-------|-------|
+| id | REVIEW-INVITE-FLOW-001 |
+| title | School Invite Flow — Current State and Gaps |
+| status | draft |
+| date | 2026-01-07 |
+| author | engineering |
+| relates_to | ADR-0004 (email outbox), ADR-0019 (RBAC), AGENTS.md |
+
+## Purpose
+
+This review documents the current state of the school invite flow implemented in a prior session, identifies gaps, and provides a prioritized remediation backlog. Each gap can be tackled as a separate issue/spec.
+
+---
+
+## 1. Current State (Implemented)
+
+### Endpoints (registered under `/api/v1/school-invites`)
+
+| Method | Path | Description | Auth |
+|--------|------|-------------|------|
+| POST | `/api/v1/school-invites` | Create a pending invite for a school | Session + admin/owner on active school |
+| POST | `/api/v1/school-invites/accept` | Accept a pending invite, create membership | Session (authenticated user) |
+| DELETE | `/api/v1/school-invites/:id` | Rescind a pending invite | Session + inviter or school owner |
+
+### Files
+
+| Layer | File |
+|-------|------|
+| Migration | `backend/migrations/00000000000019_school_invites.sql` |
+| SQL queries (sqlc) | `backend/internal/auth/store/queries/invite.sql` |
+| Store interface | `backend/internal/auth/store/store_interface.go` |
+| Generated store | `backend/internal/auth/store/gen/invite.sql.go` |
+| Service | `backend/internal/auth/service/invite.go` |
+| Handler | `backend/internal/auth/handler/invite_handler.go` |
+| App wiring | `backend/internal/app/app.go` |
+| Generated API types | `frontend/src/lib/generated/api.ts` |
+| Tests | `backend/internal/auth/service/invite_test.go`, `backend/internal/auth/handler/invite_handler_test.go` |
+
+### Security properties already in place
+
+- Role-based invite gating: Owner can invite any role; Admin can invite up to Admin (not Owner); Viewer cannot invite.
+- Cross-org prevention: cannot invite a user whose account belongs to a different organization.
+- Email matching on accept: invitee's account email must match the invite email.
+- Concurrency-safe accept: `RowsAffected()` check detects duplicate accepts of the same invite.
+- School status check: rejects acceptance if the school has been suspended while the invite was pending.
+- Transactional accept: membership creation + invite status change in one DB transaction.
+- Session cache invalidation: Redis session cache invalidated on accept so new role is picked up immediately.
+- Partial unique index prevents duplicate pending invites for the same email + school.
+- Swagger annotations on all three endpoints; frontend types auto-generated.
+
+---
+
+## 2. Gaps and Missing Items
+
+### Gap 1 — No email delivery (highest priority UX gap)
+
+**Status:** Not implemented.
+
+The `CreateInvite` response returns the invite token to the caller, but **nothing emails the token to the invitee**. The inviter must manually copy/paste the token and send it out-of-band. Without email delivery, the invite flow cannot be used at scale.
+
+**Needed:**
+- Brevo email sender integration in `InviteService` (or via the existing outbox pattern used for OTPs).
+- Invite email template (subject, HTML, text) with a magic link (e.g., `/accept-invite?token=...`).
+- Token delivery tied to invite creation (or a separate "resend" action).
+
+**Related:** `docs/adr/0004-email-outbox-delivery.md` — the existing outbox pattern could be reused.
+
+---
+
+### Gap 2 — No frontend UI
+
+**Status:** Not implemented.
+
+No React components, pages, or API calls consume the generated invite types in `frontend/src/lib/generated/api.ts`. Needed:
+- Invite form (school owner/admin) — email + role selector.
+- Pending-invites list with rescind action.
+- Accept-invite page (reads token from URL query param).
+
+---
+
+### Gap 3 — No "expired" status transition
+
+**Status:** Not implemented.
+
+The `invite_status` enum includes `'expired'`, but **nothing transitions pending invites to `'expired'`** after `expires_at` passes. `AcceptInvite` rejects them at accept time, but they remain `pending` forever.
+
+**Needed:**
+- Background job or cleanup worker that marks `status='expired'` where `expires_at < NOW() AND status='pending'`.
+- Or a scheduled query that expires invites on read/write paths.
+
+---
+
+### Gap 4 — No list endpoint for pending invites
+
+**Status:** Not implemented.
+
+No `GET /api/v1/school-invites` to list pending invites for a school. Needed for:
+- UI showing "Pending Invitations" with rescind buttons.
+- Auditing who has been invited.
+
+---
+
+### Gap 5 — Middleware defined as a handler method (violates AGENTS.md)
+
+**Status:** Implemented incorrectly per project rules.
+
+`InviteHandler.requireSession()` is a method on the handler. Per AGENTS.md:
+> Never define middleware as a method on a handler.
+
+**Needed:** Extract to a standalone constructor function with explicit dependencies (like `SessionResolver`).
+
+---
+
+### Gap 6 — No resend functionality
+
+**Status:** Not implemented.
+
+If an invite expires or the email is lost, there's no way to regenerate the token and re-send.
+
+**Needed:** `POST /api/v1/school-invites/:id/resend` (or similar) that regenerates the token, resets `expires_at`, and re-sends the email.
+
+---
+
+### Gap 7 — Accept requires pre-existing account
+
+**Status:** Design decision needs confirmation.
+
+`AcceptInvite` requires an authenticated session. The invitee must **already have an account** in the same organization before accepting. There is no "invite → sign up → accept" flow for unregistered users.
+
+**Decision needed:** Is this intentional (org-scoped, account-first model), or should unregistered users be able to sign up via an invite link?
+
+---
+
+### Gap 8 — Minimal accept response
+
+**Status:** Implemented but limited.
+
+`AcceptInvite` returns `{ok: true, message: "Invite accepted"}`. The frontend may need the `school_id` and `role` to redirect the user to the correct school dashboard after accepting.
+
+---
+
+### Gap 9 — Redis cache invalidation is O(N)
+
+**Status:** Implemented but not scalable.
+
+`invalidateUserSessionCache` scans **all** `session:*` keys in Redis and checks each one's cached `user_id`. At scale this is slow.
+
+**Needed:** Index session keys by user ID (e.g., `user:sessions:<userID>` → set of session keys) for targeted deletion.
+
+---
+
+## 3. Prioritized Remediation Backlog
+
+| Priority | Gap | Effort | Suggested first spec |
+|----------|-----|--------|----------------------|
+| P0 | Gap 1 — No email delivery | Medium | Invite email via Brevo/outbox |
+| P0 | Gap 2 — No frontend UI | Large | Invite form + accept page |
+| P1 | Gap 3 — Expired status transition | Small | Background expiry job |
+| P1 | Gap 4 — List endpoint | Small | `GET /api/v1/school-invites` |
+| P1 | Gap 5 — Middleware as handler method | Small | Extract `requireSession` to standalone constructor |
+| P2 | Gap 6 — Resend functionality | Medium | `POST /api/v1/school-invites/:id/resend` |
+| P2 | Gap 7 — Pre-existing account requirement | Design decision | Confirm or build sign-up-via-invite flow |
+| P3 | Gap 8 — Minimal accept response | Small | Include school_id/role in accept response |
+| P3 | Gap 9 — O(N) Redis invalidation | Medium | User-scoped session key index |
+
+**Suggested order:**
+1. **Gap 5** (quick correctness fix, unblocks clean middleware pattern)
+2. **Gap 1** (email delivery — makes the flow actually usable)
+3. **Gap 4** (list endpoint — needed for UI)
+4. **Gap 2** (frontend UI — depends on 1 and 4)
+5. **Gap 3** (expired transitions — data hygiene)
+6. **Gap 6** (resend — quality of life)
+7. **Gap 7** (account-first vs sign-up-via-invite — product decision)
+8. **Gap 8** (accept response polish)
+9. **Gap 9** (Redis scalability — only if scale demands it)
+
+---
+
+## 4. Next Steps
+
+Pick one gap from the backlog above. For each, we will:
+1. Write a spec in `docs/specs/` describing target behavior.
+2. Implement backend changes (migration, service, handler, routes).
+3. Regenerate swagger + frontend types (`make generate-swag`, `make generate-frontend-types`).
+4. Add frontend UI if applicable.
+5. Add/extend tests.
+6. Run `go test ./...` and `pnpm typecheck`.
+7. Close the finding in this review.
+
+Which gap would you like to start with?

@@ -230,6 +230,7 @@ func New(cfg *config.Config) (*App, error) {
 	})
 
 	// Invite service and handler
+	sessionResolver := middleware.NewSessionResolver(authStore, schoolsSvcInst, cfg, log).WithRedis(redisClient.Client)
 	inviteSvc := service.NewInviteService(authStore, cfg, log).
 		WithSchoolStatusLookup(func(ctx context.Context, schoolID uuid.UUID) (string, error) {
 			return schoolsSvcInst.GetSchoolStatus(ctx, schoolID)
@@ -238,7 +239,7 @@ func New(cfg *config.Config) (*App, error) {
 	inviteHdl := handler.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacAuthStore{store: authStore},
 		Log:   log,
-	})
+	}, sessionResolver)
 
 	// Countries store, service, handler
 	countriesStoreInst := countriesStore.New(countriesQueries)
@@ -268,9 +269,6 @@ func New(cfg *config.Config) (*App, error) {
 
 	// Global rate limiter (for all /api/v1/* routes)
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
-
-	// Session resolution middleware with Redis caching
-	sessionResolver := middleware.NewSessionResolver(authStore, schoolsSvcInst, cfg, log).WithRedis(redisClient.Client)
 
 	// Health, readiness, and metrics endpoints
 	healthHdl := health.New(dbPool, redisPinger{client: redisClient})

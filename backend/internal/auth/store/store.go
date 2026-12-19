@@ -515,3 +515,16 @@ func (s *Store) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
 func (s *Store) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error) {
 	return s.q.AcceptSchoolInvite(ctx, id)
 }
+
+// ListSchoolInvites returns a page of invites for a school with cursor-based
+// pagination. The caller fetches limit+1 rows to detect has_more.
+func (s *Store) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+	return s.q.ListSchoolInvites(ctx, storegen.ListSchoolInvitesParams{
+		SchoolID:         schoolID,
+		Column2:          status,
+		Column3:          search,
+		Column4:          cursorCreatedAt,
+		Column5:          cursorID,
+		Limit:            limit,
+	})
+}

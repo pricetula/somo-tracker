@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -953,3 +955,220 @@ func TestInviteService_CreateInvite_EmptyAppURL_SkipsEmail(t *testing.T) {
 	// No email should have been sent because AppURL is empty
 	emailSender.AssertNotCalled(t, "SendInvite")
 }
+
+func TestInviteService_ListInvites_HappyPath(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	invite1 := storegen.SchoolInvite{
+		ID:         mustUUID(t),
+		SchoolID:   schoolID,
+		Email:      "teacher1@example.com",
+		Role:       "teacher",
+		Status:     "pending",
+		ExpiresAt:  time.Now().Add(InviteTTL),
+		CreatedAt:  time.Now().Add(-time.Hour),
+		AcceptedAt: sql.NullTime{},
+	}
+	invite2 := storegen.SchoolInvite{
+		ID:         mustUUID(t),
+		SchoolID:   schoolID,
+		Email:      "teacher2@example.com",
+		Role:       "admin",
+		Status:     "pending",
+		ExpiresAt:  time.Now().Add(InviteTTL),
+		CreatedAt:  time.Now(),
+		AcceptedAt: sql.NullTime{},
+	}
+
+	store := &mockStore{}
+	store.On("ListSchoolInvites", ctx, schoolID, "", "", time.Time{}, uuid.Nil, int32(21)).
+		Return([]storegen.SchoolInvite{invite1, invite2}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	resp, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
+		Limit: 20,
+	})
+
+	require.NoError(t, err)
+	require.Len(t, resp.Data, 2)
+	assert.Equal(t, "teacher1@example.com", resp.Data[0].Email)
+	assert.Equal(t, "teacher2@example.com", resp.Data[1].Email)
+	assert.False(t, resp.HasMore)
+	assert.Empty(t, resp.NextCursor)
+}
+
+func TestInviteService_ListInvites_WithCursor(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+	cursorCreatedAt := time.Now().Add(-24 * time.Hour)
+	cursorID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:         mustUUID(t),
+		SchoolID:   schoolID,
+		Email:      "teacher@example.com",
+		Role:       "teacher",
+		Status:     "pending",
+		ExpiresAt:  time.Now().Add(InviteTTL),
+		CreatedAt:  cursorCreatedAt.Add(-time.Hour),
+		AcceptedAt: sql.NullTime{},
+	}
+
+	store := &mockStore{}
+	store.On("ListSchoolInvites", ctx, schoolID, "", "", mock.Anything, cursorID, int32(11)).
+		Return([]storegen.SchoolInvite{invite}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	cursorPayload := cursorCreatedAt.UTC().Format(time.RFC3339) + "|" + cursorID.String()
+	cursor := base64.StdEncoding.EncodeToString([]byte(cursorPayload))
+
+	resp, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
+		Limit:  10,
+		Cursor: cursor,
+	})
+
+	require.NoError(t, err)
+	require.Len(t, resp.Data, 1)
+	assert.Equal(t, "teacher@example.com", resp.Data[0].Email)
+}
+
+func TestInviteService_ListInvites_WithStatusFilter(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	store := &mockStore{}
+	store.On("ListSchoolInvites", ctx, schoolID, "pending", "", time.Time{}, uuid.Nil, int32(51)).
+		Return([]storegen.SchoolInvite{}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	resp, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
+		Limit: 50,
+		Status: "pending",
+	})
+
+	require.NoError(t, err)
+	assert.Empty(t, resp.Data)
+	assert.False(t, resp.HasMore)
+}
+
+func TestInviteService_ListInvites_WithSearch(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	store := &mockStore{}
+	store.On("ListSchoolInvites", ctx, schoolID, "", "teacher@example.com", time.Time{}, uuid.Nil, int32(51)).
+		Return([]storegen.SchoolInvite{}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	resp, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
+		Limit: 50,
+		Search: "teacher@example.com",
+	})
+
+	require.NoError(t, err)
+	assert.Empty(t, resp.Data)
+}
+
+func TestInviteService_ListInvites_HasMore(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	invites := make([]storegen.SchoolInvite, 21)
+	for i := range invites {
+		invites[i] = storegen.SchoolInvite{
+			ID:         mustUUID(t),
+			SchoolID:   schoolID,
+			Email:      fmt.Sprintf("teacher%d@example.com", i),
+			Role:       "teacher",
+			Status:     "pending",
+			ExpiresAt:  time.Now().Add(InviteTTL),
+			CreatedAt:  time.Now(),
+			AcceptedAt: sql.NullTime{},
+		}
+	}
+
+	store := &mockStore{}
+	store.On("ListSchoolInvites", ctx, schoolID, "", "", time.Time{}, uuid.Nil, int32(21)).
+		Return(invites, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	resp, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
+		Limit: 20,
+	})
+
+	require.NoError(t, err)
+	require.Len(t, resp.Data, 20)
+	assert.True(t, resp.HasMore)
+	assert.NotEmpty(t, resp.NextCursor)
+}
+
+func TestInviteService_ListInvites_StoreError(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	store := &mockStore{}
+	store.On("ListSchoolInvites", ctx, schoolID, "", "", mock.Anything, uuid.Nil, int32(51)).
+		Return(nil, errors.New("db connection error")).Once()
+
+	svc := newTestInviteService(store)
+
+	_, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{Limit: 50})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_ListInvites_InvalidSort(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	store := &mockStore{}
+	svc := newTestInviteService(store)
+
+	_, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
+		Limit: 50,
+		Sort:  "invalid_field",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_ListInvites_InvalidOrder(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	store := &mockStore{}
+	svc := newTestInviteService(store)
+
+	_, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
+		Limit: 50,
+		Order: "invalid_order",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
+}
+
+func TestInviteService_ListInvites_InvalidCursor(t *testing.T) {
+	ctx := context.Background()
+	schoolID := mustUUID(t)
+
+	store := &mockStore{}
+	svc := newTestInviteService(store)
+
+	_, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
+		Limit:  50,
+		Cursor: "not-valid-base64!!!",
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, apperr.INVALID_REQUEST, err.(*apperr.Error).Code)
+}
+

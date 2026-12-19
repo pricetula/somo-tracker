@@ -50,6 +50,17 @@ func (v *Validator) BindAndValidate(c fiber.Ctx, dst any) error {
 	return v.ValidateStruct(dst)
 }
 
+// BindAndValidateQuery binds query parameters to a struct and validates it.
+// Uses Fiber's query binder which maps query string keys to struct fields.
+func (v *Validator) BindAndValidateQuery(c fiber.Ctx, dst any) error {
+	if err := c.Bind().Query(dst); err != nil {
+		return invalidRequest(map[string][]string{
+			"query": {"must be valid query parameters"},
+		})
+	}
+	return v.ValidateStruct(dst)
+}
+
 // BindAndValidateList binds a JSON array body, validates its item count, and
 // validates every item in the array.
 func (v *Validator) BindAndValidateList(c fiber.Ctx, dst any, minItems, maxItems int) error {

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -85,6 +86,35 @@ type AcceptInviteRequest struct {
 	Token string `json:"token" validate:"required"`
 }
 
+// ListInvitesRequest is the input for listing school invites.
+type ListInvitesRequest struct {
+	Limit   int    `validate:"min=1,max=1000"`
+	Cursor  string `validate:"omitempty"` // base64-encoded cursor: created_at|id
+	Search  string `validate:"omitempty,max=254"`
+	Status  string `validate:"omitempty,oneof=pending accepted rescinded expired"`
+	Sort    string `validate:"omitempty,oneof=created_at"`
+	Order   string `validate:"omitempty,oneof=asc desc"`
+}
+
+// ListInvitesResponse is the response for listing school invites.
+type ListInvitesResponse struct {
+	Data      []ListInviteItem `json:"data"`
+	NextCursor string          `json:"next_cursor"`
+	HasMore   bool            `json:"has_more"`
+}
+
+// ListInviteItem is a single invite record in the list response.
+type ListInviteItem struct {
+	ID           string     `json:"id"`
+	Email        string     `json:"email"`
+	Role         string     `json:"role"`
+	Status       string     `json:"status"`
+	InvitedBy    string     `json:"invited_by"`
+	ExpiresAt    *time.Time `json:"expires_at"`
+	AcceptedAt   *time.Time `json:"accepted_at"`
+	CreatedAt    time.Time  `json:"created_at"`
+}
+
 // CreateInvite creates a pending school invite scoped to the given school.
 // The inviter must have an active membership on the school:
 // - Owner can invite any role (viewer, teacher, admin, owner)
@@ -161,6 +191,104 @@ func (s *InviteService) CreateInvite(ctx context.Context, inviterID, schoolID uu
 		Token:     invite.Token,
 		ExpiresAt: invite.ExpiresAt,
 		Status:    string(invite.Status),
+	}, nil
+}
+
+// ListInvites returns a page of invites for a school with cursor-based
+// pagination, optional email search, and status filtering.
+// The inviter must have an active membership on the school.
+// Cursor is base64-encoded: "<created_at_rfc3339>|<invite_id>"
+func (s *InviteService) ListInvites(ctx context.Context, schoolID uuid.UUID, req ListInvitesRequest) (*ListInvitesResponse, error) {
+	// Validate limit
+	limit := req.Limit
+	if limit == 0 {
+		limit = 50
+	}
+	if limit > 1000 {
+		limit = 1000
+	}
+
+	// Validate sort/order defaults
+	sort := req.Sort
+	if sort == "" {
+		sort = "created_at"
+	}
+	order := req.Order
+	if order == "" {
+		order = "desc"
+	}
+	if sort != "created_at" {
+		return nil, apperr.New(apperr.INVALID_REQUEST, "invalid sort field")
+	}
+	if order != "asc" && order != "desc" {
+		return nil, apperr.New(apperr.INVALID_REQUEST, "invalid order")
+	}
+
+	// Parse cursor
+	var cursorCreatedAt time.Time
+	var cursorID uuid.UUID
+	if req.Cursor != "" {
+		decoded, err := base64.StdEncoding.DecodeString(req.Cursor)
+		if err != nil {
+			return nil, apperr.New(apperr.INVALID_REQUEST, "invalid cursor")
+		}
+		parts := strings.SplitN(string(decoded), "|", 2)
+		if len(parts) != 2 {
+			return nil, apperr.New(apperr.INVALID_REQUEST, "invalid cursor format")
+		}
+		parsedTime, err := time.Parse(time.RFC3339, parts[0])
+		if err != nil {
+			return nil, apperr.New(apperr.INVALID_REQUEST, "invalid cursor timestamp")
+		}
+		cursorCreatedAt = parsedTime
+		parsedID, err := uuid.Parse(parts[1])
+		if err != nil {
+			return nil, apperr.New(apperr.INVALID_REQUEST, "invalid cursor id")
+		}
+		cursorID = parsedID
+	}
+
+	// Fetch limit+1 rows to detect has_more
+	invites, err := s.store.ListSchoolInvites(ctx, schoolID, req.Status, req.Search, cursorCreatedAt, cursorID, int32(limit+1))
+	if err != nil {
+		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "list invites", err)
+	}
+
+	hasMore := len(invites) > limit
+	if hasMore {
+		invites = invites[:limit]
+	}
+
+	var nextCursor string
+	if hasMore && len(invites) > 0 {
+		last := invites[len(invites)-1]
+		cursorPayload := last.CreatedAt.UTC().Format(time.RFC3339) + "|" + last.ID.String()
+		nextCursor = base64.StdEncoding.EncodeToString([]byte(cursorPayload))
+	}
+
+	items := make([]ListInviteItem, len(invites))
+	for i, inv := range invites {
+		var acceptedAt *time.Time
+		if inv.AcceptedAt.Valid {
+			t := inv.AcceptedAt.Time
+			acceptedAt = &t
+		}
+		items[i] = ListInviteItem{
+			ID:         inv.ID.String(),
+			Email:      inv.Email,
+			Role:       inv.Role,
+			Status:     string(inv.Status),
+			InvitedBy:  inv.InvitedBy.String(),
+			ExpiresAt:  &inv.ExpiresAt,
+			AcceptedAt: acceptedAt,
+			CreatedAt:  inv.CreatedAt,
+		}
+	}
+
+	return &ListInvitesResponse{
+		Data:       items,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
 	}, nil
 }
 

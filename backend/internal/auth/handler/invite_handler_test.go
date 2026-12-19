@@ -73,6 +73,14 @@ func (m *inviteMockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) 
 	return args.Get(0).(sql.Result), args.Error(1)
 }
 
+func (m *inviteMockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+	args := m.Called(ctx, schoolID, status, search, cursorCreatedAt, cursorID, limit)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]storegen.SchoolInvite), args.Error(1)
+}
+
 func (m *inviteMockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
 	args := m.Called(ctx, id)
 	return args.Error(0)
@@ -223,6 +231,7 @@ var _ interface {
 	GetSchoolInviteByID(context.Context, uuid.UUID) (storegen.SchoolInvite, error)
 	CreateUserSchool(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (storegen.UserSchool, error)
 	AcceptSchoolInvite(context.Context, uuid.UUID) (sql.Result, error)
+	ListSchoolInvites(context.Context, uuid.UUID, string, string, time.Time, uuid.UUID, int32) ([]storegen.SchoolInvite, error)
 	RescindSchoolInvite(context.Context, uuid.UUID) error
 	BeginTx(context.Context) (*sql.Tx, error)
 	WithTx(*sql.Tx) store.StoreInterface
@@ -246,6 +255,15 @@ func setupInviteHandlerApp(t *testing.T, inviteSvc *service.InviteService, setSe
 		})
 	}
 
+	app.Get("/api/v1/school-invites", func(c fiber.Ctx) error {
+		hdl := &InviteHandler{
+			inviteSvc: inviteSvc,
+			validator: validation.New(),
+			log:       logger.Default(),
+			rbacCfg:   rbac.MiddlewareConfig{},
+		}
+		return hdl.ListInvites(c)
+	})
 	app.Post("/api/v1/school-invites", func(c fiber.Ctx) error {
 		hdl := &InviteHandler{
 			inviteSvc: inviteSvc,
@@ -527,3 +545,89 @@ func TestInviteHandler_AcceptInvite_InvalidBody(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }
+
+func TestInviteHandler_ListInvites_Success(t *testing.T) {
+	ctx := context.Background()
+	schoolID, _ := uuid.Parse("22222222-2222-2222-2222-222222222222")
+
+	invite := storegen.SchoolInvite{
+		ID:         mustUUIDHandler(t),
+		SchoolID:   schoolID,
+		Email:      "teacher@example.com",
+		Role:       "teacher",
+		Status:     "pending",
+		ExpiresAt:  time.Now().Add(time.Hour),
+		CreatedAt:  time.Now(),
+		AcceptedAt: sql.NullTime{},
+	}
+
+	store := &inviteMockStore{}
+	store.On("ListSchoolInvites", ctx, schoolID, "", "", mock.Anything, mock.Anything, int32(21)).
+		Return([]storegen.SchoolInvite{invite}, nil).Once()
+
+	svc := service.NewInviteService(store, testHandlerConfig(), logger.Default())
+	app := setupInviteHandlerApp(t, svc, true)
+
+	req, err := http.NewRequest(http.MethodGet, "/api/v1/school-invites?limit=20", nil)
+	require.NoError(t, err)
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+}
+
+func TestInviteHandler_ListInvites_NoSession(t *testing.T) {
+	svc := service.NewInviteService(&inviteMockStore{}, testHandlerConfig(), logger.Default())
+	app := setupInviteHandlerApp(t, svc, false)
+
+	req, err := http.NewRequest(http.MethodGet, "/api/v1/school-invites", nil)
+	require.NoError(t, err)
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+func TestInviteHandler_ListInvites_InvalidLimit(t *testing.T) {
+	_, _ = uuid.Parse("11111111-1111-1111-1111-111111111111")
+
+	svc := service.NewInviteService(&inviteMockStore{}, testHandlerConfig(), logger.Default())
+	app := setupInviteHandlerApp(t, svc, true)
+
+	req, err := http.NewRequest(http.MethodGet, "/api/v1/school-invites?limit=0", nil)
+	require.NoError(t, err)
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+}
+
+func TestInviteHandler_ListInvites_ServiceError(t *testing.T) {
+	schoolID, _ := uuid.Parse("22222222-2222-2222-2222-222222222222")
+
+	store := &inviteMockStore{}
+	store.On("ListSchoolInvites", mock.Anything, schoolID, "", "", mock.Anything, mock.Anything, int32(51)).
+		Return(nil, errors.New("db connection error")).Once()
+
+	svc := service.NewInviteService(store, testHandlerConfig(), logger.Default())
+	app := setupInviteHandlerApp(t, svc, true)
+
+	req, err := http.NewRequest(http.MethodGet, "/api/v1/school-invites?limit=50", nil)
+	require.NoError(t, err)
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusInternalServerError, resp.StatusCode)
+}
+
+func mustUUIDHandler(t *testing.T) uuid.UUID {
+	t.Helper()
+	id, err := uuid.NewRandom()
+	require.NoError(t, err)
+	return id
+}
+

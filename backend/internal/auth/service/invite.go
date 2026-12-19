@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -506,31 +505,35 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 }
 
 // invalidateUserSessionCache deletes Redis session cache entries for a user.
-// Session cache keys are stored as session:<token_hash>. Since we don't know the
-// user's token hashes here, we scan for all session:* keys and delete those whose
-// cached user_id matches. This is best-effort; the 5-minute session cache TTL
-// bounds the staleness window if invalidation fails.
+// Uses the user:sessions:<userID> index set for O(1) invalidation instead of
+// scanning all session:* keys. Falls back gracefully if the index is missing.
 func (s *InviteService) invalidateUserSessionCache(ctx context.Context, userID uuid.UUID) error {
-	iter := s.redisClient.Scan(ctx, 0, "session:*", 0).Iterator()
-	for iter.Next(ctx) {
-		key := iter.Val()
-		val, err := s.redisClient.Get(ctx, key).Result()
-		if err != nil {
-			continue
-		}
-		var cached struct {
-			UserID string `json:"user_id"`
-		}
-		if err := json.Unmarshal([]byte(val), &cached); err != nil {
-			continue
-		}
-		if cached.UserID == userID.String() {
-			if err := s.redisClient.Del(ctx, key).Err(); err != nil {
-				s.log.Error(ctx, err, "delete session cache key failed", "key", key)
-			}
+	userSessionsKey := "user:sessions:" + userID.String()
+
+	// Get all session token hashes for this user from the index set
+	tokens, err := s.redisClient.SMembers(ctx, userSessionsKey).Result()
+	if err != nil {
+		s.log.Error(ctx, err, "session cache user index lookup failed", "user_id", userID)
+		return err
+	}
+
+	if len(tokens) == 0 {
+		return nil
+	}
+
+	// Delete each session cache key
+	for _, token := range tokens {
+		if err := s.redisClient.Del(ctx, "session:"+token).Err(); err != nil {
+			s.log.Error(ctx, err, "delete session cache key failed", "key", "session:"+token)
 		}
 	}
-	return iter.Err()
+
+	// Delete the index set itself
+	if err := s.redisClient.Del(ctx, userSessionsKey).Err(); err != nil {
+		s.log.Error(ctx, err, "delete session cache index failed", "key", userSessionsKey)
+	}
+
+	return nil
 }
 
 // RescindInvite marks a pending invite as rescinded.

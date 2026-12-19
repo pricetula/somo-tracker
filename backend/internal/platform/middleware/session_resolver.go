@@ -71,6 +71,12 @@ func cacheKey(tokenHash []byte) string {
 	return "session:" + hex.EncodeToString(tokenHash)
 }
 
+// userSessionsKey returns the Redis key for the set of session token hashes
+// belonging to a user. Used for O(1) session cache invalidation per user.
+func userSessionsKey(userID string) string {
+	return "user:sessions:" + userID
+}
+
 // getCachedSession looks up a resolved session in Redis. Returns nil if not found or expired.
 func (sr *SessionResolver) getCachedSession(ctx context.Context, tokenHash []byte) *CachedSession {
 	if sr.redis == nil {
@@ -96,6 +102,7 @@ func (sr *SessionResolver) getCachedSession(ctx context.Context, tokenHash []byt
 }
 
 // setCachedSession stores a resolved session in Redis with a TTL.
+// Also adds the token hash to the user's session set for O(1) invalidation.
 func (sr *SessionResolver) setCachedSession(ctx context.Context, tokenHash []byte, cached *CachedSession) {
 	if sr.redis == nil {
 		return
@@ -107,6 +114,14 @@ func (sr *SessionResolver) setCachedSession(ctx context.Context, tokenHash []byt
 	}
 	if err := sr.redis.Set(ctx, cacheKey(tokenHash), val, SessionCacheTTL).Err(); err != nil {
 		sr.log.Error(ctx, err, "session cache write failed")
+		return
+	}
+	// Add token hash to user's session set for targeted invalidation
+	if err := sr.redis.SAdd(ctx, userSessionsKey(cached.UserID), hex.EncodeToString(tokenHash)).Err(); err != nil {
+		sr.log.Error(ctx, err, "session cache user index write failed")
+	}
+	if err := sr.redis.Expire(ctx, userSessionsKey(cached.UserID), SessionCacheTTL).Err(); err != nil {
+		sr.log.Error(ctx, err, "session cache user index TTL failed")
 	}
 }
 

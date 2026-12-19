@@ -76,12 +76,13 @@ If email delivery fails, the error is logged but the invite creation succeeds �
 
 ### Gap 2 — No frontend UI
 
-**Status:** Not implemented.
+**Status:** Partial — list page done; invite form + accept page in progress.
 
-No React components, pages, or API calls consume the generated invite types in `frontend/src/lib/generated/api.ts`. Needed:
-- Invite form (school owner/admin) — email + role selector.
-- Pending-invites list with rescind action.
-- Accept-invite page (reads token from URL query param).
+List page implemented: `app/(authorized)/invites/page.tsx` with DataTable.
+Still needed:
+- Invite form (school owner/admin) — email + role selector. → `app/(authorized)/invites/add/page.tsx`, `features/invites/components/invites-add-view.tsx`
+- Accept-invite page (reads token from URL query param). → `app/(authorized)/invites/accept/page.tsx`
+- API: `createInvite`, `acceptInvite` functions in `features/invites/api/invites.api.ts`
 
 ---
 

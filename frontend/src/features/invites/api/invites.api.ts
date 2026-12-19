@@ -13,6 +13,62 @@ type Invite = {
 
 export type { Invite };
 
+type CreateInviteInput = {
+  email: string;
+  role: "viewer" | "teacher" | "admin" | "owner";
+};
+
+export type { CreateInviteInput };
+
+type AcceptInviteInput = {
+  token: string;
+};
+
+export type { AcceptInviteInput };
+
+export async function createInvite(input: CreateInviteInput): Promise<Invite> {
+  const res = await fetch(`/api/v1/school-invites`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      email: input.email,
+      role: input.role,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to create invite");
+  }
+
+  const raw = await res.json();
+  return {
+    id: raw.id ?? "",
+    email: raw.email ?? "",
+    role: raw.role ?? "",
+    status: raw.status ?? "",
+    invited_by: raw.invited_by ?? "",
+    expires_at: raw.expires_at ?? "",
+    accepted_at: raw.accepted_at ?? undefined,
+    created_at: raw.created_at ?? "",
+  };
+}
+
+export async function acceptInvite(input: AcceptInviteInput): Promise<void> {
+  const res = await fetch(`/api/v1/school-invites/accept`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      token: input.token,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to accept invite");
+  }
+}
+
 type ListInvitesParams = {
   cursor: string | null;
   limit: number;

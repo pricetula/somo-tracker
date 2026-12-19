@@ -152,11 +152,11 @@ Runs every 5 minutes in `app.New()` Start(). Logs count of expired invites.
 
 ### Gap 7 — Accept requires pre-existing account
 
-**Status:** Design decision needs confirmation.
+**Status:** Resolved — Option A (account-first) confirmed.
 
-`AcceptInvite` requires an authenticated session. The invitee must **already have an account** in the same organization before accepting. There is no "invite → sign up → accept" flow for unregistered users.
+`AcceptInvite` requires an authenticated session. The invitee must **already have an account** in the same organization before accepting. This is intentional per project decision: the invite flow is org-scoped and account-first. There is no "invite → sign up → accept" flow for unregistered users.
 
-**Decision needed:** Is this intentional (org-scoped, account-first model), or should unregistered users be able to sign up via an invite link?
+If unregistered invite support is needed in the future, it can be added as a separate feature (Option B).
 
 ---
 
@@ -202,7 +202,7 @@ scanning all session keys (O(N)).
 | P1 | ~~Gap 4 — List endpoint~~ (done) | Small | `GET /api/v1/school-invites` |
 | P1 | ~~Gap 5 — Middleware as handler method~~ (done) | Small | Extract `requireSession` to standalone constructor |
 | P2 | ~~Gap 6 — Resend functionality~~ (done) | Medium | `POST /api/v1/school-invites/:id/resend` |
-| P2 | Gap 7 — Pre-existing account requirement | Design decision | Confirm or build sign-up-via-invite flow |
+| P2 | ~~Gap 7 — Pre-existing account requirement~~ (resolved — Option A) | — | Account-first model confirmed; no implementation needed |
 | P3 | ~~Gap 8 — Minimal accept response~~ (done) | Small | Include school_id/role in accept response |
 | P3 | ~~Gap 9 — O(N) Redis invalidation~~ (done) | Medium | User-scoped session key index |
 
@@ -213,7 +213,7 @@ scanning all session keys (O(N)).
 4. **Gap 2** (frontend UI — depends on 1 and 4)
 5. **Gap 3** (expired transitions — data hygiene)
 6. **Gap 6** (resend — quality of life)
-7. **Gap 7** (account-first vs sign-up-via-invite — product decision)
+7. **Gap 7** (account-first confirmed — no implementation needed)
 8. **Gap 8** (accept response polish)
 9. **Gap 9** (Redis scalability — only if scale demands it)
 

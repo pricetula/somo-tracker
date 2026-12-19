@@ -23,10 +23,15 @@ export default function InvitesAcceptPage() {
     setIsAccepting(true);
     acceptInvite
       .mutateAsync({ token })
-      .then(() => {
+      .then((data) => {
         toast({ title: "Invite accepted", description: "You have joined the school." });
         setIsAccepting(false);
-        router.push("/");
+        // Redirect to the school dashboard using the school_id from the response
+        if (data.school_id) {
+          router.push(`/schools/${data.school_id}`);
+        } else {
+          router.push("/");
+        }
       })
       .catch((err) => {
         setIsAccepting(false);

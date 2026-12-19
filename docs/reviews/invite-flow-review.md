@@ -162,9 +162,16 @@ Runs every 5 minutes in `app.New()` Start(). Logs count of expired invites.
 
 ### Gap 8 — Minimal accept response
 
-**Status:** Implemented but limited.
+**Status:** Implemented.
 
-`AcceptInvite` returns `{ok: true, message: "Invite accepted"}`. The frontend may need the `school_id` and `role` to redirect the user to the correct school dashboard after accepting.
+`AcceptInvite` now returns `{ok: true, message: "Invite accepted", school_id, role}` so the frontend can redirect to the correct school dashboard after accepting.
+
+**Files changed:**
+- `backend/internal/auth/service/invite.go` — added `AcceptInviteResponse` type; `AcceptInvite` now returns `(*AcceptInviteResponse, error)` with `school_id` and `role`
+- `backend/internal/auth/handler/invite_handler.go` — handler returns `school_id` and `role` in the response body; updated swagger annotation
+- Frontend: `src/features/invites/api/invites.api.ts` — `acceptInvite` returns `AcceptInviteResponse` with `school_id` and `role`
+- Frontend: `src/app/(authorized)/invites/accept/page.tsx` — redirects to `/schools/{school_id}` after accept
+- Tests: service + handler unit tests
 
 ---
 
@@ -189,7 +196,7 @@ Runs every 5 minutes in `app.New()` Start(). Logs count of expired invites.
 | P1 | ~~Gap 5 — Middleware as handler method~~ (done) | Small | Extract `requireSession` to standalone constructor |
 | P2 | ~~Gap 6 — Resend functionality~~ (done) | Medium | `POST /api/v1/school-invites/:id/resend` |
 | P2 | Gap 7 — Pre-existing account requirement | Design decision | Confirm or build sign-up-via-invite flow |
-| P3 | Gap 8 — Minimal accept response | Small | Include school_id/role in accept response |
+| P3 | ~~Gap 8 — Minimal accept response~~ (done) | Small | Include school_id/role in accept response |
 | P3 | Gap 9 — O(N) Redis invalidation | Medium | User-scoped session key index |
 
 **Suggested order:**

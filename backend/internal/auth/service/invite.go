@@ -86,6 +86,13 @@ type AcceptInviteRequest struct {
 	Token string `json:"token" validate:"required"`
 }
 
+// AcceptInviteResponse is the response for accepting a school invite.
+// Includes school_id and role so the frontend can redirect to the correct dashboard.
+type AcceptInviteResponse struct {
+	SchoolID string `json:"school_id"`
+	Role     string `json:"role"`
+}
+
 // ListInvitesRequest is the input for listing school invites.
 type ListInvitesRequest struct {
 	Limit   int    `validate:"min=1,max=1000"`
@@ -406,43 +413,43 @@ func (s *InviteService) ResendInvite(ctx context.Context, inviterID, inviteID uu
 //     request already accepted the same invite.
 //   - Existing membership: rejects if the user already has an ACTIVE membership on the school.
 //   - Deactivated school: verifies the school is still ACTIVE before accepting.
-func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req AcceptInviteRequest) error {
+func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req AcceptInviteRequest) (*AcceptInviteResponse, error) {
 	invite, err := s.store.GetSchoolInviteByToken(ctx, req.Token)
 	if err != nil {
 		if errors.Is(err, errNoRows) {
-			return apperr.New(apperr.NOT_FOUND, "invite not found or already used")
+			return nil, apperr.New(apperr.NOT_FOUND, "invite not found or already used")
 		}
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "get invite", err)
+		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "get invite", err)
 	}
 
 	// Check expiry
 	if time.Now().After(invite.ExpiresAt) {
-		return apperr.New(apperr.INVALID_REQUEST, "invite expired")
+		return nil, apperr.New(apperr.INVALID_REQUEST, "invite expired")
 	}
 
 	// Verify the school is still ACTIVE (not suspended/revoked while invite was pending)
 	if s.getSchoolStatus != nil {
 		schoolStatus, err := s.getSchoolStatus(ctx, invite.SchoolID)
 		if err != nil {
-			return apperr.Wrap(apperr.INTERNAL_ERROR, "verify school status", err)
+			return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "verify school status", err)
 		}
 		if schoolStatus != "ACTIVE" {
-			return apperr.New(apperr.FORBIDDEN, "school is not active")
+			return nil, apperr.New(apperr.FORBIDDEN, "school is not active")
 		}
 	}
 
 	// Get the user to verify email matches
 	user, err := s.store.GetUserByID(ctx, userID)
 	if err != nil {
-		return apperr.New(apperr.NOT_FOUND, "user not found")
+		return nil, apperr.New(apperr.NOT_FOUND, "user not found")
 	}
 	if err != nil {
-		return apperr.New(apperr.NOT_FOUND, "user not found")
+		return nil, apperr.New(apperr.NOT_FOUND, "user not found")
 	}
 
 	normalizedEmail := strings.ToLower(strings.TrimSpace(user.Email))
 	if strings.ToLower(strings.TrimSpace(invite.Email)) != normalizedEmail {
-		return apperr.New(apperr.FORBIDDEN, "invite email does not match your account")
+		return nil, apperr.New(apperr.FORBIDDEN, "invite email does not match your account")
 	}
 
 	// Pre-check: user must not already have an ACTIVE membership on this school.
@@ -450,13 +457,13 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 	// clear error message instead of a 500.
 	existingMembership, err := s.store.GetUserSchoolByID(ctx, userID, invite.SchoolID)
 	if err == nil && existingMembership != nil && existingMembership.Status == "ACTIVE" {
-		return apperr.New(apperr.INVALID_REQUEST, "user is already a member of this school")
+		return nil, apperr.New(apperr.INVALID_REQUEST, "user is already a member of this school")
 	}
 
 	// Create the user-school membership and mark invite accepted in one transaction.
 	tx, err := s.store.BeginTx(ctx)
 	if err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", err)
+		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", err)
 	}
 	if tx != nil {
 		defer func() { _ = tx.Rollback() }()
@@ -464,21 +471,21 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 	txStore := s.store.WithTx(tx)
 
 	if _, err := txStore.CreateUserSchool(ctx, invite.OrganizationID, userID, invite.SchoolID, invite.Role); err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "create school membership", err)
+		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "create school membership", err)
 	}
 
 	result, err := txStore.AcceptSchoolInvite(ctx, invite.ID)
 	if err != nil {
-		return apperr.Wrap(apperr.INTERNAL_ERROR, "mark invite accepted", err)
+		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "mark invite accepted", err)
 	}
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
-		return apperr.New(apperr.INVALID_REQUEST, "invite was already accepted")
+		return nil, apperr.New(apperr.INVALID_REQUEST, "invite was already accepted")
 	}
 
 	if tx != nil {
 		if err := tx.Commit(); err != nil {
-			return apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
+			return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
 		}
 	}
 
@@ -492,7 +499,10 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 		}
 	}
 
-	return nil
+	return &AcceptInviteResponse{
+		SchoolID: invite.SchoolID.String(),
+		Role:     invite.Role,
+	}, nil
 }
 
 // invalidateUserSessionCache deletes Redis session cache entries for a user.

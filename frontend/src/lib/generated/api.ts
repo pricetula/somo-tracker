@@ -835,7 +835,7 @@ export interface paths {
         put?: never;
         /**
          * Accept school invite
-         * @description Accept a pending school invite and create a user-school membership.
+         * @description Accept a pending school invite and create a user-school membership. Returns school_id and role for post-accept redirect.
          */
         post: {
             parameters: {

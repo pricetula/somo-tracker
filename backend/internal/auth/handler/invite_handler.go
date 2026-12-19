@@ -166,7 +166,7 @@ func (h *InviteHandler) CreateInvite(c fiber.Ctx) error {
 }
 
 // @Summary      Accept school invite
-// @Description  Accept a pending school invite and create a user-school membership.
+// @Description  Accept a pending school invite and create a user-school membership. Returns school_id and role for post-accept redirect.
 // @Tags         invites
 // @Accept       json
 // @Produce      json
@@ -192,15 +192,18 @@ func (h *InviteHandler) AcceptInvite(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid user ID")
 	}
 
-	if err := h.inviteSvc.AcceptInvite(c.Context(), userIDUUID, service.AcceptInviteRequest{
+	resp, err := h.inviteSvc.AcceptInvite(c.Context(), userIDUUID, service.AcceptInviteRequest{
 		Token: req.Token,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
 	return c.Status(http.StatusOK).JSON(fiber.Map{
 		"ok":      true,
 		"message": "Invite accepted",
+		"school_id": resp.SchoolID,
+		"role":      resp.Role,
 	})
 }
 

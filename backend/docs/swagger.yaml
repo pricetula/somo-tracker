@@ -1093,6 +1093,7 @@ paths:
       consumes:
       - application/json
       description: Accept a pending school invite and create a user-school membership.
+        Returns school_id and role for post-accept redirect.
       parameters:
       - description: Accept invite request
         in: body

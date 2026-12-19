@@ -442,9 +442,6 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 	if err != nil {
 		return nil, apperr.New(apperr.NOT_FOUND, "user not found")
 	}
-	if err != nil {
-		return nil, apperr.New(apperr.NOT_FOUND, "user not found")
-	}
 
 	normalizedEmail := strings.ToLower(strings.TrimSpace(user.Email))
 	if strings.ToLower(strings.TrimSpace(invite.Email)) != normalizedEmail {

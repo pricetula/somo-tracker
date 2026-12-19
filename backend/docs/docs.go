@@ -666,8 +666,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/service.AcceptInviteResponse"
                         }
                     },
                     "400": {
@@ -1885,6 +1884,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "year_label": {
+                    "type": "string"
+                }
+            }
+        },
+        "service.AcceptInviteResponse": {
+            "type": "object",
+            "properties": {
+                "role": {
+                    "type": "string"
+                },
+                "school_id": {
                     "type": "string"
                 }
             }

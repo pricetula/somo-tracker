@@ -23,27 +23,6 @@ func (q *Queries) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Res
 	return q.db.ExecContext(ctx, acceptSchoolInvite, id)
 }
 
-const countSchoolInvites = `-- name: CountSchoolInvites :one
-SELECT COUNT(*)
-FROM school_invites
-WHERE school_id = $1
-  AND ($2::text = '' OR status = $2::invite_status)
-  AND ($3::text = '' OR email ILIKE '%' || $3::text || '%')
-`
-
-type CountSchoolInvitesParams struct {
-	SchoolID uuid.UUID
-	Column2  string
-	Column3  string
-}
-
-func (q *Queries) CountSchoolInvites(ctx context.Context, arg CountSchoolInvitesParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countSchoolInvites, arg.SchoolID, arg.Column2, arg.Column3)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createSchoolInvite = `-- name: CreateSchoolInvite :one
 INSERT INTO school_invites (organization_id, school_id, email, invited_by, role, token, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -163,43 +142,6 @@ func (q *Queries) GetSchoolInviteByToken(ctx context.Context, token string) (Sch
 		&i.ExpiresAt,
 		&i.AcceptedAt,
 		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getUserByNormalizedEmailForInvite = `-- name: GetUserByNormalizedEmailForInvite :one
-SELECT id, organization_id, email, normalized_email, name, status, email_verified_at, created_at, updated_at, deleted_at
-FROM users
-WHERE normalized_email = $1 AND deleted_at IS NULL
-`
-
-type GetUserByNormalizedEmailForInviteRow struct {
-	ID              uuid.UUID
-	OrganizationID  uuid.UUID
-	Email           string
-	NormalizedEmail string
-	Name            sql.NullString
-	Status          UserStatus
-	EmailVerifiedAt sql.NullTime
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	DeletedAt       sql.NullTime
-}
-
-func (q *Queries) GetUserByNormalizedEmailForInvite(ctx context.Context, normalizedEmail string) (GetUserByNormalizedEmailForInviteRow, error) {
-	row := q.db.QueryRowContext(ctx, getUserByNormalizedEmailForInvite, normalizedEmail)
-	var i GetUserByNormalizedEmailForInviteRow
-	err := row.Scan(
-		&i.ID,
-		&i.OrganizationID,
-		&i.Email,
-		&i.NormalizedEmail,
-		&i.Name,
-		&i.Status,
-		&i.EmailVerifiedAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.DeletedAt,
 	)
 	return i, err
 }

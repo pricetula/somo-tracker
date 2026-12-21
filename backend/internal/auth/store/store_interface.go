@@ -28,7 +28,7 @@ type StoreInterface interface {
 	GetUserByNormalizedEmail(ctx context.Context, email string) (storegen.User, error)
 	CreateOrganization(ctx context.Context, name string) (storegen.Organization, error)
 	CreateUser(ctx context.Context, orgID uuid.UUID, email, normalizedEmail, name string) (storegen.User, error)
-	CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID) (storegen.UserSchool, error)
+	CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID, role string) (storegen.UserSchool, error)
 	UpdateOrganization(ctx context.Context, orgID uuid.UUID, name string) error
 	UpdateUser(ctx context.Context, userID uuid.UUID, name string) error
 	UpdateSessionType(ctx context.Context, userID uuid.UUID) error
@@ -66,6 +66,27 @@ type StoreInterface interface {
 	// schools, users, and the organization itself. Operations run in a single
 	// transaction ordered to respect foreign key constraints.
 	CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error
+
+	// School invite management
+	CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
+	GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error)
+	// GetPendingSchoolInviteByEmail retrieves a pending school invite by email address.
+	GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error)
+	GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error)
+	RescindSchoolInvite(ctx context.Context, id uuid.UUID) error
+	// AcceptSchoolInvite returns sql.Result so callers can check RowsAffected()
+	// for concurrency safety (two requests accepting the same invite simultaneously).
+	AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error)
+	// ListSchoolInvites returns a page of invites for a school with cursor-based
+	// pagination. limit+1 rows are fetched so the caller can detect has_more.
+	ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error)
+	// ExpireSchoolInvites transitions pending invites whose expires_at has passed
+	// to 'expired' status. Returns the IDs of expired invites.
+	ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error)
+	// ResendSchoolInvite regenerates the token, resets expires_at, and sets
+	// status to 'pending' for a pending or expired invite. Returns the updated
+	// invite. Only pending or expired invites can be re-sent.
+	ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
 
 	// Account recovery (ADR-0026)
 

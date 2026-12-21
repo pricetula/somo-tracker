@@ -426,6 +426,84 @@ func TestSeederIdempotent(t *testing.T) {
 	require.Equal(t, 5, bandCount)
 }
 
+// TestCreateSchoolAndSeedFullFlow verifies the complete end-to-end flow:
+// CreateSchool creates the school + pending outbox row, then the seeder
+// processes the row and seeds grade_years, school_subjects, and grading
+// scale/bands — while leaving streams, classes, academic_years, academic_terms
+// empty.
+func TestCreateSchoolAndSeedFullFlow(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test in short mode")
+	}
+
+	ctx := context.Background()
+	pool, eduSystemID, countryID := setupIntegrationDB(t)
+
+	cfg := &config.Config{MaxPageSize: 50}
+	log := testLogger(t)
+	store := schoolsStore.New(schoolsStoreGen.New(pool.StdlibDB), pool)
+	svc := schoolsSvc.New(store, cfg, log)
+
+	var orgID uuid.UUID
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		INSERT INTO organizations (name, status) VALUES ($1, 'ACTIVE') RETURNING id`,
+		"Test Org").Scan(&orgID))
+
+	// Step 1: CreateSchool creates the school and enqueues a pending outbox row.
+	school, err := svc.CreateSchool(ctx, orgID, "Integration Test School",
+		uuid.NullUUID{UUID: countryID, Valid: true}, uuid.NullUUID{UUID: eduSystemID, Valid: true})
+	require.NoError(t, err, "CreateSchool should succeed")
+
+	// Verify the school was created.
+	require.NotNil(t, school)
+	require.NotEqual(t, uuid.Nil, school.ID)
+	require.Equal(t, "Integration Test School", school.Name)
+
+	// Verify the outbox row exists with status='pending'.
+	var status string
+	var attempts int
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT status, attempts FROM school_seeding_outbox WHERE school_id = $1`,
+		school.ID).Scan(&status, &attempts))
+	require.Equal(t, "pending", status, "outbox row should be pending after CreateSchool")
+	require.Equal(t, 0, attempts)
+
+	// Step 2: Run the seeder to process the pending outbox row.
+	seeder := NewSchoolSeeder(store, newTestCurriculumReader(t, pool), log)
+	seeder.processOnce(ctx)
+
+	// Step 3: Verify the outbox row is now marked 'sent'.
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT status FROM school_seeding_outbox WHERE school_id = $1`,
+		school.ID).Scan(&status))
+	require.Equal(t, "sent", status, "outbox row should be sent after seeder processes it")
+
+	// Step 4: Verify the seeded data.
+	// Grade years: Early Years(2) + Lower Primary(3) + Upper Primary(3) +
+	// Junior Secondary(3) + Senior Secondary(3) = 14
+	verifyTableCountForSchool(t, ctx, pool.StdlibDB, "grade_years", school.ID, 14)
+
+	// School subjects: 5 levels × 1 subject each = 5
+	verifyTableCountForSchool(t, ctx, pool.StdlibDB, "school_subjects", school.ID, 5)
+
+	// School grading scale: 1
+	verifyTableCountForSchool(t, ctx, pool.StdlibDB, "school_grading_scales", school.ID, 1)
+
+	// School grading bands: 5 bands
+	var bandCount int
+	require.NoError(t, pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM school_grading_bands sgb
+		JOIN school_grading_scales sgs ON sgs.id = sgb.school_grading_scale_id
+		WHERE sgs.school_id = $1`, school.ID).Scan(&bandCount))
+	require.Equal(t, 5, bandCount, "expected 5 school grading bands")
+
+	// Step 5: Verify what is NOT seeded.
+	verifyTableCountForSchool(t, ctx, pool.StdlibDB, "streams", school.ID, 0)
+	verifyTableCountForSchool(t, ctx, pool.StdlibDB, "classes", school.ID, 0)
+	verifyTableCountForSchool(t, ctx, pool.StdlibDB, "academic_years", school.ID, 0)
+	verifyTableCountForSchool(t, ctx, pool.StdlibDB, "academic_terms", school.ID, 0)
+}
+
 // TestSeederNullEducationSystem verifies a school with NULL education_system_id
 // gets its outbox row marked 'sent' without writing any seeded data.
 func TestSeederNullEducationSystem(t *testing.T) {

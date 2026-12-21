@@ -21,7 +21,7 @@ RETURNING id, organization_id, email, normalized_email, name, status, email_veri
 
 -- name: CreateUserSchool :one
 INSERT INTO user_schools (organization_id, user_id, school_id, role, status)
-VALUES ($1, $2, $3, 'owner', 'ACTIVE')
+VALUES ($1, $2, $3, $4, 'ACTIVE')
 RETURNING id, organization_id, user_id, school_id, role, status, created_at, revoked_at;
 
 -- name: UpdateOrganization :exec

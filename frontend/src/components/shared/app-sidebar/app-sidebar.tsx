@@ -58,11 +58,12 @@ const navGroups = [
     links: [{ title: "Students", href: "/students", icon: <User /> }],
   },
   {
-    title: "Staff & Guardians",
+    title: "Users",
     icon: <Users />,
     links: [
       { title: "Teachers", href: "/teachers", icon: <User /> },
       { title: "Parents", href: "/parents", icon: <UserCircle /> },
+      { title: "Invitations", href: "/invites", icon: <UserPlus /> },
     ],
   },
   {

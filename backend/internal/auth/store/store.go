@@ -95,12 +95,13 @@ func (s *Store) CreateUser(ctx context.Context, orgID uuid.UUID, email, normaliz
 	}, nil
 }
 
-// CreateUserSchool links a user to a school as an owner within their organization.
-func (s *Store) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
+// CreateUserSchool links a user to a school within their organization with the given role.
+func (s *Store) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID, role string) (storegen.UserSchool, error) {
 	return s.q.CreateUserSchool(ctx, storegen.CreateUserSchoolParams{
 		OrganizationID: orgID,
 		UserID:         userID,
 		SchoolID:       schoolID,
+		Role:           role,
 	})
 }
 
@@ -479,4 +480,92 @@ func (s *Store) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error 
 	}
 
 	return nil
+}
+
+// CreateSchoolInvite creates a pending school invite.
+func (s *Store) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	return s.q.CreateSchoolInvite(ctx, storegen.CreateSchoolInviteParams{
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          email,
+		InvitedBy:      invitedBy,
+		Role:           role,
+		Token:          token,
+		ExpiresAt:      expiresAt,
+	})
+}
+
+// GetSchoolInviteByToken retrieves a pending invite by its token.
+func (s *Store) GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error) {
+	return s.q.GetSchoolInviteByToken(ctx, token)
+}
+
+// GetPendingSchoolInviteByEmail retrieves a pending school invite by email address.
+func (s *Store) GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error) {
+	row := s.pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+		FROM school_invites
+		WHERE email = $1 AND status = 'pending'
+		LIMIT 1
+	`, email)
+	var i storegen.SchoolInvite
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.SchoolID,
+		&i.Email,
+		&i.InvitedBy,
+		&i.Role,
+		&i.Token,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.AcceptedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+// GetSchoolInviteByID retrieves an invite by its ID.
+func (s *Store) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
+	return s.q.GetSchoolInviteByID(ctx, id)
+}
+
+// RescindSchoolInvite marks a pending invite as rescinded.
+func (s *Store) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
+	return s.q.RescindSchoolInvite(ctx, id)
+}
+
+// AcceptSchoolInvite marks a pending invite as accepted.
+// Returns sql.Result so callers can check RowsAffected() for concurrency safety.
+func (s *Store) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	return s.q.AcceptSchoolInvite(ctx, id)
+}
+
+// ListSchoolInvites returns a page of invites for a school with cursor-based
+// pagination. The caller fetches limit+1 rows to detect has_more.
+func (s *Store) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+	return s.q.ListSchoolInvites(ctx, storegen.ListSchoolInvitesParams{
+		SchoolID:         schoolID,
+		Column2:          status,
+		Column3:          search,
+		Column4:          cursorCreatedAt,
+		Column5:          cursorID,
+		Limit:            limit,
+	})
+}
+
+// ExpireSchoolInvites transitions pending invites whose expires_at has passed
+// to 'expired' status. Returns the IDs of expired invites.
+func (s *Store) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
+	return s.q.ExpireSchoolInvites(ctx)
+}
+
+// ResendSchoolInvite regenerates the token, resets expires_at, and sets
+// status to 'pending' for a pending or expired invite. Returns the updated invite.
+func (s *Store) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	return s.q.ResendSchoolInvite(ctx, storegen.ResendSchoolInviteParams{
+		ID:         inviteID,
+		Token:      token,
+		ExpiresAt:  expiresAt,
+	})
 }

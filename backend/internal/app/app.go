@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -65,6 +66,8 @@ type App struct {
 	log                  *logger.Logger
 	authSvc              *service.Service
 	authHdl              *handler.Handler
+	inviteSvc            *service.InviteService
+	inviteHdl            *handler.InviteHandler
 	countriesSvc         *countriesSvc.Service
 	countriesHdl         *countriesHdl.Handler
 	schoolsSvc           *schoolsSvc.Service
@@ -228,6 +231,19 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
+	// Invite service and handler
+	sessionResolver := middleware.NewSessionResolver(authStore, schoolsSvcInst, cfg, log).WithRedis(redisClient.Client)
+	inviteSvc := service.NewInviteService(authStore, cfg, log).
+		WithSchoolStatusLookup(func(ctx context.Context, schoolID uuid.UUID) (string, error) {
+			return schoolsSvcInst.GetSchoolStatus(ctx, schoolID)
+		}).
+		WithRedis(redisClient.Client).
+		WithInviteEmailSender(codeSender)
+	inviteHdl := handler.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacAuthStore{store: authStore},
+		Log:   log,
+	}, sessionResolver)
+
 	// Countries store, service, handler
 	countriesStoreInst := countriesStore.New(countriesQueries)
 	countriesSvcInst := countriesSvc.New(countriesStoreInst, cfg, log)
@@ -257,9 +273,6 @@ func New(cfg *config.Config) (*App, error) {
 	// Global rate limiter (for all /api/v1/* routes)
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
-	// Session resolution middleware with Redis caching
-	sessionResolver := middleware.NewSessionResolver(authStore, schoolsSvcInst, cfg, log).WithRedis(redisClient.Client)
-
 	// Health, readiness, and metrics endpoints
 	healthHdl := health.New(dbPool, redisPinger{client: redisClient})
 
@@ -271,6 +284,8 @@ func New(cfg *config.Config) (*App, error) {
 		log:                  log,
 		authSvc:              authSvc,
 		authHdl:              authHdl,
+		inviteSvc:            inviteSvc,
+		inviteHdl:            inviteHdl,
 		countriesSvc:         countriesSvcInst,
 		countriesHdl:         countriesHdlInst,
 		schoolsSvc:           schoolsSvcInst,
@@ -356,6 +371,23 @@ func (a *App) Start(ctx context.Context) error {
 	// Start the cleanup worker (removes data from abandoned onboarding flows).
 	go a.cleanupWorker.Start(ctx)
 
+	// Periodically expire pending invites whose expires_at has passed.
+	// Runs every 5 minutes; errors are logged but do not stop the ticker.
+	go func() {
+		ticker := time.NewTicker(5 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := a.inviteSvc.ExpireInvites(ctx); err != nil {
+					a.log.Error(ctx, err, "expire invites failed")
+				}
+			}
+		}
+	}()
+
 	a.log.Info(ctx, "starting API", "port", a.cfg.ServerPort)
 
 	errCh := make(chan error, 1)
@@ -416,6 +448,10 @@ func (a *App) registerRoutes(app *fiber.App) {
 	// Public auth routes
 	auth := api.Group("/auth")
 	a.authHdl.RegisterRoutes(auth)
+
+	// School invite routes
+	invites := api.Group("/school-invites")
+	a.inviteHdl.RegisterRoutes(invites)
 
 	// Education routes (flat resource paths under /api/v1)
 	a.countriesHdl.RegisterRoutes(api)

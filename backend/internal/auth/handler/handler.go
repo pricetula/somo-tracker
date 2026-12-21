@@ -213,11 +213,13 @@ type SessionResponse struct {
 
 // UserResponse is the response body for GET /api/v1/auth/me.
 type UserResponse struct {
-	OK      bool   `json:"ok"`
-	ID      string `json:"id"`
-	Email   string `json:"email"`
-	Name    string `json:"name,omitempty"`
-	Status  string `json:"status"`
+	OK               bool   `json:"ok"`
+	ID               string `json:"id"`
+	Email            string `json:"email"`
+	Name             string `json:"name,omitempty"`
+	Status           string `json:"status"`
+	ActiveSchoolID   string `json:"active_school_id,omitempty"`
+	ActiveSchoolRole string `json:"active_school_role,omitempty"`
 }
 
 // extractOTPRequest implements botdefense.RequestExtractor for the OTP request endpoint.
@@ -713,11 +715,13 @@ func (h *Handler) Me(c fiber.Ctx) error {
 	}
 
 	return c.Status(http.StatusOK).JSON(UserResponse{
-		OK:      true,
-		ID:      user.ID.String(),
-		Email:   user.Email,
-		Name:    user.Name.String,
-		Status:  string(user.Status),
+		OK:               true,
+		ID:               user.ID.String(),
+		Email:            user.Email,
+		Name:             user.Name.String,
+		Status:           string(user.Status),
+		ActiveSchoolID:   rbac.GetActiveSchoolIDFromContext(c),
+		ActiveSchoolRole: middleware.GetActiveSchoolRoleFromContext(c),
 	})
 }
 

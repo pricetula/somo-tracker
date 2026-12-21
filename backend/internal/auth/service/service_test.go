@@ -107,8 +107,8 @@ func (m *mockStore) CreateSchool(ctx context.Context, orgID uuid.UUID, name stri
 	return args.Get(0).(storegen.School), args.Error(1)
 }
 
-func (m *mockStore) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID) (storegen.UserSchool, error) {
-	args := m.Called(ctx, orgID, userID, schoolID)
+func (m *mockStore) CreateUserSchool(ctx context.Context, orgID, userID, schoolID uuid.UUID, role string) (storegen.UserSchool, error) {
+	args := m.Called(ctx, orgID, userID, schoolID, role)
 	return args.Get(0).(storegen.UserSchool), args.Error(1)
 }
 
@@ -197,6 +197,9 @@ func (m *mockStore) GetSchoolByID(ctx context.Context, id uuid.UUID) (storegen.S
 
 func (m *mockStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error) {
 	args := m.Called(ctx, userID, schoolID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
 	return args.Get(0).(*storegen.UserSchool), args.Error(1)
 }
 
@@ -223,6 +226,60 @@ func (m *mockStore) RevokeAllSessionsForUser(ctx context.Context, userID uuid.UU
 func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, adminID uuid.UUID, action, reason string) error {
 	args := m.Called(ctx, userID, adminID, action, reason)
 	return args.Error(0)
+}
+
+func (m *mockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, orgID, schoolID, invitedBy, email, role, token, expiresAt)
+	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
+}
+
+func (m *mockStore) GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, token)
+	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
+}
+
+func (m *mockStore) GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, email)
+	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
+}
+
+func (m *mockStore) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
+}
+
+func (m *mockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+
+func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error) {
+	args := m.Called(ctx, id)
+	return args.Get(0).(sql.Result), args.Error(1)
+}
+
+func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+	args := m.Called(ctx, schoolID, status, search, cursorCreatedAt, cursorID, limit)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]storegen.SchoolInvite), args.Error(1)
+}
+
+func (m *mockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
+	args := m.Called(ctx)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]uuid.UUID), args.Error(1)
+}
+
+func (m *mockStore) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, inviteID, token, expiresAt)
+	if args.Get(0) == nil {
+		return storegen.SchoolInvite{}, args.Error(1)
+	}
+	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
 }
 
 // mockSchoolsSvc implements schoolsSvc.ServiceInterface for service tests.
@@ -807,6 +864,8 @@ func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {
 	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Maybe()
 	store.On("GetUserByNormalizedEmail", ctx, "newuser@example.com").
 		Return(storegen.User{}, errNoRows).Once()
+	store.On("GetPendingSchoolInviteByEmail", ctx, "newuser@example.com").
+		Return(storegen.SchoolInvite{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, fmt.Sprintf("org-%s", challengeID.String()[:8])).
 		Return(org, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
@@ -890,6 +949,8 @@ func TestVerifyOTP_CreatesNewUser(t *testing.T) {
 	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Maybe()
 	store.On("GetUserByNormalizedEmail", ctx, "newuser@example.com").
 		Return(storegen.User{}, errNoRows).Once()
+	store.On("GetPendingSchoolInviteByEmail", ctx, "newuser@example.com").
+		Return(storegen.SchoolInvite{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, mock.Anything).
 		Return(org, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
@@ -925,7 +986,7 @@ func TestOnboard_Success(t *testing.T) {
 	store.On("WithTx", mock.Anything).Return(store).Once()
 	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(nil).Once()
 	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
-	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, schoolID, "owner").Return(storegen.UserSchool{}, nil).Once()
 	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
 	mockSchoolsSvcVal := &mockSchoolsSvc{}
@@ -957,7 +1018,7 @@ func TestOnboard_WithCountryAndEducationSystem(t *testing.T) {
 	store.On("WithTx", mock.Anything).Return(store).Once()
 	store.On("UpdateOrganization", ctx, orgID, "My Org").Return(nil).Once()
 	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
-	store.On("CreateUserSchool", ctx, orgID, userID, schoolID).Return(storegen.UserSchool{}, nil).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, schoolID, "owner").Return(storegen.UserSchool{}, nil).Once()
 	store.On("RevokeSession", ctx, oldTokenHash, "onboarded").Return(nil).Once()
 	store.On("CreateSession", ctx, mock.Anything, userID, orgID, uuid.NullUUID{UUID: schoolID, Valid: true}, "full", mock.Anything).Return(storegen.Session{}, nil).Once()
 	mockSchoolsSvcVal := &mockSchoolsSvc{}

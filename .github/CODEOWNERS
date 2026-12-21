@@ -1,0 +1,37 @@
+# CODEOWNERS for somo-tracker
+#
+# Files are matched from top to bottom; the last matching pattern wins.
+# When a teammate joins, add their GitHub handle to the relevant team below.
+#
+# Teams (define in GitHub Settings > Teams if desired):
+#   @somo-tracker/backend   - backend service, stores, handlers, migrations
+#   @somo-tracker/frontend  - Next.js app, components, features
+#   @somo-tracker/docs      - documentation, ADRs, specs
+#   @somo-tracker/infra     - docker-compose, Makefile, CI/CD, Doppler config
+
+# --- Backend ---
+/backend/                                     @pricetula
+/backend/internal/                            @pricetula
+/backend/migrations/                          @pricetula
+/backend/scripts/                             @pricetula
+
+# --- Frontend ---
+/frontend/                                    @pricetula
+/frontend/src/                                @pricetula
+
+# --- Infrastructure / config (root-level) ---
+/.doppler.yaml                                @pricetula
+/docker-compose.yml                           @pricetula
+/Makefile                                     @pricetula
+/lefthook.yml                                 @pricetula
+/.github/                                     @pricetula
+
+# --- Documentation ---
+/docs/                                        @pricetula
+/AGENTS.md                                    @pricetula
+/backend/AGENTS.md                            @pricetula
+/frontend/AGENTS.md                           @pricetula
+/RELEASE.md                                   @pricetula
+
+# --- Marketing (separate service) ---
+/marketing/                                   @pricetula

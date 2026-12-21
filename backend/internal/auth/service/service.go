@@ -562,6 +562,30 @@ func (s *Service) RecoverAccount(ctx context.Context, adminID, targetUserID uuid
 	return nil
 }
 
+// ListUsersParams holds parameters for listing users.
+type ListUsersParams struct {
+	Search  string
+	Status  string
+	Role    string
+	Cursor  string
+	Limit   int
+}
+
+// ListUsers returns a page of users with optional search, status, and role filters.
+func (s *Service) ListUsers(ctx context.Context, params ListUsersParams) ([]storegen.User, string, error) {
+	users, nextCursor, err := s.store.ListUsers(ctx, store.ListUsersParams{
+		Search:  params.Search,
+		Status:  params.Status,
+		Role:    params.Role,
+		Cursor:  params.Cursor,
+		Limit:   params.Limit,
+	})
+	if err != nil {
+		return nil, "", apperr.Wrap(apperr.INTERNAL_ERROR, "list users", err)
+	}
+	return users, nextCursor, nil
+}
+
 // normalizeEmail lowercases and trims an email address.
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))

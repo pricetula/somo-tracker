@@ -138,3 +138,19 @@ LIMIT 2;
 SELECT us.id, us.organization_id, us.user_id, us.school_id, us.role, us.status, us.created_at, us.revoked_at
 FROM user_schools us
 WHERE us.user_id = $1 AND us.school_id = $2 AND us.status = 'ACTIVE' AND us.revoked_at IS NULL;
+
+-- name: ListUsers :many
+SELECT u.id, u.organization_id, u.email, u.normalized_email, u.name, u.status,
+       u.email_verified_at, u.created_at, u.updated_at, u.deleted_at
+FROM users u
+WHERE u.deleted_at IS NULL
+  AND ($1::text = '' OR u.email ILIKE '%' || $1::text || '%')
+  AND ($2::text = '' OR u.name ILIKE '%' || $2::text || '%')
+  AND ($3::user_status = ''::user_status OR u.status = $3::user_status)
+  AND ($4::text = '' OR EXISTS (
+    SELECT 1 FROM user_schools us
+    WHERE us.user_id = u.id AND us.status = 'ACTIVE' AND us.role = $4::text
+  ))
+  AND ($5::timestamptz = '0001-01-01T00:00:00Z' OR (u.created_at, u.id) < ($5::timestamptz, $6::uuid))
+ORDER BY u.created_at DESC, u.id DESC
+LIMIT $7;

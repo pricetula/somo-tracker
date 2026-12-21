@@ -191,6 +191,34 @@ definitions:
       session_type:
         type: string
     type: object
+  handler.UserListItem:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      email_verified:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      status:
+        type: string
+    type: object
+  handler.UserListResponse:
+    properties:
+      has_more:
+        type: boolean
+      next_cursor:
+        type: string
+      ok:
+        type: boolean
+      users:
+        items:
+          $ref: '#/definitions/handler.UserListItem'
+        type: array
+    type: object
   handler.UserResponse:
     properties:
       active_school_id:
@@ -913,6 +941,53 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Get session
+      tags:
+      - auth
+  /api/v1/auth/users:
+    get:
+      description: List users in the organization with optional search, status, and
+        role filters.
+      parameters:
+      - description: Search by email or name
+        in: query
+        name: search
+        type: string
+      - description: Filter by user status (ACTIVE, SUSPENDED, REVOKED)
+        in: query
+        name: status
+        type: string
+      - description: Filter by school role (viewer, teacher, admin, owner)
+        in: query
+        name: role
+        type: string
+      - description: Pagination cursor (from next_cursor in previous response)
+        in: query
+        name: cursor
+        type: string
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.UserListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List users
       tags:
       - auth
   /api/v1/countries:

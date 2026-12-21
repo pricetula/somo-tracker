@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -337,6 +338,86 @@ func (s *Store) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUI
 // InvalidateChallengesByEmail marks all unused challenges for an email as used.
 func (s *Store) InvalidateChallengesByEmail(ctx context.Context, emailNormalized string) error {
 	return s.q.InvalidateChallengesByEmail(ctx, emailNormalized)
+}
+
+// ListUsersParams holds parameters for listing users with cursor-based pagination.
+type ListUsersParams struct {
+	Search  string
+	Status  string
+	Role    string
+	Cursor  string
+	Limit   int
+}
+
+// ListUsers returns a page of users with optional search, status, and role filters.
+// Users are ordered by created_at DESC, id DESC. The cursor is an opaque string
+// encoding the last seen created_at and id for keyset pagination.
+func (s *Store) ListUsers(ctx context.Context, params ListUsersParams) ([]storegen.User, string, error) {
+	// Decode cursor
+	var cursorTime time.Time
+	var cursorID uuid.UUID
+	if params.Cursor != "" {
+		parts := strings.Split(params.Cursor, "|")
+		if len(parts) == 2 {
+			var err error
+			cursorTime, err = time.Parse(time.RFC3339, parts[0])
+			if err != nil {
+				return nil, "", fmt.Errorf("parse cursor time: %w", err)
+			}
+			cursorID, err = uuid.Parse(parts[1])
+			if err != nil {
+				return nil, "", fmt.Errorf("parse cursor id: %w", err)
+			}
+		}
+	}
+
+	// For keyset pagination, we fetch limit+1 rows to detect has_more.
+	// Pass empty time / nil UUID for initial page (no cursor).
+	cursorTimeParam := cursorTime
+	cursorIDParam := cursorID
+	if params.Cursor == "" {
+		cursorTimeParam = time.Time{}
+		cursorIDParam = uuid.Nil
+	}
+
+	rows, err := s.q.ListUsers(ctx, storegen.ListUsersParams{
+		Column1: params.Search,   // email search
+		Column2: params.Search,   // name search (same search term)
+		Column3: storegen.UserStatus(params.Status),
+		Column4: params.Role,
+		Column5: cursorTimeParam,
+		Column6: cursorIDParam,
+		Limit:   int32(params.Limit + 1),
+	})
+	if err != nil {
+		return nil, "", fmt.Errorf("list users: %w", err)
+	}
+
+	var users []storegen.User
+	for _, r := range rows {
+		users = append(users, storegen.User{
+			ID:              r.ID,
+			OrganizationID:  r.OrganizationID,
+			Email:           r.Email,
+			NormalizedEmail: r.NormalizedEmail,
+			Name:            r.Name,
+			Status:          r.Status,
+			EmailVerifiedAt: r.EmailVerifiedAt,
+			CreatedAt:       r.CreatedAt,
+			UpdatedAt:       r.UpdatedAt,
+			DeletedAt:       r.DeletedAt,
+		})
+	}
+
+	// Determine next cursor
+	var nextCursor string
+	if len(users) > params.Limit {
+		users = users[:params.Limit]
+		last := users[len(users)-1]
+		nextCursor = last.CreatedAt.UTC().Format(time.RFC3339) + "|" + last.ID.String()
+	}
+
+	return users, nextCursor, nil
 }
 
 // GetUserByID retrieves a user by ID (for session revalidation).

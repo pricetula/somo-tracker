@@ -548,6 +548,88 @@ func (q *Queries) InvalidateChallengesByEmail(ctx context.Context, emailNormaliz
 	return err
 }
 
+const listUsers = `-- name: ListUsers :many
+SELECT u.id, u.organization_id, u.email, u.normalized_email, u.name, u.status,
+       u.email_verified_at, u.created_at, u.updated_at, u.deleted_at
+FROM users u
+WHERE u.deleted_at IS NULL
+  AND ($1::text = '' OR u.email ILIKE '%' || $1::text || '%')
+  AND ($2::text = '' OR u.name ILIKE '%' || $2::text || '%')
+  AND ($3::user_status = ''::user_status OR u.status = $3::user_status)
+  AND ($4::text = '' OR EXISTS (
+    SELECT 1 FROM user_schools us
+    WHERE us.user_id = u.id AND us.status = 'ACTIVE' AND us.role = $4::text
+  ))
+  AND ($5::timestamptz = '0001-01-01T00:00:00Z' OR (u.created_at, u.id) < ($5::timestamptz, $6::uuid))
+ORDER BY u.created_at DESC, u.id DESC
+LIMIT $7
+`
+
+type ListUsersParams struct {
+	Column1 string
+	Column2 string
+	Column3 UserStatus
+	Column4 string
+	Column5 time.Time
+	Column6 uuid.UUID
+	Limit   int32
+}
+
+type ListUsersRow struct {
+	ID              uuid.UUID
+	OrganizationID  uuid.UUID
+	Email           string
+	NormalizedEmail string
+	Name            sql.NullString
+	Status          UserStatus
+	EmailVerifiedAt sql.NullTime
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       sql.NullTime
+}
+
+func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUsers,
+		arg.Column1,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Column5,
+		arg.Column6,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersRow
+	for rows.Next() {
+		var i ListUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.Email,
+			&i.NormalizedEmail,
+			&i.Name,
+			&i.Status,
+			&i.EmailVerifiedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markChallengeUsed = `-- name: MarkChallengeUsed :execresult
 UPDATE login_challenges
 SET used_at = NOW()

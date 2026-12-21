@@ -646,6 +646,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List users
+         * @description List users in the organization with optional search, status, and role filters.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Search by email or name */
+                    search?: string;
+                    /** @description Filter by user status (ACTIVE, SUSPENDED, REVOKED) */
+                    status?: string;
+                    /** @description Filter by school role (viewer, teacher, admin, owner) */
+                    role?: string;
+                    /** @description Pagination cursor (from next_cursor in previous response) */
+                    cursor?: string;
+                    /** @description Page size (default 20, max 100) */
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["handler.UserListResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/countries": {
         parameters: {
             query?: never;
@@ -2061,6 +2138,20 @@ export interface components {
             needs_onboarding?: boolean;
             ok?: boolean;
             session_type?: string;
+        };
+        "handler.UserListItem": {
+            created_at?: string;
+            email?: string;
+            email_verified?: boolean;
+            id?: string;
+            name?: string;
+            status?: string;
+        };
+        "handler.UserListResponse": {
+            has_more?: boolean;
+            next_cursor?: string;
+            ok?: boolean;
+            users?: components["schemas"]["handler.UserListItem"][];
         };
         "handler.UserResponse": {
             active_school_id?: string;

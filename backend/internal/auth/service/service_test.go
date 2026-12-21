@@ -282,6 +282,14 @@ func (m *mockStore) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, 
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
 }
 
+func (m *mockStore) ListUsers(ctx context.Context, params store.ListUsersParams) ([]storegen.User, string, error) {
+	args := m.Called(ctx, params)
+	if args.Get(0) == nil {
+		return nil, "", args.Error(1)
+	}
+	return args.Get(0).([]storegen.User), args.Get(1).(string), args.Error(2)
+}
+
 // mockSchoolsSvc implements schoolsSvc.ServiceInterface for service tests.
 type mockSchoolsSvc struct {
 	mock.Mock

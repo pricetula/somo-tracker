@@ -500,6 +500,31 @@ func (s *Store) GetSchoolInviteByToken(ctx context.Context, token string) (store
 	return s.q.GetSchoolInviteByToken(ctx, token)
 }
 
+// GetPendingSchoolInviteByEmail retrieves a pending school invite by email address.
+func (s *Store) GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error) {
+	row := s.pool.StdlibDB.QueryRowContext(ctx, `
+		SELECT id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+		FROM school_invites
+		WHERE email = $1 AND status = 'pending'
+		LIMIT 1
+	`, email)
+	var i storegen.SchoolInvite
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.SchoolID,
+		&i.Email,
+		&i.InvitedBy,
+		&i.Role,
+		&i.Token,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.AcceptedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 // GetSchoolInviteByID retrieves an invite by its ID.
 func (s *Store) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
 	return s.q.GetSchoolInviteByID(ctx, id)

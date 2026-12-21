@@ -238,6 +238,11 @@ func (m *mockStore) GetSchoolInviteByToken(ctx context.Context, token string) (s
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
 }
 
+func (m *mockStore) GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, email)
+	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
+}
+
 func (m *mockStore) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
 	args := m.Called(ctx, id)
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
@@ -859,6 +864,8 @@ func TestVerifyOTP_NoUserFound_CreatesAccount(t *testing.T) {
 	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Maybe()
 	store.On("GetUserByNormalizedEmail", ctx, "newuser@example.com").
 		Return(storegen.User{}, errNoRows).Once()
+	store.On("GetPendingSchoolInviteByEmail", ctx, "newuser@example.com").
+		Return(storegen.SchoolInvite{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, fmt.Sprintf("org-%s", challengeID.String()[:8])).
 		Return(org, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").
@@ -942,6 +949,8 @@ func TestVerifyOTP_CreatesNewUser(t *testing.T) {
 	store.On("IncrementChallengeAttempt", ctx, mock.MatchedBy(func(id uuid.UUID) bool { return true })).Return(nil).Maybe()
 	store.On("GetUserByNormalizedEmail", ctx, "newuser@example.com").
 		Return(storegen.User{}, errNoRows).Once()
+	store.On("GetPendingSchoolInviteByEmail", ctx, "newuser@example.com").
+		Return(storegen.SchoolInvite{}, errNoRows).Once()
 	store.On("CreateOrganization", ctx, mock.Anything).
 		Return(org, nil).Once()
 	store.On("CreateUser", ctx, newOrgID, "newuser@example.com", "newuser@example.com", "").

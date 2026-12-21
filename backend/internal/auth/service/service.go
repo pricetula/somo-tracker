@@ -300,9 +300,10 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 		return VerifyOTPResponse{}, apperr.New(apperr.INVALID_TOKEN, "challenge already claimed")
 	}
 
-	// Resolve user by email. If none exists, just-in-time provision a minimal
-	// account (org + school + user with placeholder names) and issue a
-	// temporary 30-minute session so the user can complete onboarding.
+	// Resolve user by email. If none exists, check for a pending school invite.
+	// If an invite exists, provision the user in the inviter's organization and
+	// school (skip onboarding). Otherwise, just-in-time provision a standalone
+	// account with a temporary session for onboarding.
 	user, err := s.store.GetUserByNormalizedEmail(ctx, challenge.EmailNormalized)
 	justCreated := false
 	if err != nil {
@@ -310,22 +311,55 @@ func (s *Service) VerifyOTP(ctx context.Context, req VerifyOTPRequest) (VerifyOT
 			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "get user", err)
 		}
 
-		orgName := fmt.Sprintf("org-%s", challenge.ID.String()[:8])
-		org, createOrgErr := s.store.CreateOrganization(ctx, orgName)
-		if createOrgErr != nil {
-			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create organization", createOrgErr)
-		}
+		// Check for a pending school invite for this email.
+		invite, inviteErr := s.store.GetPendingSchoolInviteByEmail(ctx, challenge.EmailNormalized)
+		if inviteErr == nil {
+			// Invite found: create user in the inviter's organization, create
+			// the school membership, and accept the invite — all atomically.
+			// The user is fully provisioned (org + school already exist), so
+			// onboarding is not required.
+			user, err = s.store.CreateUser(ctx, invite.OrganizationID, challenge.EmailNormalized, challenge.EmailNormalized, "")
+			if err != nil {
+				return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create user", err)
+			}
 
-		// NOTE: Do NOT create a school here during JIT provisioning. The school
-		// is created during onboarding (POST /api/v1/auth/onboard) when the user
-		// provides the proper school name. Creating a placeholder "School" here
-		// would leave an orphaned record with no user_school membership if the
-		// user never completes onboarding.
-		user, err = s.store.CreateUser(ctx, org.ID, challenge.EmailNormalized, challenge.EmailNormalized, "")
-		if err != nil {
-			return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create user", err)
+			tx, txErr := s.store.BeginTx(ctx)
+			if txErr != nil {
+				return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "begin transaction", txErr)
+			}
+			txStore := s.store.WithTx(tx)
+			defer func() { _ = tx.Rollback() }()
+
+			if _, err := txStore.CreateUserSchool(ctx, invite.OrganizationID, user.ID, invite.SchoolID, invite.Role); err != nil {
+				return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create school membership", err)
+			}
+			if _, err := txStore.AcceptSchoolInvite(ctx, invite.ID); err != nil {
+				return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "accept invite", err)
+			}
+			if err := tx.Commit(); err != nil {
+				return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "commit transaction", err)
+			}
+
+			justCreated = false
+		} else {
+			// No pending invite: standard JIT provisioning with a new org.
+			orgName := fmt.Sprintf("org-%s", challenge.ID.String()[:8])
+			org, createOrgErr := s.store.CreateOrganization(ctx, orgName)
+			if createOrgErr != nil {
+				return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create organization", createOrgErr)
+			}
+
+			// NOTE: Do NOT create a school here during JIT provisioning. The school
+			// is created during onboarding (POST /api/v1/auth/onboard) when the user
+			// provides the proper school name. Creating a placeholder "School" here
+			// would leave an orphaned record with no user_school membership if the
+			// user never completes onboarding.
+			user, err = s.store.CreateUser(ctx, org.ID, challenge.EmailNormalized, challenge.EmailNormalized, "")
+			if err != nil {
+				return VerifyOTPResponse{}, apperr.Wrap(apperr.INTERNAL_ERROR, "create user", err)
+			}
+			justCreated = true
 		}
-		justCreated = true
 	}
 
 	// Generate opaque session token

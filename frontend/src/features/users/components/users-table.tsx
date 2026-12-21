@@ -8,7 +8,15 @@ import { userFilters } from "../filters";
 import { listUsers } from "../api/users.api";
 import type { User } from "../types";
 
-export function UsersTable() {
+interface UsersTableProps {
+  /**
+   * Optional initial role filter. When set, the table is pre-filtered to show
+   * only users with this role (e.g. "teacher", "admin", "owner", "viewer").
+   */
+  roleFilter?: User["role"];
+}
+
+export function UsersTable({ roleFilter }: UsersTableProps = {}) {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
@@ -46,7 +54,10 @@ export function UsersTable() {
         columns={usersColumns}
         fetchPage={fetchPage}
         getRowId={getUserId}
-        initialFilters={{ status: [], role: [] }}
+        initialFilters={{
+          status: [],
+          role: roleFilter ? [roleFilter] : [],
+        }}
         initialSorting={[{ id: "created_at", desc: true }]}
         filters={userFilters}
         pageSize={20}

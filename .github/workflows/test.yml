@@ -4,7 +4,7 @@ name: Test
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
   # run unit tests separately since they don't need docker for integration tests

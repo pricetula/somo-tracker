@@ -107,6 +107,14 @@ func (m *inviteMockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID)
 	return args.Error(0)
 }
 
+func (m *inviteMockStore) ListUsers(ctx context.Context, params store.ListUsersParams) ([]storegen.User, string, error) {
+	args := m.Called(ctx, params)
+	if args.Get(0) == nil {
+		return nil, "", args.Error(1)
+	}
+	return args.Get(0).([]storegen.User), args.Get(1).(string), args.Error(2)
+}
+
 func (m *inviteMockStore) BeginTx(ctx context.Context) (*sql.Tx, error) {
 	args := m.Called(ctx)
 	return nil, args.Error(0)

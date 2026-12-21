@@ -2,10 +2,17 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { DataTable } from './components/data-table'
+import { DataTableToolbar } from './components/data-table-toolbar'
+import type { DataTableFilter } from './types'
 
 // Mock the complex hooks used by DataTable
 vi.mock('./hooks/use-data-table', () => ({
   useDataTable: vi.fn(),
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: vi.fn(() => ({ push: vi.fn(), replace: vi.fn() })),
+  useSearchParams: vi.fn(() => new URLSearchParams()),
+  usePathname: vi.fn(() => '/test'),
 }))
 vi.mock('@/components/ui/toast', () => ({
   useToastManager: vi.fn(() => ({ add: vi.fn() })),
@@ -237,5 +244,163 @@ describe('DataTable', () => {
 
     const skeletonRows = container.querySelectorAll('.animate-pulse')
     expect(skeletonRows.length).toBeGreaterThan(0)
+  })
+
+  it('does not render Add link when addUrl is not provided', () => {
+    renderTable()
+
+    expect(screen.queryByText(/^Add$/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('renders Add link when addUrl is provided', () => {
+    renderTable({ addUrl: '/students/add' })
+
+    const addLink = screen.getByRole('link', { name: /^Add$/ })
+    expect(addLink).toBeInTheDocument()
+    expect(addLink).toHaveAttribute('href', '/students/add')
+  })
+
+  it('does not render Clear filters button when no filters are active', () => {
+    Object.assign(defaultTableApi, { filters: { status: '' } })
+    renderTable({
+      filters: [
+        { id: 'status', label: 'Status', type: 'multi-select', options: [] },
+      ] as DataTableFilter[],
+    })
+
+    expect(screen.queryByRole('button', { name: /clear filters/i })).not.toBeInTheDocument()
+  })
+
+  it('renders Clear filters button when filters are active', () => {
+    Object.assign(defaultTableApi, { filters: { status: ['active'] } })
+    renderTable({
+      filters: [
+        { id: 'status', label: 'Status', type: 'multi-select', options: [] },
+      ] as DataTableFilter[],
+    })
+
+    const clearButton = screen.getByRole('button', { name: /clear filters/i })
+    expect(clearButton).toBeInTheDocument()
+  })
+
+  it('calls setFilters with empty object when Clear filters is clicked', () => {
+    Object.assign(defaultTableApi, { filters: { status: ['active'] } })
+    renderTable({
+      filters: [
+        { id: 'status', label: 'Status', type: 'multi-select', options: [] },
+      ] as DataTableFilter[],
+    })
+
+    const clearButton = screen.getByRole('button', { name: /clear filters/i })
+    fireEvent.click(clearButton)
+
+    expect(defaultTableApi.setFilters).toHaveBeenCalledWith({})
+  })
+
+})
+
+describe('DataTableToolbar', () => {
+  const mockFilters: DataTableFilter[] = [
+    {
+      id: 'status',
+      label: 'Status',
+      type: 'multi-select',
+      placeholder: 'All statuses',
+      options: [
+        { label: 'Active', value: 'active' },
+        { label: 'Inactive', value: 'inactive' },
+      ],
+    },
+  ]
+
+  const renderToolbar = (overrides: Partial<Parameters<typeof DataTableToolbar>[0]> = {}) => {
+    const defaultProps = {
+      id: 'test-toolbar',
+      search: '',
+      setSearch: vi.fn(),
+      filters: mockFilters,
+      filterValues: {},
+      onFilterChange: vi.fn(),
+    }
+    return render(<DataTableToolbar {...defaultProps} {...overrides} />)
+  }
+
+  it('renders Add link when addUrl is provided', () => {
+    renderToolbar({ addUrl: '/students/add' })
+
+    const addLink = screen.getByRole('link', { name: /^Add$/ })
+    expect(addLink).toBeInTheDocument()
+    expect(addLink).toHaveAttribute('href', '/students/add')
+  })
+
+  it('does not render Add link when addUrl is not provided', () => {
+    renderToolbar()
+
+    expect(screen.queryByRole('link', { name: /^Add$/ })).not.toBeInTheDocument()
+  })
+
+  it('does not render Clear filters button when no filters are active', () => {
+    renderToolbar({ filterValues: {} })
+
+    expect(screen.queryByRole('button', { name: /clear filters/i })).not.toBeInTheDocument()
+  })
+
+  it('renders Clear filters button when filters are active', () => {
+    renderToolbar({ filterValues: { status: ['active'] } })
+
+    const clearButton = screen.getByRole('button', { name: /clear filters/i })
+    expect(clearButton).toBeInTheDocument()
+  })
+
+  it('calls onFilterChange with empty object when Clear filters is clicked', () => {
+    const onFilterChange = vi.fn()
+    renderToolbar({ filterValues: { status: ['active'] }, onFilterChange })
+
+    const clearButton = screen.getByRole('button', { name: /clear filters/i })
+    fireEvent.click(clearButton)
+
+    expect(onFilterChange).toHaveBeenCalledWith({})
+  })
+
+  it('debounces filter changes', () => {
+    vi.useFakeTimers()
+    const onFilterChange = vi.fn()
+    renderToolbar({ onFilterChange })
+
+    // Open the Combobox dropdown and select an option
+    const trigger = screen.getAllByRole('button')[0]
+    fireEvent.click(trigger)
+
+    const activeOption = screen.getByRole('option', { name: 'Active' })
+    fireEvent.click(activeOption)
+
+    // Should not call onFilterChange immediately
+    expect(onFilterChange).not.toHaveBeenCalled()
+
+    // Advance past debounceMs (default 300ms)
+    vi.advanceTimersByTime(300)
+    expect(onFilterChange).toHaveBeenCalledWith({ status: ['active'] })
+
+    vi.useRealTimers()
+  })
+
+  it('calls onFilterChange after debounce flushes even with debounceMs=0', () => {
+    vi.useFakeTimers()
+    const onFilterChange = vi.fn()
+    renderToolbar({ onFilterChange, debounceMs: 0 })
+
+    // Open the Combobox dropdown and select an option
+    const trigger = screen.getAllByRole('button')[0]
+    fireEvent.click(trigger)
+
+    const activeOption = screen.getByRole('option', { name: 'Active' })
+    fireEvent.click(activeOption)
+
+    // setTimeout(0) still defers; flush timers to observe the call
+    vi.advanceTimersByTime(0)
+    expect(onFilterChange).toHaveBeenCalledWith({ status: ['active'] })
+
+    vi.useRealTimers()
   })
 })

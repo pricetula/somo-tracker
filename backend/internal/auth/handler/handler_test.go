@@ -234,6 +234,10 @@ func (m *mockStore) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, 
 	return storegen.SchoolInvite{}, nil
 }
 
+func (m *mockStore) ListUsers(ctx context.Context, params store.ListUsersParams) ([]storegen.User, string, error) {
+	return nil, "", nil
+}
+
 // Ensure mockStore satisfies store.StoreInterface.
 var _ store.StoreInterface = (*mockStore)(nil)
 

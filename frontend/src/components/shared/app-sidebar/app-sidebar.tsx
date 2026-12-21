@@ -62,6 +62,9 @@ const navGroups = [
     icon: <Users />,
     links: [
       { title: "Teachers", href: "/teachers", icon: <User /> },
+      { title: "Admins", href: "/admins", icon: <User /> },
+      { title: "Owners", href: "/owners", icon: <User /> },
+      { title: "Viewers", href: "/viewers", icon: <User /> },
       { title: "Parents", href: "/parents", icon: <UserCircle /> },
       { title: "Invitations", href: "/invites", icon: <UserPlus /> },
     ],

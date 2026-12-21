@@ -16,9 +16,6 @@ export default function AdminsPage() {
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2">
-          <Link href="/users">
-            <Button variant="outline">All users</Button>
-          </Link>
           <Link href="/users/add">
             <Button variant="outline">Add user</Button>
           </Link>

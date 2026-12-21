@@ -90,6 +90,12 @@ export interface DataTableProps<T extends RowData> {
    */
   onRowClick?: (row: T, rowId: string) => void;
 
+  /**
+   * Optional URL for an "Add" action. When provided, a link button (+) is
+   * rendered in the toolbar that navigates to this URL on click.
+   */
+  addUrl?: string;
+
   enableRowSelection?: boolean;
 
   enableVirtualization?: boolean;

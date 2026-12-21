@@ -32,6 +32,7 @@ export function DataTable<T extends RowData>({
   enableRowSelection = false,
   enableVirtualization = true,
   onRowClick,
+  addUrl,
 }: DataTableProps<T>) {
   const {
     query,
@@ -187,12 +188,13 @@ export function DataTable<T extends RowData>({
         filterValues={filters}
         onFilterChange={setFilters}
         isLoading={isLoadingMore}
+        addUrl={addUrl}
       />
       <div
         ref={(el) => {
           scrollRef.current = el;
         }}
-        className="flex-1 overflow-auto min-h-0 border border-border rounded-b-md"
+        className="flex-1 overflow-auto min-h-0 border border-border rounded-b-md [&_::-webkit-scrollbar]:h-2 [&_::-webkit-scrollbar]:w-2 [&_::-webkit-scrollbar-track]:bg-background [&_::-webkit-scrollbar-thumb]:bg-border [&_::-webkit-scrollbar-thumb:hover]:bg-border/60 [&_::-webkit-scrollbar-thumb]:rounded-full"
         style={{ maxHeight: "calc(100dvh - 16rem)" }}
       >
         <DataTableHeader

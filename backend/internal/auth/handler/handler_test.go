@@ -206,6 +206,10 @@ func (m *mockStore) GetSchoolInviteByToken(ctx context.Context, token string) (s
 	return storegen.SchoolInvite{}, nil
 }
 
+func (m *mockStore) GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error) {
+	return storegen.SchoolInvite{}, nil
+}
+
 func (m *mockStore) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
 	return storegen.SchoolInvite{}, nil
 }

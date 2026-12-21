@@ -70,6 +70,8 @@ type StoreInterface interface {
 	// School invite management
 	CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
 	GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error)
+	// GetPendingSchoolInviteByEmail retrieves a pending school invite by email address.
+	GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error)
 	GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error)
 	RescindSchoolInvite(ctx context.Context, id uuid.UUID) error
 	// AcceptSchoolInvite returns sql.Result so callers can check RowsAffected()

@@ -58,6 +58,11 @@ func (m *inviteMockStore) GetSchoolInviteByToken(ctx context.Context, token stri
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
 }
 
+func (m *inviteMockStore) GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, email)
+	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
+}
+
 func (m *inviteMockStore) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
 	args := m.Called(ctx, id)
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)

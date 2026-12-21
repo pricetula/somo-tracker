@@ -34,7 +34,7 @@ type AcceptInviteResponse = {
 export type { AcceptInviteResponse };
 
 export async function createInvite(input: CreateInviteInput): Promise<Invite> {
-  const res = await fetch(`/api/v1/school-invites`, {
+  const res = await fetch(`/api/school-invites`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -62,7 +62,7 @@ export async function createInvite(input: CreateInviteInput): Promise<Invite> {
 }
 
 export async function acceptInvite(input: AcceptInviteInput): Promise<AcceptInviteResponse> {
-  const res = await fetch(`/api/v1/school-invites/accept`, {
+  const res = await fetch(`/api/school-invites/accept`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -113,7 +113,7 @@ export async function listInvites({
     }
   }
 
-  const res = await fetch(`/api/v1/school-invites?${params.toString()}`, {
+  const res = await fetch(`/api/school-invites?${params.toString()}`, {
     method: "GET",
     credentials: "include",
     cache: "no-store",

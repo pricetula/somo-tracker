@@ -25,6 +25,8 @@ import (
 	studentsSvc "somotracker/internal/students/service"
 	classesHdl "somotracker/internal/classes/handler"
 	classesSvc "somotracker/internal/classes/service"
+	teachersHdl "somotracker/internal/teachers/handler"
+	teachersSvc "somotracker/internal/teachers/service"
 	systemsHdl "somotracker/internal/systems/handler"
 	termsHdl "somotracker/internal/terms/handler"
 	termsSvc "somotracker/internal/terms/service"
@@ -125,6 +127,8 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 	studentsHdlInst := studentsHdl.New(studentsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	classesSvcInst := classesSvc.New(nil, cfg, log)
 	classesHdlInst := classesHdl.New(classesSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	teachersSvcInst := teachersSvc.New(nil, cfg, log)
+	teachersHdlInst := teachersHdl.New(teachersSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	healthHdl := health.New(nil, nil)
 
 	app := httpserver.New(cfg, log).App()
@@ -142,6 +146,8 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 		studentsHdl:          studentsHdlInst,
 		classesSvc:           classesSvcInst,
 		classesHdl:           classesHdlInst,
+		teachersSvc:          teachersSvcInst,
+		teachersHdl:          teachersHdlInst,
 		healthHdl:            healthHdl,
 		versioningMiddleware: versioning.NewDeprecationMiddleware(versioning.NewRegistry()),
 	}).registerRoutes(app)

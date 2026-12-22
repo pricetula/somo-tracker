@@ -606,6 +606,7 @@ type Teacher struct {
 	FullName       string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	DeletedAt      sql.NullTime
 }
 
 type TeacherQualification struct {

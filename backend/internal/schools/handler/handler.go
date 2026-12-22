@@ -149,7 +149,40 @@ func parseSchoolID(c fiber.Ctx) (uuid.UUID, error) {
 	return schoolID, nil
 }
 
-// UpdateSchool updates basic school information.
+// GetActiveSchool returns the active school from the user's session.
+// @Summary      Get active school
+// @Description  Get the active school from the current session
+// @Tags         schools
+// @Produce      json
+// @Success      200 {object} service.SchoolResponse
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      401 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/schools/active [get]
+func (h *Handler) GetActiveSchool(c fiber.Ctx) error {
+	sessionToken := c.Cookies(h.cfg.SessionCookieName)
+	if sessionToken == "" {
+		return apperr.New(apperr.UNAUTHENTICATED, "session cookie not found")
+	}
+	tokenHash := sha256.Sum256([]byte(sessionToken))
+	session, err := h.authStore.GetSessionByTokenHash(c.Context(), tokenHash[:])
+	if err != nil {
+		return apperr.New(apperr.UNAUTHENTICATED, "session not found")
+	}
+
+	if !session.ActiveSchoolID.Valid {
+		return apperr.New(apperr.INVALID_REQUEST, "no active school in session")
+	}
+
+	resp, err := h.svc.GetSchoolResponse(c.Context(), session.ActiveSchoolID.UUID)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(resp)
+}
+
+// PatchSchool updates basic school information.
 // @Summary      Update school
 // @Description  Update basic school information for a school
 // @Tags         schools
@@ -161,8 +194,8 @@ func parseSchoolID(c fiber.Ctx) (uuid.UUID, error) {
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      403 {object} apperr.ErrorResponse
 // @Failure      404 {object} apperr.ErrorResponse
-// @Router       /api/v1/schools/{schoolId} [put]
-func (h *Handler) UpdateSchool(c fiber.Ctx) error {
+// @Router       /api/v1/schools/{schoolId} [patch]
+func (h *Handler) PatchSchool(c fiber.Ctx) error {
 	schoolID, err := parseSchoolID(c)
 	if err != nil {
 		return err
@@ -186,6 +219,203 @@ func (h *Handler) UpdateSchool(c fiber.Ctx) error {
 		return err
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
+}
+
+// CreateSchoolSubject creates a single school subject.
+// @Summary      Create school subject
+// @Description  Create a new subject for the active school
+// @Tags         schools
+// @Accept       json
+// @Produce      json
+// @Param        request body service.SchoolSubjectInput true "School subject"
+// @Success      200 {object} service.SchoolSubjectResponse
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Router       /api/v1/schools/subjects [post]
+func (h *Handler) CreateSchoolSubject(c fiber.Ctx) error {
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSchoolAccess(c, h.svc, schoolID); err != nil {
+		return err
+	}
+
+	var subj service.SchoolSubjectInput
+	if err := h.validator.BindAndValidate(c, &subj); err != nil {
+		return err
+	}
+
+	resp, err := h.svc.CreateSchoolSubject(c.Context(), schoolID, subj)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(resp)
+}
+
+// PatchSchoolSubject updates the compulsory/active flags of a subject.
+// @Summary      Update school subject flags
+// @Description  Update compulsory/active flags of a school subject
+// @Tags         schools
+// @Accept       json
+// @Produce      json
+// @Param        subjectId path string true "Subject ID"
+// @Param        request body object true "Subject flags"
+// @Success      200 {object} map[string]interface{}
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/schools/subjects/{subjectId} [patch]
+func (h *Handler) PatchSchoolSubject(c fiber.Ctx) error {
+	subjectIDStr := c.Params("subjectId")
+	if subjectIDStr == "" {
+		return apperr.New(apperr.INVALID_REQUEST, "subjectId is required")
+	}
+	subjectID, err := uuid.Parse(subjectIDStr)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid subjectId")
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSchoolAccess(c, h.svc, schoolID); err != nil {
+		return err
+	}
+
+	type PatchSubjectRequest struct {
+		IsCompulsory *bool `json:"is_compulsory,omitempty"`
+		IsActive     *bool `json:"is_active,omitempty"`
+	}
+	var req PatchSubjectRequest
+	if err := h.validator.BindAndValidate(c, &req); err != nil {
+		return err
+	}
+
+	if req.IsCompulsory == nil && req.IsActive == nil {
+		return apperr.New(apperr.INVALID_REQUEST, "at least one of is_compulsory or is_active is required")
+	}
+
+	isCompulsory := false
+	isActive := false
+	if req.IsCompulsory != nil {
+		isCompulsory = *req.IsCompulsory
+	}
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
+
+	if err := h.svc.UpdateSchoolSubjectFlags(c.Context(), subjectID, schoolID, isCompulsory, isActive); err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
+}
+
+// GetSchoolGradingBands returns grading bands for the active school's scale.
+// @Summary      Get grading bands
+// @Description  Get grading bands for the active school's grading scale
+// @Tags         schools
+// @Produce      json
+// @Success      200 {object} object
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      401 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/schools/grading-bands [get]
+func (h *Handler) GetSchoolGradingBands(c fiber.Ctx) error {
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSchoolAccess(c, h.svc, schoolID); err != nil {
+		return err
+	}
+
+	scale, bands, err := h.svc.GetSchoolGradingBands(c.Context(), schoolID)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{
+		"scale":  scale,
+		"bands":  bands,
+	})
+}
+
+// CreateSchoolGradingBand creates a grading band for the active school's scale.
+// @Summary      Create grading band
+// @Description  Create a new grading band for the active school
+// @Tags         schools
+// @Accept       json
+// @Produce      json
+// @Param        request body service.GradingBandInput true "Grading band"
+// @Success      200 {object} service.GradingBandResponse
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/schools/grading-bands [post]
+func (h *Handler) CreateSchoolGradingBand(c fiber.Ctx) error {
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSchoolAccess(c, h.svc, schoolID); err != nil {
+		return err
+	}
+
+	var input service.GradingBandInput
+	if err := h.validator.BindAndValidate(c, &input); err != nil {
+		return err
+	}
+
+	resp, err := h.svc.CreateSchoolGradingBand(c.Context(), schoolID, input)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(resp)
+}
+
+// PatchSchoolGradingBand updates a grading band by ID.
+// @Summary      Update grading band
+// @Description  Update a grading band by ID
+// @Tags         schools
+// @Accept       json
+// @Produce      json
+// @Param        bandId path string true "Grading band ID"
+// @Param        request body service.GradingBandInput true "Grading band"
+// @Success      200 {object} service.GradingBandResponse
+// @Failure      400 {object} apperr.ErrorResponse
+// @Failure      403 {object} apperr.ErrorResponse
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/schools/grading-bands/{bandId} [patch]
+func (h *Handler) PatchSchoolGradingBand(c fiber.Ctx) error {
+	bandIDStr := c.Params("bandId")
+	if bandIDStr == "" {
+		return apperr.New(apperr.INVALID_REQUEST, "bandId is required")
+	}
+	bandID, err := uuid.Parse(bandIDStr)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid bandId")
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+	if err := requireSchoolAccess(c, h.svc, schoolID); err != nil {
+		return err
+	}
+
+	var input service.GradingBandInput
+	if err := h.validator.BindAndValidate(c, &input); err != nil {
+		return err
+	}
+
+	resp, err := h.svc.UpdateSchoolGradingBand(c.Context(), bandID, schoolID, input)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(resp)
 }
 
 // CreateSchool creates a new school within the user's organization.
@@ -435,10 +665,16 @@ func (h *Handler) RegisterRoutes(router fiber.Router) {
 	router.Get("/", h.ListSchools)
 	router.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateSchool)
 	router.Get("/:schoolId", h.GetSchool)
-	router.Put("/:schoolId", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchool)
+	router.Patch("/:schoolId", rbac.RequireAdmin(h.rbacCfg), h.PatchSchool)
 	router.Delete("/:schoolId", rbac.RequireAdmin(h.rbacCfg), h.DeleteSchool)
 	router.Post("/active", h.ActiveSchool)
+	router.Get("/active", rbac.RequireViewer(h.rbacCfg), h.GetActiveSchool)
 	router.Put("/grading-bands", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchoolGradingBands)
+	router.Post("/grading-bands", rbac.RequireAdmin(h.rbacCfg), h.CreateSchoolGradingBand)
+	router.Patch("/grading-bands/:bandId", rbac.RequireAdmin(h.rbacCfg), h.PatchSchoolGradingBand)
+	router.Get("/grading-bands", rbac.RequireViewer(h.rbacCfg), h.GetSchoolGradingBands)
 	router.Get("/subjects", h.GetSchoolSubjects)
+	router.Post("/subjects", rbac.RequireAdmin(h.rbacCfg), h.CreateSchoolSubject)
 	router.Put("/subjects", rbac.RequireAdmin(h.rbacCfg), h.UpsertSchoolSubject)
+	router.Patch("/subjects/:subjectId", rbac.RequireAdmin(h.rbacCfg), h.PatchSchoolSubject)
 }

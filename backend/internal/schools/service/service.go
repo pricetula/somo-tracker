@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -337,6 +338,216 @@ func (s *Service) GetSchoolConfig(ctx context.Context, schoolID uuid.UUID) (Scho
 // UpdateSchool updates basic school information.
 func (s *Service) UpdateSchool(ctx context.Context, schoolID uuid.UUID, name, schoolType, languageOfInstruction string) error {
 	return s.store.UpdateSchool(ctx, schoolID, name, schoolType, languageOfInstruction)
+}
+
+// GetSchoolResponse returns a SchoolResponse for a school by ID.
+func (s *Service) GetSchoolResponse(ctx context.Context, schoolID uuid.UUID) (*SchoolResponse, error) {
+	school, err := s.store.GetSchoolByID(ctx, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, apperr.New(apperr.NOT_FOUND, "school not found")
+		}
+		s.log.Error(ctx, err, "get school failed", "school_id", schoolID)
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to get school")
+	}
+
+	return &SchoolResponse{
+		ID:                    school.ID.String(),
+		OrganizationID:        school.OrganizationID.String(),
+		Name:                  school.Name,
+		CountryID:             nullUUIDString(school.CountryID),
+		EducationSystemID:     nullUUIDString(school.EducationSystemID),
+		SchoolType:            school.SchoolType.String,
+		LanguageOfInstruction: school.LanguageOfInstruction.String,
+		Status:                string(school.Status),
+		CreatedAt:             school.CreatedAt,
+		UpdatedAt:             school.UpdatedAt,
+	}, nil
+}
+
+// CreateSchoolSubject creates a single school subject.
+func (s *Service) CreateSchoolSubject(ctx context.Context, schoolID uuid.UUID, input SchoolSubjectInput) (*SchoolSubjectResponse, error) {
+	var levelID uuid.UUID
+	if input.EducationLevelID != "" {
+		var err error
+		levelID, err = uuid.Parse(input.EducationLevelID)
+		if err != nil {
+			return nil, apperr.New(apperr.INVALID_REQUEST, "invalid education level ID")
+		}
+	}
+	subj, err := s.store.UpsertSchoolSubject(ctx, schoolID, levelID, input.Code, input.Name, input.IsCompulsory, input.IsActive)
+	if err != nil {
+		s.log.Error(ctx, err, "upsert school subject failed", "school_id", schoolID)
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to create subject")
+	}
+
+	return &SchoolSubjectResponse{
+		ID:               subj.ID.String(),
+		SchoolID:         subj.SchoolID.String(),
+		EducationLevelID: subj.EducationLevelID.String(),
+		Code:             subj.Code,
+		Name:             subj.Name,
+		IsCompulsory:     subj.IsCompulsory,
+		IsActive:         subj.IsActive,
+		CreatedAt:        subj.CreatedAt,
+	}, nil
+}
+
+// UpdateSchoolSubjectFlags updates the compulsory/active flags of a subject.
+func (s *Service) UpdateSchoolSubjectFlags(ctx context.Context, subjectID, schoolID uuid.UUID, isCompulsory, isActive bool) error {
+	if err := s.store.UpdateSchoolSubjectFlags(ctx, subjectID, schoolID, isCompulsory, isActive); err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "subject not found")
+		}
+		s.log.Error(ctx, err, "update subject flags failed", "subject_id", subjectID)
+		return apperr.New(apperr.INTERNAL_ERROR, "failed to update subject flags")
+	}
+	return nil
+}
+
+// GetSchoolGradingBands returns all grading bands for a school's active scale.
+func (s *Service) GetSchoolGradingBands(ctx context.Context, schoolID uuid.UUID) (*GradingScaleResponse, []GradingBandResponse, error) {
+	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil, apperr.New(apperr.NOT_FOUND, "grading scale not found")
+		}
+		return nil, nil, apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
+	}
+
+	bands, err := s.store.ListSchoolGradingBands(ctx, schoolID)
+	if err != nil {
+		return nil, nil, apperr.New(apperr.INTERNAL_ERROR, "get grading bands failed")
+	}
+
+	scaleResp := &GradingScaleResponse{
+		ID:                scale.ID.String(),
+		SchoolID:          scale.SchoolID.String(),
+		EducationSystemID: scale.EducationSystemID.String(),
+		Name:              scale.Name,
+		IsDefault:         scale.IsDefault,
+		IsActive:          scale.IsActive,
+		CreatedAt:         scale.CreatedAt,
+		UpdatedAt:         scale.UpdatedAt,
+	}
+
+	bandResps := make([]GradingBandResponse, len(bands))
+	for i, b := range bands {
+		var rubricLevel *string
+		if b.RubricLevel.Valid {
+			v := b.RubricLevel.String
+			rubricLevel = &v
+		}
+		bandResps[i] = GradingBandResponse{
+			ID:                   b.ID.String(),
+			SchoolGradingScaleID: b.SchoolGradingScaleID.String(),
+			Grade:                b.Grade,
+			ScaleType:            b.ScaleType,
+			RubricLevel:          rubricLevel,
+			MinScore:             b.MinScore,
+			MaxScore:             b.MaxScore,
+			SortOrder:            b.SortOrder,
+			CreatedAt:            b.CreatedAt,
+			UpdatedAt:            b.UpdatedAt,
+		}
+	}
+
+	return scaleResp, bandResps, nil
+}
+
+// CreateSchoolGradingBand creates a grading band for the school's active scale.
+func (s *Service) CreateSchoolGradingBand(ctx context.Context, schoolID uuid.UUID, input GradingBandInput) (*GradingBandResponse, error) {
+	scale, err := s.store.GetSchoolGradingScale(ctx, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, apperr.New(apperr.NOT_FOUND, "grading scale not found")
+		}
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "get grading scale failed")
+	}
+
+	// Validate min_score <= max_score
+	minScore, err1 := strconv.ParseFloat(input.MinScore, 64)
+	maxScore, err2 := strconv.ParseFloat(input.MaxScore, 64)
+	if err1 != nil || err2 != nil || minScore > maxScore {
+		return nil, apperr.New(apperr.INVALID_REQUEST, "min_score must be <= max_score")
+	}
+
+	var rubricLevel sql.NullString
+	if input.RubricLevel != nil {
+		rubricLevel = sql.NullString{String: *input.RubricLevel, Valid: true}
+	}
+
+	band, err := s.store.UpsertSchoolGradingBand(ctx, scale.ID, input.Grade, input.ScaleType, rubricLevel, input.MinScore, input.MaxScore, input.SortOrder)
+	if err != nil {
+		s.log.Error(ctx, err, "upsert grading band failed", "school_id", schoolID)
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to create grading band")
+	}
+
+	var rubricLevelResp *string
+	if band.RubricLevel.Valid {
+		v := band.RubricLevel.String
+		rubricLevelResp = &v
+	}
+
+	return &GradingBandResponse{
+		ID:                   band.ID.String(),
+		SchoolGradingScaleID: band.SchoolGradingScaleID.String(),
+		Grade:                band.Grade,
+		ScaleType:            band.ScaleType,
+		RubricLevel:          rubricLevelResp,
+		MinScore:             band.MinScore,
+		MaxScore:             band.MaxScore,
+		SortOrder:            band.SortOrder,
+		CreatedAt:            band.CreatedAt,
+		UpdatedAt:            band.UpdatedAt,
+	}, nil
+}
+
+// UpdateSchoolGradingBand updates a grading band by ID.
+func (s *Service) UpdateSchoolGradingBand(ctx context.Context, bandID, schoolID uuid.UUID, input GradingBandInput) (*GradingBandResponse, error) {
+	band, err := s.store.GetSchoolGradingBandByID(ctx, bandID, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, apperr.New(apperr.NOT_FOUND, "grading band not found")
+		}
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "get grading band failed")
+	}
+
+	// Validate min_score <= max_score
+	minScore, err1 := strconv.ParseFloat(input.MinScore, 64)
+	maxScore, err2 := strconv.ParseFloat(input.MaxScore, 64)
+	if err1 != nil || err2 != nil || minScore > maxScore {
+		return nil, apperr.New(apperr.INVALID_REQUEST, "min_score must be <= max_score")
+	}
+
+	var rubricLevel sql.NullString
+	if input.RubricLevel != nil {
+		rubricLevel = sql.NullString{String: *input.RubricLevel, Valid: true}
+	}
+
+	if err := s.store.UpdateSchoolGradingBand(ctx, band.ID.String(), input.Grade, input.ScaleType, rubricLevel, input.MinScore, input.MaxScore, input.SortOrder, schoolID); err != nil {
+		s.log.Error(ctx, err, "update grading band failed", "band_id", bandID)
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to update grading band")
+	}
+
+	var rubricLevelResp *string
+	if band.RubricLevel.Valid {
+		v := band.RubricLevel.String
+		rubricLevelResp = &v
+	}
+
+	return &GradingBandResponse{
+		ID:                   band.ID.String(),
+		SchoolGradingScaleID: band.SchoolGradingScaleID.String(),
+		Grade:                input.Grade,
+		ScaleType:            input.ScaleType,
+		RubricLevel:          rubricLevelResp,
+		MinScore:             input.MinScore,
+		MaxScore:             input.MaxScore,
+		SortOrder:            input.SortOrder,
+		CreatedAt:            band.CreatedAt,
+		UpdatedAt:            time.Now(),
+	}, nil
 }
 
 // DeleteSchool soft-deletes a school by setting deleted_at.

@@ -114,6 +114,36 @@ func (s *Store) ListSchoolGradingBands(ctx context.Context, schoolID uuid.UUID) 
 	return s.q.ListSchoolGradingBands(ctx, schoolID)
 }
 
+// GetSchoolGradingBandByID returns a single grading band by ID, verifying it belongs to the school's active scale.
+func (s *Store) GetSchoolGradingBandByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.SchoolGradingBand, error) {
+	row, err := s.q.GetSchoolGradingBandByID(ctx, storegen.GetSchoolGradingBandByIDParams{
+		ID:       id,
+		SchoolID: schoolID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// UpdateSchoolGradingBand updates a grading band by ID, verifying it belongs to the school's active scale.
+func (s *Store) UpdateSchoolGradingBand(ctx context.Context, id, grade, scaleType string, rubricLevel sql.NullString, minScore, maxScore string, sortOrder int32, schoolID uuid.UUID) error {
+	bandID, err := uuid.Parse(id)
+	if err != nil {
+		return err
+	}
+	return s.q.UpdateSchoolGradingBand(ctx, storegen.UpdateSchoolGradingBandParams{
+		ID:           bandID,
+		Grade:        grade,
+		ScaleType:    scaleType,
+		RubricLevel:  rubricLevel,
+		MinScore:     minScore,
+		MaxScore:     maxScore,
+		SortOrder:    sortOrder,
+		SchoolID:     schoolID,
+	})
+}
+
 // UpsertSchoolGradingScale creates or updates a school grading scale.
 func (s *Store) UpsertSchoolGradingScale(ctx context.Context, schoolID, educationSystemID uuid.UUID, name string, isDefault, isActive bool) (*storegen.SchoolGradingScale, error) {
 	scale, err := s.q.UpsertSchoolGradingScale(ctx, storegen.UpsertSchoolGradingScaleParams{
@@ -169,6 +199,16 @@ func (s *Store) UpsertSchoolSubject(ctx context.Context, schoolID, educationLeve
 		return nil, err
 	}
 	return &subject, nil
+}
+
+// UpdateSchoolSubjectFlags updates only the compulsory/active flags of a subject.
+func (s *Store) UpdateSchoolSubjectFlags(ctx context.Context, id, schoolID uuid.UUID, isCompulsory, isActive bool) error {
+	return s.q.UpdateSchoolSubjectFlags(ctx, storegen.UpdateSchoolSubjectFlagsParams{
+		ID:           id,
+		IsCompulsory: isCompulsory,
+		IsActive:     isActive,
+		SchoolID:     schoolID,
+	})
 }
 
 // UpsertGradeYear creates or updates a grade year for a school and education level.

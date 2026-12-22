@@ -91,6 +91,36 @@ ON CONFLICT (school_id, education_level_id, code) DO UPDATE SET
   is_active = EXCLUDED.is_active
 RETURNING id, school_id, education_level_id, code, name, is_compulsory, is_active, created_at;
 
+-- name: UpdateSchoolSubjectFlags :exec
+UPDATE school_subjects
+SET is_compulsory = $2,
+    is_active = $3,
+    updated_at = NOW()
+WHERE id = $1 AND school_id = $4;
+
+-- name: GetSchoolGradingBandByID :one
+SELECT sgb.id, sgb.school_grading_scale_id, sgb.grade, sgb.scale_type,
+       sgb.rubric_level, sgb.min_score, sgb.max_score, sgb.sort_order,
+       sgb.created_at, sgb.updated_at
+FROM school_grading_bands sgb
+JOIN school_grading_scales sgs ON sgs.id = sgb.school_grading_scale_id
+WHERE sgb.id = $1 AND sgs.school_id = $2;
+
+-- name: UpdateSchoolGradingBand :exec
+UPDATE school_grading_bands sgb
+SET grade = $2,
+    scale_type = $3,
+    rubric_level = $4,
+    min_score = $5,
+    max_score = $6,
+    sort_order = $7,
+    updated_at = NOW()
+FROM school_grading_scales sgs
+WHERE sgb.id = $1
+  AND sgb.school_grading_scale_id = sgs.id
+  AND sgs.school_id = $8
+  AND sgs.is_active = TRUE;
+
 -- name: UpsertGradeYear :one
 INSERT INTO grade_years (school_id, education_level_id, grade_name, grade_number, is_active)
 VALUES ($1, $2, $3, $4, $5)

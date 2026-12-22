@@ -2,6 +2,7 @@
 package validation
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"reflect"
@@ -268,4 +269,14 @@ func snakeCase(value string) string {
 		result.WriteRune(r)
 	}
 	return result.String()
+}
+
+// NullableString converts a sql.NullString to a plain string, returning
+// an empty string if the value is not set. Useful for converting database
+// NULL values to empty strings in API responses.
+func NullableString(ns sql.NullString) string {
+	if ns.Valid {
+		return ns.String
+	}
+	return ""
 }

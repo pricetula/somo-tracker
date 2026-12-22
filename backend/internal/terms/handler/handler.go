@@ -207,7 +207,7 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 
 // RegisterRoutes registers term routes under /api/v1.
 func (h *Handler) RegisterRoutes(router fiber.Router) {
-	router.Get("/terms", h.ListAcademicTerms)
-	router.Post("/terms", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicTerm)
-	router.Put("/terms/:termId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicTerm)
+	router.Get("/", h.ListAcademicTerms)
+	router.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicTerm)
+	router.Put("/:termId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicTerm)
 }

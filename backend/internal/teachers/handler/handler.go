@@ -238,17 +238,17 @@ func (h *Handler) RegisterRoutes(teachers fiber.Router) {
 	teachers.Use(validation.ContentTypeMiddleware())
 
 	// List teachers: requires an authenticated session on the active school with viewer role.
-	teachers.Get("/teachers", rbac.RequireViewer(h.rbacCfg), h.ListTeachers)
+	teachers.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListTeachers)
 
 	// Get teacher by ID: requires viewer role.
-	teachers.Get("/teachers/:id", rbac.RequireViewer(h.rbacCfg), h.GetTeacher)
+	teachers.Get("/:id", rbac.RequireViewer(h.rbacCfg), h.GetTeacher)
 
 	// Create teacher: requires admin or owner role.
-	teachers.Post("/teachers", rbac.RequireAdmin(h.rbacCfg), h.CreateTeacher)
+	teachers.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateTeacher)
 
 	// Update teacher: requires admin or owner role.
-	teachers.Patch("/teachers/:id", rbac.RequireAdmin(h.rbacCfg), h.UpdateTeacher)
+	teachers.Patch("/:id", rbac.RequireAdmin(h.rbacCfg), h.UpdateTeacher)
 
 	// Delete teacher: requires admin or owner role.
-	teachers.Delete("/teachers/:id", rbac.RequireAdmin(h.rbacCfg), h.DeleteTeacher)
+	teachers.Delete("/:id", rbac.RequireAdmin(h.rbacCfg), h.DeleteTeacher)
 }

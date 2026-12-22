@@ -53,5 +53,5 @@ func (h *Handler) ListCountries(c fiber.Ctx) error {
 
 // RegisterRoutes registers country routes under /api/v1.
 func (h *Handler) RegisterRoutes(router fiber.Router) {
-	router.Get("/countries", h.ListCountries)
+	router.Get("/", h.ListCountries)
 }

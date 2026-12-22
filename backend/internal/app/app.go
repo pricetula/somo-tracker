@@ -18,10 +18,18 @@ import (
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	authStoreGen "somotracker/internal/auth/store/gen"
+	classesHdl "somotracker/internal/classes/handler"
+	classesSvc "somotracker/internal/classes/service"
+	classesStore "somotracker/internal/classes/store"
+	classesStoreGen "somotracker/internal/classes/store/gen"
 	countriesHdl "somotracker/internal/countries/handler"
 	countriesSvc "somotracker/internal/countries/service"
 	countriesStore "somotracker/internal/countries/store"
 	countriesStoreGen "somotracker/internal/countries/store/gen"
+	guardiansHdl "somotracker/internal/guardians/handler"
+	guardiansSvc "somotracker/internal/guardians/service"
+	guardiansStore "somotracker/internal/guardians/store"
+	guardiansStoreGen "somotracker/internal/guardians/store/gen"
 	"somotracker/internal/platform/backup"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/cleanup"
@@ -47,22 +55,14 @@ import (
 	studentsSvc "somotracker/internal/students/service"
 	studentsStore "somotracker/internal/students/store"
 	studentsStoreGen "somotracker/internal/students/store/gen"
-	classesHdl "somotracker/internal/classes/handler"
-	classesSvc "somotracker/internal/classes/service"
-	classesStore "somotracker/internal/classes/store"
-	classesStoreGen "somotracker/internal/classes/store/gen"
-	teachersHdl "somotracker/internal/teachers/handler"
-	teachersSvc "somotracker/internal/teachers/service"
-	teachersStore "somotracker/internal/teachers/store"
-	teachersStoreGen "somotracker/internal/teachers/store/gen"
-	guardiansHdl "somotracker/internal/guardians/handler"
-	guardiansSvc "somotracker/internal/guardians/service"
-	guardiansStore "somotracker/internal/guardians/store"
-	guardiansStoreGen "somotracker/internal/guardians/store/gen"
 	systemsHdl "somotracker/internal/systems/handler"
 	systemsSvc "somotracker/internal/systems/service"
 	systemsStore "somotracker/internal/systems/store"
 	systemsStoreGen "somotracker/internal/systems/store/gen"
+	teachersHdl "somotracker/internal/teachers/handler"
+	teachersSvc "somotracker/internal/teachers/service"
+	teachersStore "somotracker/internal/teachers/store"
+	teachersStoreGen "somotracker/internal/teachers/store/gen"
 	termsHdl "somotracker/internal/terms/handler"
 	termsSvc "somotracker/internal/terms/service"
 	termsStore "somotracker/internal/terms/store"
@@ -163,8 +163,6 @@ func (s *rbacStudentStore) GetUserSchoolByID(ctx context.Context, userID, school
 	}, nil
 }
 
-
-
 // rbacClassStore adapts classesStore.StoreInterface to rbac.UserSchoolStore
 // by converting between gen types and rbac types.
 type rbacClassStore struct {
@@ -182,13 +180,11 @@ func (s *rbacClassStore) GetUserSchoolByID(ctx context.Context, userID, schoolID
 	}, nil
 }
 
-
-
 // rbacTeacherStore adapts teachersStore.StoreInterface to rbac.UserSchoolStore
 // by converting between gen types and rbac types.
 type rbacTeacherStore struct {
 	store teachersStore.StoreInterface
-	}
+}
 
 func (s *rbacTeacherStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
 	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
@@ -199,13 +195,13 @@ func (s *rbacTeacherStore) GetUserSchoolByID(ctx context.Context, userID, school
 		Role:   us.Role,
 		Status: us.Status,
 	}, nil
-	}
+}
 
 // rbacGuardianStore adapts guardiansStore.StoreInterface to rbac.UserSchoolStore
 // by converting between gen types and rbac types.
 type rbacGuardianStore struct {
 	store guardiansStore.StoreInterface
-	}
+}
 
 func (s *rbacGuardianStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
 	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
@@ -216,7 +212,7 @@ func (s *rbacGuardianStore) GetUserSchoolByID(ctx context.Context, userID, schoo
 		Role:   us.Role,
 		Status: us.Status,
 	}, nil
-	}
+}
 
 // New creates the API app with manual DI.
 func New(cfg *config.Config) (*App, error) {
@@ -303,17 +299,17 @@ func New(cfg *config.Config) (*App, error) {
 	// Students store, service, handler
 	studentsStoreInst := studentsStore.New(studentsQueries, dbPool)
 	studentsSvcInst := studentsSvc.New(studentsStoreInst, cfg, log)
-		// Classes store, service, handler
-		classesStoreInst := classesStore.New(classesQueries, dbPool)
-		classesSvcInst := classesSvc.New(classesStoreInst, cfg, log)
+	// Classes store, service, handler
+	classesStoreInst := classesStore.New(classesQueries, dbPool)
+	classesSvcInst := classesSvc.New(classesStoreInst, cfg, log)
 
-		// Teachers store, service, handler
-		teachersStoreInst := teachersStore.New(teachersQueries, dbPool)
-		teachersSvcInst := teachersSvc.New(teachersStoreInst, cfg, log)
+	// Teachers store, service, handler
+	teachersStoreInst := teachersStore.New(teachersQueries, dbPool)
+	teachersSvcInst := teachersSvc.New(teachersStoreInst, cfg, log)
 
-		// Guardians store, service, handler
-		guardiansStoreInst := guardiansStore.New(guardiansQueries, dbPool)
-		guardiansSvcInst := guardiansSvc.New(guardiansStoreInst, cfg, log)
+	// Guardians store, service, handler
+	guardiansStoreInst := guardiansStore.New(guardiansQueries, dbPool)
+	guardiansSvcInst := guardiansSvc.New(guardiansStoreInst, cfg, log)
 
 	// CurriculumReader adapter bridges systems service -> schools.CurriculumReader.
 	curriculumReader := schools.NewSystemsCurriculumReader(systemsSvcInst)
@@ -391,26 +387,25 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
+	// Classes handler
+	classesHdlInst := classesHdl.New(classesSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacClassStore{store: classesStoreInst},
+		Log:   log,
+	})
 
-		// Classes handler
-		classesHdlInst := classesHdl.New(classesSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
-			Store: &rbacClassStore{store: classesStoreInst},
-			Log:   log,
-		})
+	// Teachers handler
+	teachersHdlInst := teachersHdl.New(teachersSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacTeacherStore{store: teachersStoreInst},
+		Log:   log,
+	})
 
-		// Teachers handler
-		teachersHdlInst := teachersHdl.New(teachersSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
-			Store: &rbacTeacherStore{store: teachersStoreInst},
-			Log:   log,
-		})
+	// Guardians handler
+	guardiansHdlInst := guardiansHdl.New(guardiansSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacGuardianStore{store: guardiansStoreInst},
+		Log:   log,
+	})
 
-		// Guardians handler
-		guardiansHdlInst := guardiansHdl.New(guardiansSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
-			Store: &rbacGuardianStore{store: guardiansStoreInst},
-			Log:   log,
-		})
-
-		// Global rate limiter (for all /api/v1/* routes)
+	// Global rate limiter (for all /api/v1/* routes)
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
 	// Health, readiness, and metrics endpoints
@@ -602,11 +597,16 @@ func (a *App) registerRoutes(app *fiber.App) {
 	a.inviteHdl.RegisterRoutes(invites)
 
 	// Education routes (flat resource paths under /api/v1)
-	a.countriesHdl.RegisterRoutes(api)
-	a.schoolsHdl.RegisterRoutes(api)
-	a.systemsHdl.RegisterRoutes(api)
-	a.termsHdl.RegisterRoutes(api)
-	a.yearsHdl.RegisterRoutes(api)
+	countries := api.Group("/countries")
+	a.countriesHdl.RegisterRoutes(countries)
+	schools := api.Group("/schools")
+	a.schoolsHdl.RegisterRoutes(schools)
+	systems := api.Group("/systems")
+	a.systemsHdl.RegisterRoutes(systems)
+	terms := api.Group("/terms")
+	a.termsHdl.RegisterRoutes(terms)
+	years := api.Group("/academic-years")
+	a.yearsHdl.RegisterRoutes(years)
 
 	// Student routes (flat resource paths under /api/v1/students).
 	students := api.Group("/students")
@@ -616,7 +616,8 @@ func (a *App) registerRoutes(app *fiber.App) {
 	a.classesHdl.RegisterRoutes(api)
 
 	// Teacher routes (flat resource paths under /api/v1/teachers).
-	a.teachersHdl.RegisterRoutes(api)
+	teachers := api.Group("/teachers")
+	a.teachersHdl.RegisterRoutes(teachers)
 
 	// Guardian routes (flat resource paths under /api/v1/guardians).
 	a.guardiansHdl.RegisterRoutes(api)

@@ -432,13 +432,13 @@ func (h *Handler) UpsertSchoolSubject(c fiber.Ctx) error {
 
 // RegisterRoutes registers school routes under /api/v1.
 func (h *Handler) RegisterRoutes(router fiber.Router) {
-	router.Get("/schools", h.ListSchools)
-	router.Post("/schools", rbac.RequireAdmin(h.rbacCfg), h.CreateSchool)
-	router.Get("/schools/:schoolId", h.GetSchool)
-	router.Put("/schools/:schoolId", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchool)
-	router.Delete("/schools/:schoolId", rbac.RequireAdmin(h.rbacCfg), h.DeleteSchool)
-	router.Post("/schools/active", h.ActiveSchool)
-	router.Put("/schools/grading-bands", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchoolGradingBands)
-	router.Get("/schools/subjects", h.GetSchoolSubjects)
-	router.Put("/schools/subjects", rbac.RequireAdmin(h.rbacCfg), h.UpsertSchoolSubject)
+	router.Get("/", h.ListSchools)
+	router.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateSchool)
+	router.Get("/:schoolId", h.GetSchool)
+	router.Put("/:schoolId", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchool)
+	router.Delete("/:schoolId", rbac.RequireAdmin(h.rbacCfg), h.DeleteSchool)
+	router.Post("/active", h.ActiveSchool)
+	router.Put("/grading-bands", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchoolGradingBands)
+	router.Get("/subjects", h.GetSchoolSubjects)
+	router.Put("/subjects", rbac.RequireAdmin(h.rbacCfg), h.UpsertSchoolSubject)
 }

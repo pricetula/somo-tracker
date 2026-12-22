@@ -25,7 +25,7 @@ export type GuardianUpdateFormValues = z.infer<typeof guardianUpdateSchema>;
 export const studentGuardianSchema = z.object({
   student_id: z.string().min(1, "Student is required"),
   guardian_id: z.string().min(1, "Guardian is required"),
-  is_primary: z.boolean().default(false),
+  is_primary: z.boolean().optional(),
 });
 
 export type StudentGuardianFormValues = z.infer<typeof studentGuardianSchema>;

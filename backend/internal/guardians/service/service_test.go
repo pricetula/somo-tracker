@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"somotracker/internal/guardians/store"
+	storegen "somotracker/internal/guardians/store/gen"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
-	"somotracker/internal/guardians/store"
-	storegen "somotracker/internal/guardians/store/gen"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"

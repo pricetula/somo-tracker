@@ -286,3 +286,29 @@ func (s *Store) MarkSchoolSeedingOutboxFailed(ctx context.Context, id uuid.UUID,
 		NextAttemptAt:  nextAttemptAt,
 	})
 }
+
+// ListSchoolSubjectsWithLevel returns a page of active subjects for a school with education level info.
+func (s *Store) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
+	var levelID uuid.UUID
+	if educationLevelID.Valid {
+		levelID = educationLevelID.UUID
+	}
+	return s.q.ListSchoolSubjectsWithLevel(ctx, storegen.ListSchoolSubjectsWithLevelParams{
+		SchoolID: schoolID,
+		Column2:  levelID,
+		Limit:    limit,
+		Offset:   offset,
+	})
+}
+
+// GetSchoolSubjectByID returns a single school subject by ID.
+func (s *Store) GetSchoolSubjectByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.SchoolSubject, error) {
+	subject, err := s.q.GetSchoolSubjectByID(ctx, storegen.GetSchoolSubjectByIDParams{
+		ID:       id,
+		SchoolID: schoolID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &subject, nil
+}

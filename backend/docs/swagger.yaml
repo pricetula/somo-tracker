@@ -2870,7 +2870,7 @@ paths:
       summary: Get school by ID
       tags:
       - schools
-    put:
+    patch:
       consumes:
       - application/json
       description: Update basic school information for a school
@@ -2910,6 +2910,34 @@ paths:
       tags:
       - schools
   /api/v1/schools/active:
+    get:
+      description: Get the active school from the current session
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get active school
+      tags:
+      - schools
     post:
       consumes:
       - application/json
@@ -2945,6 +2973,67 @@ paths:
       tags:
       - schools
   /api/v1/schools/grading-bands:
+    get:
+      description: Get grading bands for the active school's grading scale
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get grading bands
+      tags:
+      - schools
+    post:
+      consumes:
+      - application/json
+      description: Create a new grading band for the active school
+      parameters:
+      - description: Grading band
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.GradingBandInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GradingBandResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create grading band
+      tags:
+      - schools
     put:
       consumes:
       - application/json
@@ -2971,6 +3060,45 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update grading bands
+      tags:
+      - schools
+  /api/v1/schools/grading-bands/{bandId}:
+    patch:
+      consumes:
+      - application/json
+      description: Update a grading band by ID
+      parameters:
+      - description: Grading band ID
+        in: path
+        name: bandId
+        required: true
+        type: string
+      - description: Grading band
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.GradingBandInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GradingBandResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update grading band
       tags:
       - schools
   /api/v1/schools/subjects:
@@ -3001,6 +3129,35 @@ paths:
       summary: Get school subjects
       tags:
       - schools
+    post:
+      consumes:
+      - application/json
+      description: Create a new subject for the active school
+      parameters:
+      - description: School subject
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.SchoolSubjectInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolSubjectResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create school subject
+      tags:
+      - schools
     put:
       consumes:
       - application/json
@@ -3025,6 +3182,46 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Upsert school subject
+      tags:
+      - schools
+  /api/v1/schools/subjects/{subjectId}:
+    patch:
+      consumes:
+      - application/json
+      description: Update compulsory/active flags of a school subject
+      parameters:
+      - description: Subject ID
+        in: path
+        name: subjectId
+        required: true
+        type: string
+      - description: Subject flags
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update school subject flags
       tags:
       - schools
   /api/v1/streams:

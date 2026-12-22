@@ -52,12 +52,37 @@ Report cards are **deferred to a future release** per ADR-0016. This spec docume
 | View report card | Yes | Yes | Yes (own classes) | Yes | Linked children only |
 | Download PDF | Yes | Yes | Yes (own classes) | Yes | Linked children only |
 
-## Intended business rules
+## Business rules
 
 1. **Generated at term end.** Report cards are generated after all assessments for a term are entered and attendance is finalized.
 2. **Class position.** Rank is computed from aggregate scores across all subjects.
 3. **Parent access.** Parents can view report cards for their linked children only (requires parent login, SPEC-038).
 4. **No editing.** Once generated, report cards are immutable records of a term's performance.
+
+## Tests required
+
+| Test type | What to verify |
+|-----------|----------------|
+| Unit | Owner/admin/teacher can generate a report card for a completed term |
+| Unit | Viewer can view report cards for students in their school |
+| Unit | Parent can view report cards for linked children only |
+| Unit | Teacher cannot generate report cards for classes they don't teach (403) |
+| Integration | Report card PDF is generated with correct grades and class position |
+
+## Acceptance criteria
+
+Given all assessments for a term are entered:
+- When a teacher generates a report card, then all students in the class have a report card with grades per subject.
+- When the report card is generated, then the class position is computed correctly.
+
+Given a parent logs in:
+- When the parent views report cards, then only report cards for their linked children are returned.
+
+## Open questions
+
+- Are report cards generated automatically at term end, or manually by a teacher?
+- Can report cards be regenerated after errors are corrected?
+- Is the PDF generated server-side or client-side?
 
 ## Links
 

@@ -65,12 +65,38 @@ Fees and payments are **deferred to a future release** per ADR-0018. This spec d
 | View invoices | Yes | Yes | No | No | Linked children |
 | Record payment | Yes | Yes | No | No | No |
 
-## Intended business rules
+## Business rules
 
 1. **Fee structure per grade year.** Fees are defined per grade year per academic year (e.g. Grade 4 tuition differs from Grade 1).
 2. **Invoice per student per term.** Each student receives an invoice for each term based on their grade year's fee structure.
 3. **Balance tracking.** `amount_due - amount_paid` = outstanding balance. Status updates automatically.
 4. **Parent payment.** Parents can view and pay invoices for their linked children (future release with parent login and payment integration).
+
+## Tests required
+
+| Test type | What to verify |
+|-----------|----------------|
+| Unit | Admin can create a fee structure for a grade year |
+| Unit | Invoice is generated for each student based on their grade year's fee structure |
+| Unit | Payment recording updates invoice balance and status |
+| Unit | Teacher cannot access fee structures or invoices (403) |
+| Unit | Parent can view invoices for linked children only |
+| Integration | Overdue invoices are flagged when due_date passes |
+
+## Acceptance criteria
+
+Given a school admin creates a fee structure:
+- When the fee structure is saved, then invoices are generated for all students in that grade year for the term.
+- When a payment is recorded, then `amount_paid` is updated and `status` transitions from `pending` to `partial` or `paid`.
+
+Given a parent views invoices:
+- When the parent has linked children, then only invoices for those children are returned.
+
+## Open questions
+
+- Which payment provider integrates (mobile money, bank transfer, etc.)?
+- Are partial payments allowed per invoice?
+- Can fees be waived or refunded?
 
 ## Links
 

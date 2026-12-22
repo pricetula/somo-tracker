@@ -3,24 +3,16 @@ import type { Student } from "./api/students.api";
 
 export const studentsColumns: ColumnDef<any, Student, unknown>[] = [
   {
-    id: "first_name",
-    accessorKey: "first_name",
-    header: "First name",
-    meta: { width: "150px" },
+    id: "full_name",
+    accessorKey: "full_name",
+    header: "Full name",
+    meta: { width: "200px" },
   },
   {
-    id: "last_name",
-    accessorKey: "last_name",
-    header: "Last name",
+    id: "admission_number",
+    accessorKey: "admission_number",
+    header: "Admission number",
     meta: { width: "150px" },
-  },
-  { id: "email", accessorKey: "email", header: "Email", meta: { width: "200px" } },
-  {
-    id: "status",
-    accessorKey: "status",
-    header: "Status",
-    meta: { width: "120px" },
-    cell: ({ row }: { row: { original: Student } }) => row.original.status,
   },
   {
     id: "created_at",

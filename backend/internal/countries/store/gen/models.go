@@ -568,6 +568,7 @@ type Student struct {
 	DateOfBirth     sql.NullTime
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	DeletedAt       sql.NullTime
 }
 
 type StudentGuardian struct {

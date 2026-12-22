@@ -462,6 +462,20 @@ definitions:
     required:
     - name
     type: object
+  service.CreateTeacherRequest:
+    properties:
+      employee_number:
+        maxLength: 50
+        minLength: 1
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+    required:
+    - employee_number
+    - full_name
+    type: object
   service.EducationSystemGradingBandResponse:
     properties:
       created_at:
@@ -842,6 +856,32 @@ definitions:
       updated_at:
         type: string
     type: object
+  service.TeacherListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      teachers:
+        items:
+          $ref: '#/definitions/service.TeacherResponse'
+        type: array
+    type: object
+  service.TeacherResponse:
+    properties:
+      created_at:
+        type: string
+      employee_number:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      school_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.UpdateClassRequest:
     properties:
       class_name:
@@ -880,6 +920,17 @@ definitions:
       sort_order:
         minimum: 0
         type: integer
+    type: object
+  service.UpdateTeacherRequest:
+    properties:
+      employee_number:
+        maxLength: 50
+        minLength: 1
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
     type: object
 info:
   contact: {}
@@ -2463,6 +2514,185 @@ paths:
       summary: Get education system
       tags:
       - systems
+  /api/v1/teachers:
+    get:
+      description: Get a paginated list of teachers for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TeacherListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List teachers
+      tags:
+      - teachers
+    post:
+      consumes:
+      - application/json
+      description: Create a new teacher within the active school
+      parameters:
+      - description: Teacher request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateTeacherRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.TeacherResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create teacher
+      tags:
+      - teachers
+  /api/v1/teachers/{id}:
+    delete:
+      description: Soft-delete a teacher
+      parameters:
+      - description: Teacher ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete teacher
+      tags:
+      - teachers
+    get:
+      description: Get a single teacher by ID within the active school
+      parameters:
+      - description: Teacher ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TeacherResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get teacher by ID
+      tags:
+      - teachers
+    patch:
+      consumes:
+      - application/json
+      description: Update a teacher's employee number and full name
+      parameters:
+      - description: Teacher ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Teacher update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateTeacherRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TeacherResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update teacher
+      tags:
+      - teachers
   /api/v1/terms:
     get:
       description: Get all academic terms for a school and year

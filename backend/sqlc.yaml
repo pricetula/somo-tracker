@@ -63,3 +63,11 @@ sql:
       go:
         out: "internal/classes/store/gen"
         package: "store"
+
+  - engine: postgresql
+    queries: "internal/teachers/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/teachers/store/gen"
+        package: "store"

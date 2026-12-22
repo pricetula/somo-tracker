@@ -8,7 +8,7 @@ Endpoint: Role-scoped under `/api/v1/teachers`
 |-------|-------|
 | id | SPEC-042 |
 | title | Teachers Management |
-| status | draft |
+| status | approved |
 | depends_on | specs/glossary.md, specs/034-owner-role.md, specs/035-admin-role.md, specs/036-teacher-role.md, ADR-0014 (teacher-qualification-subject-assignment), ADR-0017 (data-protection-child-privacy) |
 | api_endpoint | `GET/POST/PATCH/DELETE /api/v1/teachers`, `GET /api/v1/teachers/:id` |
 | owner | fullstack |

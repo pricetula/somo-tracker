@@ -6,7 +6,7 @@
 |-------|-------|
 | id | ADR-0002 |
 | title | Multi-tenancy Model |
-| status | proposed |
+| status | accepted |
 | date | 2026-11-25 |
 | author | engineering |
 | deciders | backend |
@@ -14,7 +14,7 @@
 
 ## Status
 
-proposed
+accepted
 
 ## Context
 

@@ -45,7 +45,7 @@
 | APIARCH-006 | Medium   | Bot defense complexity   | Turnstile, PoW, honeypot, dwell time, and risk scoring all run on every OTP request — adds latency and external dependency on the critical auth path | Open |
 | APIARCH-007 | Medium   | Runtime OpenAPI validation | Routes are compared against generated Swagger in tests, but there is no runtime request/response validation against the OpenAPI spec | Closed — PR #287 |
 | APIARCH-008 | Low      | Error handler mapping    | `httpserver.ErrorHandler` maps `apperr.Code` → HTTP status via a growing switch statement — becomes unwieldy as codes are added | Closed — PR #285 |
-| APIARCH-009 | Low      | Validation middleware    | Validation is done per-handler via `h.validator.BindAndValidate` — consistent but scattered; no centralized validation middleware | Closed — docs/api-validation-invocation.md |
+| APIARCH-009 | Low      | Validation middleware    | Validation is done per-handler via `h.validator.BindAndValidate` — consistent but scattered; no centralized validation middleware | Closed — docs/specs/019-backend-production-contract.md |
 
 ---
 
@@ -232,7 +232,7 @@ Consider embedding the HTTP status in the `apperr.Code` type or using a map-base
 
 ### APIARCH-009 — Validation is per-handler, not centralized middleware
 
-**Status: Closed — docs/api-validation-invocation.md**
+**Status: Closed — docs/specs/019-backend-production-contract.md**
 
 **Evidence**
 
@@ -245,7 +245,7 @@ Validation is consistent but scattered across handlers. New endpoints must remem
 
 **Resolution**
 
-Created `docs/api-validation-invocation.md` documenting:
+Documented in `docs/specs/019-backend-production-contract.md` (§Validation):
 - When to validate (all mutating endpoints)
 - How to use the validation layer (BindAndValidate, UUIDParam, Pagination, DateRange)
 - Validation tags reference with examples
@@ -296,7 +296,7 @@ Also added `validation.ContentTypeMiddleware` as route-group-level safety net fo
 
 - [x] **APIARCH-006** — Implement step-up bot defense (challenge only high-risk requests) (PR #286)
 - [x] **APIARCH-007** — Add runtime OpenAPI validation for critical endpoints (PR #287)
-- [x] **APIARCH-009** — Document validation invocation rules for new endpoints (docs/api-validation-invocation.md)
+- [x] **APIARCH-009** — Document validation invocation rules for new endpoints (docs/specs/019-backend-production-contract.md)
 
 ---
 
@@ -309,7 +309,7 @@ Also added `validation.ContentTypeMiddleware` as route-group-level safety net fo
 5. **~~fix(api): embed HTTP status in error codes (APIARCH-008)~~** — PR #285
 6. **~~fix(bot-defense): step-up challenges for high-risk requests only (APIARCH-006)~~** — PR #286
 7. **~~fix(api): runtime OpenAPI validation for critical endpoints (APIARCH-007)~~** — PR #287
-8. **~~docs(api): validation invocation rules (APIARCH-009)~~** — docs/api-validation-invocation.md
+8. **~~docs(api): validation invocation rules (APIARCH-009)~~** — docs/specs/019-backend-production-contract.md
 
 Each PR should:
 - Remain small and focused on one finding ID

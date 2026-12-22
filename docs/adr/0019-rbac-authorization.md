@@ -6,7 +6,7 @@
 |-------|-------|
 | id | ADR-0019 |
 | title | Role-Based Access Control (RBAC) |
-| status | proposed |
+| status | accepted |
 | date | 2026-11-25 |
 | author | backend |
 | deciders | backend, product |
@@ -14,7 +14,7 @@
 
 ## Status
 
-proposed
+accepted
 
 ## Context
 

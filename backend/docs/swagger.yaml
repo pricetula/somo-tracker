@@ -419,6 +419,40 @@ definitions:
       updated_at:
         type: string
     type: object
+  service.AttendanceListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      records:
+        items:
+          $ref: '#/definitions/service.AttendanceResponse'
+        type: array
+    type: object
+  service.AttendanceResponse:
+    properties:
+      academic_year_id:
+        type: string
+      attendance_date:
+        type: string
+      class_id:
+        type: string
+      id:
+        type: string
+      recorded_at:
+        type: string
+      recorded_by_teacher_id:
+        type: string
+      school_id:
+        type: string
+      status:
+        type: string
+      student_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.BulkDeleteResponse:
     properties:
       deleted_ids:
@@ -888,6 +922,26 @@ definitions:
       next_cursor:
         type: string
     type: object
+  service.RecordAttendanceRequest:
+    properties:
+      attendance_date:
+        type: string
+      class_id:
+        type: string
+      status:
+        enum:
+        - present
+        - absent
+        - late
+        - excused
+        type: string
+      student_id:
+        type: string
+    required:
+    - class_id
+    - status
+    - student_id
+    type: object
   service.ResendInviteResponse:
     properties:
       email:
@@ -1090,6 +1144,18 @@ definitions:
         maxLength: 255
         minLength: 1
         type: string
+    type: object
+  service.UpdateAttendanceRequest:
+    properties:
+      status:
+        enum:
+        - present
+        - absent
+        - late
+        - excused
+        type: string
+    required:
+    - status
     type: object
   service.UpdateClassRequest:
     properties:
@@ -1530,6 +1596,210 @@ paths:
       summary: Update assessment
       tags:
       - assessments
+  /api/v1/attendance:
+    get:
+      description: Get attendance records with optional filters
+      parameters:
+      - description: Filter by class ID
+        in: query
+        name: class_id
+        type: string
+      - description: Filter by student ID
+        in: query
+        name: student_id
+        type: string
+      - description: Filter by attendance date (YYYY-MM-DD)
+        in: query
+        name: attendance_date
+        type: string
+      - description: Filter by start date (YYYY-MM-DD)
+        in: query
+        name: start_date
+        type: string
+      - description: Filter by end date (YYYY-MM-DD)
+        in: query
+        name: end_date
+        type: string
+      - description: Filter by academic year ID
+        in: query
+        name: academic_year_id
+        type: string
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List attendance
+      tags:
+      - attendance
+    post:
+      consumes:
+      - application/json
+      description: Record or update attendance for a student on a given date
+      parameters:
+      - description: Attendance record request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.RecordAttendanceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Record attendance
+      tags:
+      - attendance
+  /api/v1/attendance/{date}:
+    get:
+      description: Get all attendance records for a given date
+      parameters:
+      - description: Attendance date (YYYY-MM-DD)
+        in: path
+        name: date
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get attendance by date
+      tags:
+      - attendance
+  /api/v1/attendance/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Update an attendance record's status
+      parameters:
+      - description: Attendance ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Attendance update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateAttendanceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update attendance
+      tags:
+      - attendance
+  /api/v1/attendance/student/{id}:
+    get:
+      description: Get attendance records for a student within a date range
+      parameters:
+      - description: Student ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Start date (YYYY-MM-DD)
+        in: query
+        name: start_date
+        type: string
+      - description: End date (YYYY-MM-DD)
+        in: query
+        name: end_date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get student attendance history
+      tags:
+      - attendance
   /api/v1/auth/challenge:
     post:
       consumes:

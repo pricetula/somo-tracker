@@ -95,3 +95,11 @@ sql:
       go:
         out: "internal/attendance/store/gen"
         package: "store"
+
+  - engine: postgresql
+    queries: "internal/timetable/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/timetable/store/gen"
+        package: "store"

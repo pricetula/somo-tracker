@@ -462,6 +462,30 @@ type Organization struct {
 	OnboardingCompletedAt sql.NullTime
 }
 
+type Period struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	Name      string
+	StartTime time.Time
+	EndTime   time.Time
+	SortOrder int32
+	IsBreak   bool
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Room struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	Name      string
+	Capacity  sql.NullInt32
+	RoomType  sql.NullString
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type School struct {
 	ID                    uuid.UUID
 	OrganizationID        uuid.UUID
@@ -620,6 +644,21 @@ type TeacherQualification struct {
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	SchoolID           uuid.UUID
+}
+
+type TimetableEntry struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicTermID uuid.UUID
+	ClassID        uuid.UUID
+	SubjectID      uuid.UUID
+	TeacherID      uuid.UUID
+	PeriodID       uuid.UUID
+	RoomID         uuid.UUID
+	DayOfWeek      int32
+	IsActive       bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type Topic struct {

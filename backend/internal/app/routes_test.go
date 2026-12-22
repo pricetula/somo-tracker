@@ -37,6 +37,8 @@ import (
 	teachersSvc "somotracker/internal/teachers/service"
 	termsHdl "somotracker/internal/terms/handler"
 	termsSvc "somotracker/internal/terms/service"
+	timetableHdl "somotracker/internal/timetable/handler"
+	timetableSvc "somotracker/internal/timetable/service"
 	yearsHdl "somotracker/internal/years/handler"
 	yearsSvc "somotracker/internal/years/service"
 )
@@ -139,6 +141,8 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 	guardiansSvcInst := guardiansSvc.New(nil, cfg, log)
 	guardiansHdlInst := guardiansHdl.New(guardiansSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	subjectsHdlInst := subjectsHdl.New(nil, nil, cfg, log, rbac.MiddlewareConfig{})
+	timetableSvcInst := timetableSvc.New(nil, cfg, log)
+	timetableHdlInst := timetableHdl.New(timetableSvcInst, cfg, log, rbac.MiddlewareConfig{})
 	assessmentsSvcInst := assessmentsSvc.New(nil, cfg, log)
 	assessmentsHdlInst := assessmentsHdl.New(assessmentsSvcInst, cfg, log, rbac.MiddlewareConfig{})
 	attendanceSvcInst := attendanceSvc.New(nil, cfg, log)
@@ -169,6 +173,7 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 		guardiansSvc:         guardiansSvcInst,
 		guardiansHdl:         guardiansHdlInst,
 	subjectsHdl:          subjectsHdlInst,
+	timetableHdl:         timetableHdlInst,
 		healthHdl:            healthHdl,
 		versioningMiddleware: versioning.NewDeprecationMiddleware(versioning.NewRegistry()),
 	}).registerRoutes(app)

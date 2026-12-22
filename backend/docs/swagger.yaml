@@ -349,6 +349,76 @@ definitions:
       school_id:
         type: string
     type: object
+  service.AssessmentListResponse:
+    properties:
+      assessments:
+        items:
+          $ref: '#/definitions/service.AssessmentResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  service.AssessmentResponse:
+    properties:
+      academic_term_id:
+        type: string
+      assessment_type_id:
+        type: string
+      class_id:
+        type: string
+      created_at:
+        type: string
+      created_by_teacher_id:
+        type: string
+      date_assessed:
+        type: string
+      id:
+        type: string
+      max_score:
+        type: string
+      school_id:
+        type: string
+      subject_id:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.AssessmentResultListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      results:
+        items:
+          $ref: '#/definitions/service.AssessmentResultResponse'
+        type: array
+    type: object
+  service.AssessmentResultResponse:
+    properties:
+      assessment_id:
+        type: string
+      entered_at:
+        type: string
+      entered_by_teacher_id:
+        type: string
+      grade:
+        type: string
+      id:
+        type: string
+      school_id:
+        type: string
+      score:
+        type: string
+      student_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.BulkDeleteResponse:
     properties:
       deleted_ids:
@@ -418,6 +488,33 @@ definitions:
         type: string
       updated_at:
         type: string
+    type: object
+  service.CreateAssessmentRequest:
+    properties:
+      academic_term_id:
+        type: string
+      assessment_type_id:
+        type: string
+      class_id:
+        type: string
+      date_assessed:
+        type: string
+      max_score:
+        type: string
+      subject_id:
+        type: string
+      title:
+        maxLength: 255
+        minLength: 1
+        type: string
+    required:
+    - academic_term_id
+    - assessment_type_id
+    - class_id
+    - date_assessed
+    - max_score
+    - subject_id
+    - title
     type: object
   service.CreateClassRequest:
     properties:
@@ -620,6 +717,19 @@ definitions:
         type: integer
       name:
         type: string
+    type: object
+  service.EnterResultRequest:
+    properties:
+      assessment_id:
+        type: string
+      score:
+        type: string
+      student_id:
+        type: string
+    required:
+    - assessment_id
+    - score
+    - student_id
     type: object
   service.GradeYearResponse:
     properties:
@@ -970,6 +1080,17 @@ definitions:
       updated_at:
         type: string
     type: object
+  service.UpdateAssessmentRequest:
+    properties:
+      date_assessed:
+        type: string
+      max_score:
+        type: string
+      title:
+        maxLength: 255
+        minLength: 1
+        type: string
+    type: object
   service.UpdateClassRequest:
     properties:
       class_name:
@@ -1134,6 +1255,281 @@ paths:
       summary: Update academic year
       tags:
       - academic-years
+  /api/v1/assessment-results:
+    get:
+      description: Get a paginated list of assessment results with optional filters
+      parameters:
+      - description: Filter by assessment ID
+        in: query
+        name: assessment_id
+        type: string
+      - description: Filter by student ID
+        in: query
+        name: student_id
+        type: string
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentResultListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List assessment results
+      tags:
+      - assessment-results
+    post:
+      consumes:
+      - application/json
+      description: Enter or update a student's score for an assessment; grade is auto-derived
+      parameters:
+      - description: Result entry request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.EnterResultRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentResultResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Enter assessment result
+      tags:
+      - assessment-results
+  /api/v1/assessments:
+    get:
+      description: Get a paginated list of assessments for the active school with
+        optional filters
+      parameters:
+      - description: Filter by class ID
+        in: query
+        name: class_id
+        type: string
+      - description: Filter by subject ID
+        in: query
+        name: subject_id
+        type: string
+      - description: Filter by assessment type ID
+        in: query
+        name: assessment_type_id
+        type: string
+      - description: Filter by academic term ID
+        in: query
+        name: academic_term_id
+        type: string
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List assessments
+      tags:
+      - assessments
+    post:
+      consumes:
+      - application/json
+      description: Create a new assessment for a class, subject, and term
+      parameters:
+      - description: Assessment request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateAssessmentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.AssessmentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create assessment
+      tags:
+      - assessments
+  /api/v1/assessments/{id}:
+    delete:
+      description: Delete an assessment if no results have been entered
+      parameters:
+      - description: Assessment ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete assessment
+      tags:
+      - assessments
+    get:
+      description: Get a single assessment by ID within the active school
+      parameters:
+      - description: Assessment ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get assessment by ID
+      tags:
+      - assessments
+    patch:
+      consumes:
+      - application/json
+      description: Update an assessment's title, max_score, or date_assessed
+      parameters:
+      - description: Assessment ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Assessment update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateAssessmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update assessment
+      tags:
+      - assessments
   /api/v1/auth/challenge:
     post:
       consumes:

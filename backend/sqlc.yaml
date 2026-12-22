@@ -79,3 +79,11 @@ sql:
       go:
         out: "internal/guardians/store/gen"
         package: "store"
+
+  - engine: postgresql
+    queries: "internal/assessments/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/assessments/store/gen"
+        package: "store"

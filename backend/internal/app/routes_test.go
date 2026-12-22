@@ -14,6 +14,8 @@ import (
 
 	assessmentsHdl "somotracker/internal/assessments/handler"
 	assessmentsSvc "somotracker/internal/assessments/service"
+	attendanceHdl "somotracker/internal/attendance/handler"
+	attendanceSvc "somotracker/internal/attendance/service"
 	authHandler "somotracker/internal/auth/handler"
 	classesHdl "somotracker/internal/classes/handler"
 	classesSvc "somotracker/internal/classes/service"
@@ -137,6 +139,8 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 	guardiansHdlInst := guardiansHdl.New(guardiansSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	assessmentsSvcInst := assessmentsSvc.New(nil, cfg, log)
 	assessmentsHdlInst := assessmentsHdl.New(assessmentsSvcInst, cfg, log, rbac.MiddlewareConfig{})
+	attendanceSvcInst := attendanceSvc.New(nil, cfg, log)
+	attendanceHdlInst := attendanceHdl.New(attendanceSvcInst, cfg, log, rbac.MiddlewareConfig{})
 	healthHdl := health.New(nil, nil)
 
 	app := httpserver.New(cfg, log).App()
@@ -145,6 +149,8 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 		log:                  log,
 		assessmentsSvc:       assessmentsSvcInst,
 		assessmentsHdl:       assessmentsHdlInst,
+		attendanceSvc:        attendanceSvcInst,
+		attendanceHdl:        attendanceHdlInst,
 		authHdl:              authHdl,
 		inviteHdl:            inviteHdl,
 		countriesHdl:         countriesHdlInst,

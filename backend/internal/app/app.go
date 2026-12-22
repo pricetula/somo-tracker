@@ -18,6 +18,10 @@ import (
 	assessmentsSvc "somotracker/internal/assessments/service"
 	assessmentsStore "somotracker/internal/assessments/store"
 	assessmentsStoreGen "somotracker/internal/assessments/store/gen"
+	attendanceHdl "somotracker/internal/attendance/handler"
+	attendanceSvc "somotracker/internal/attendance/service"
+	attendanceStore "somotracker/internal/attendance/store"
+	attendanceStoreGen "somotracker/internal/attendance/store/gen"
 	authHandlerPkg "somotracker/internal/auth/handler"
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
@@ -86,6 +90,8 @@ type App struct {
 	log                  *logger.Logger
 	assessmentsSvc       *assessmentsSvc.Service
 	assessmentsHdl       *assessmentsHdl.Handler
+	attendanceSvc        *attendanceSvc.Service
+	attendanceHdl        *attendanceHdl.Handler
 	authSvc              *service.Service
 	authHdl              *authHandlerPkg.Handler
 	inviteSvc            *service.InviteService
@@ -237,6 +243,23 @@ func (s *rbacAssessmentStore) GetUserSchoolByID(ctx context.Context, userID, sch
 	}, nil
 }
 
+// rbacAttendanceStore adapts attendanceStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacAttendanceStore struct {
+	store attendanceStore.StoreInterface
+}
+
+func (s *rbacAttendanceStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
 // New creates the API app with manual DI.
 func New(cfg *config.Config) (*App, error) {
 	ctx := context.Background()
@@ -286,6 +309,7 @@ func New(cfg *config.Config) (*App, error) {
 	teachersQueries := teachersStoreGen.New(dbPool.StdlibDB)
 	guardiansQueries := guardiansStoreGen.New(dbPool.StdlibDB)
 	assessmentsQueries := assessmentsStoreGen.New(dbPool.StdlibDB)
+	attendanceQueries := attendanceStoreGen.New(dbPool.StdlibDB)
 
 	// Auth store
 	authStore := store.New(authQueries, dbPool)
@@ -338,6 +362,10 @@ func New(cfg *config.Config) (*App, error) {
 	// Assessments store, service, handler
 	assessmentsStoreInst := assessmentsStore.New(assessmentsQueries, dbPool)
 	assessmentsSvcInst := assessmentsSvc.New(assessmentsStoreInst, cfg, log)
+
+	// Attendance store, service, handler
+	attendanceStoreInst := attendanceStore.New(attendanceQueries, dbPool)
+	attendanceSvcInst := attendanceSvc.New(attendanceStoreInst, cfg, log)
 
 	// CurriculumReader adapter bridges systems service -> schools.CurriculumReader.
 	curriculumReader := schools.NewSystemsCurriculumReader(systemsSvcInst)
@@ -439,6 +467,12 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
+	// Attendance handler
+	attendanceHdlInst := attendanceHdl.New(attendanceSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacAttendanceStore{store: attendanceStoreInst},
+		Log:   log,
+	})
+
 	// Global rate limiter (for all /api/v1/* routes)
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
@@ -453,6 +487,8 @@ func New(cfg *config.Config) (*App, error) {
 		log:                  log,
 		assessmentsSvc:       assessmentsSvcInst,
 		assessmentsHdl:       assessmentsHdlInst,
+		attendanceSvc:        attendanceSvcInst,
+		attendanceHdl:        attendanceHdlInst,
 		authSvc:              authSvc,
 		authHdl:              authHdl,
 		inviteSvc:            inviteSvc,
@@ -662,6 +698,10 @@ func (a *App) registerRoutes(app *fiber.App) {
 	assessments := api.Group("/assessments")
 	results := api.Group("/assessment-results")
 	a.assessmentsHdl.RegisterRoutes(assessments, results)
+
+	// Attendance routes (flat resource paths under /api/v1/attendance).
+	attendance := api.Group("/attendance")
+	a.attendanceHdl.RegisterRoutes(attendance)
 
 	// Health, readiness, and metrics endpoints (exempt from auth).
 	a.healthHdl.RegisterRoutes(app)

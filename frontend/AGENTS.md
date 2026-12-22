@@ -260,6 +260,42 @@ export default async function Page({
 
 `<Module>DetailSheet` follows the same shape as the dialog, using `Sheet`, `SheetContent`, `SheetHeader`, and `SheetTitle`.
 
+### DataTable Add Flow (`addUrl` prop)
+
+The shared `DataTable` component accepts an `addUrl` prop. When provided, it renders a `+ Add` link button in the toolbar that navigates to that URL.
+
+**Wiring `addUrl` to an intercepted add dialog:**
+
+1. Set `addUrl="/<module>/add"` on the list page's `DataTable`.
+2. The link goes to `/<module>/add`, which the `@overlay/(.)<module>/add/page.tsx` slot intercepts as a dialog (per the "Intercepted Routes" section above).
+3. On hard refresh / new tab, `/<module>/add` renders as a full page instead — both work because the dialog page and full page render the same container around the same view.
+
+Example:
+
+```tsx
+// app/(app)/students/page.tsx
+export default function StudentsListPage() {
+  return (
+    <PageShell title="Students">
+      <DataTable<Student>
+        id="students-table"
+        queryKey={studentKeys.list()}
+        columns={studentColumns}
+        fetchPage={listStudentsPage}
+        getRowId={getStudentId}
+        addUrl="/students/add"   // renders + Add button in toolbar
+        renderRowActions={renderRowActions}
+        onDelete={onDelete}
+      />
+    </PageShell>
+  );
+}
+```
+
+**Do not** also render a separate `<Link href="/<module>/add"><Button>Add</Button></Link>` alongside `addUrl` — that's a duplicate action. Pick one: `addUrl` for the toolbar button, or a Link button in the page header if you prefer placement outside the DataTable.
+
+**The same `exitHref` contract applies:** when the add dialog closes after success, the view calls `onExit` → `router.push("/<module>")` to return to the list.
+
 ### Testing
 
 Each resource has one Playwright test: click through from the list and expect the overlay, then reload and expect the full page. This behavior regresses silently.

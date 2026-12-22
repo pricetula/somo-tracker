@@ -380,6 +380,25 @@ definitions:
       message:
         type: string
     type: object
+  service.ClassResponse:
+    properties:
+      class_name:
+        type: string
+      created_at:
+        type: string
+      grade_year_id:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      school_id:
+        type: string
+      stream_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.CountryListResponse:
     properties:
       countries:
@@ -399,6 +418,49 @@ definitions:
         type: string
       updated_at:
         type: string
+    type: object
+  service.CreateClassRequest:
+    properties:
+      class_name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      grade_year_id:
+        type: string
+      stream_id:
+        type: string
+    required:
+    - class_name
+    - grade_year_id
+    - stream_id
+    type: object
+  service.CreateGradeYearRequest:
+    properties:
+      education_level_id:
+        type: string
+      grade_name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      grade_number:
+        minimum: 1
+        type: integer
+    required:
+    - education_level_id
+    - grade_name
+    - grade_number
+    type: object
+  service.CreateStreamRequest:
+    properties:
+      name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      sort_order:
+        minimum: 0
+        type: integer
+    required:
+    - name
     type: object
   service.EducationSystemGradingBandResponse:
     properties:
@@ -504,6 +566,25 @@ definitions:
       level_sort_order:
         type: integer
       name:
+        type: string
+    type: object
+  service.GradeYearResponse:
+    properties:
+      created_at:
+        type: string
+      education_level_id:
+        type: string
+      grade_name:
+        type: string
+      grade_number:
+        type: integer
+      id:
+        type: string
+      is_active:
+        type: boolean
+      school_id:
+        type: string
+      updated_at:
         type: string
     type: object
   service.GradingBandInput:
@@ -716,6 +797,23 @@ definitions:
       school_id:
         type: string
     type: object
+  service.StreamResponse:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      school_id:
+        type: string
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
+    type: object
   service.StudentListResponse:
     properties:
       limit:
@@ -743,6 +841,45 @@ definitions:
         type: string
       updated_at:
         type: string
+    type: object
+  service.UpdateClassRequest:
+    properties:
+      class_name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      grade_year_id:
+        type: string
+      is_active:
+        type: boolean
+      stream_id:
+        type: string
+    type: object
+  service.UpdateGradeYearRequest:
+    properties:
+      education_level_id:
+        type: string
+      grade_name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      grade_number:
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+    type: object
+  service.UpdateStreamRequest:
+    properties:
+      is_active:
+        type: boolean
+      name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      sort_order:
+        minimum: 0
+        type: integer
     type: object
 info:
   contact: {}
@@ -1102,6 +1239,160 @@ paths:
       summary: List users
       tags:
       - auth
+  /api/v1/classes:
+    get:
+      description: Get a paginated list of classes for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      - description: Filter by grade year ID
+        in: query
+        name: grade_year_id
+        type: string
+      - description: Filter by stream ID
+        in: query
+        name: stream_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.ClassResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List classes
+      tags:
+      - classes
+    post:
+      consumes:
+      - application/json
+      description: Create a new class within the active school
+      parameters:
+      - description: Class request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateClassRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.ClassResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create class
+      tags:
+      - classes
+  /api/v1/classes/{id}:
+    get:
+      description: Get a single class by ID within the active school
+      parameters:
+      - description: Class ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.ClassResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get class by ID
+      tags:
+      - classes
+    patch:
+      consumes:
+      - application/json
+      description: Update a class's details
+      parameters:
+      - description: Class ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Class update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateClassRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.ClassResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update class
+      tags:
+      - classes
   /api/v1/countries:
     get:
       description: Get all countries ordered by name
@@ -1124,6 +1415,152 @@ paths:
       summary: List countries
       tags:
       - countries
+  /api/v1/grade-years:
+    get:
+      description: Get a paginated list of grade years for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.GradeYearResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List grade years
+      tags:
+      - classes
+    post:
+      consumes:
+      - application/json
+      description: Create a new grade year within the active school
+      parameters:
+      - description: Grade year request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateGradeYearRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.GradeYearResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create grade year
+      tags:
+      - classes
+  /api/v1/grade-years/{id}:
+    get:
+      description: Get a single grade year by ID within the active school
+      parameters:
+      - description: Grade year ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GradeYearResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get grade year by ID
+      tags:
+      - classes
+    patch:
+      consumes:
+      - application/json
+      description: Update a grade year's details
+      parameters:
+      - description: Grade year ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Grade year update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateGradeYearRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GradeYearResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update grade year
+      tags:
+      - classes
   /api/v1/school-invites:
     get:
       description: List pending invites for the active school with cursor-based pagination,
@@ -1583,6 +2020,152 @@ paths:
       summary: Upsert school subject
       tags:
       - schools
+  /api/v1/streams:
+    get:
+      description: Get a paginated list of streams for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.StreamResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List streams
+      tags:
+      - classes
+    post:
+      consumes:
+      - application/json
+      description: Create a new stream within the active school
+      parameters:
+      - description: Stream request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateStreamRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.StreamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create stream
+      tags:
+      - classes
+  /api/v1/streams/{id}:
+    get:
+      description: Get a single stream by ID within the active school
+      parameters:
+      - description: Stream ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StreamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get stream by ID
+      tags:
+      - classes
+    patch:
+      consumes:
+      - application/json
+      description: Update a stream's details
+      parameters:
+      - description: Stream ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Stream update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateStreamRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StreamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update stream
+      tags:
+      - classes
   /api/v1/students:
     get:
       description: Get a paginated list of students for the active school

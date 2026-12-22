@@ -220,5 +220,5 @@ Then `active_school_id` is NULL in the session
 - Architecture: `docs/adr/0001-authentication-architecture.md`
 - Session management: `docs/adr/0003-session-management.md`
 - Email outbox: `docs/adr/0004-email-outbox-delivery.md`
-- Rate limiting: `docs/adr/0005-rate-limiting-strategy.md`
+- Rate limiting: `docs/adr/0029-rate-limiting-and-abuse-resistance.md`
 - Glossary: `specs/glossary.md` (entities: `login_challenge`, `email_outbox`, `user`, `session`)

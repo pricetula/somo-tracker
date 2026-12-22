@@ -6,7 +6,7 @@
 |-------|-------|
 | id | ADR-0021 |
 | title | Backup & Disaster Recovery |
-| status | proposed |
+| status | accepted |
 | date | 2026-11-25 |
 | author | backend, platform |
 | deciders | backend, platform |
@@ -14,7 +14,9 @@
 
 ## Status
 
-proposed
+accepted
+
+> **Implementation status:** This design is accepted but **not yet implemented**. No backup infrastructure, restore procedures, or WAL archiving exists in production. Do not rely on this document as an operational guarantee until the implementation and a monthly restore test are complete.
 
 ## Context
 

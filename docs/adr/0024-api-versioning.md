@@ -6,7 +6,7 @@
 |-------|-------|
 | id | ADR-0024 |
 | title | API Versioning |
-| status | proposed |
+| status | accepted |
 | date | 2026-11-25 |
 | author | backend, frontend |
 | deciders | backend, frontend |
@@ -14,7 +14,9 @@
 
 ## Status
 
-proposed
+accepted
+
+> **Implementation status:** URL-path versioning is accepted as the design, but deprecation headers, sunset policies, and v2 routing are **not yet implemented**. All current endpoints are `v1` with no deprecation headers.
 
 ## Context
 

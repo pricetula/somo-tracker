@@ -158,4 +158,4 @@ Then response is `200 OK` regardless of BFF secret
 
 - ADR: `docs/adr/0029-rate-limiting-and-abuse-resistance.md` §1, §9
 - Glossary: `specs/glossary.md` (entities: `bff_service_secret`, `client_ip`, `trusted_proxy_hops`)
-- BFF Proxy Doc: `docs/bff-proxy.md`
+- BFF Proxy ADR: `docs/adr/0006-bff-proxy-architecture.md`

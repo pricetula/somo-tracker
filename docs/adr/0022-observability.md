@@ -86,6 +86,6 @@ Adopt a **structured logging + metrics + health check** observability stack:
 
 ## Links
 
-- Rate limiting: `docs/adr/0005-rate-limiting-strategy.md`
+- Rate limiting: `docs/adr/0029-rate-limiting-and-abuse-resistance.md`
 - Backup & DR: `docs/adr/0021-backup-disaster-recovery.md`
 - Secrets rotation: `docs/adr/0023-secrets-rotation.md` (planned)

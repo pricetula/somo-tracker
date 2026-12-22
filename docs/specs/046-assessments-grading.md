@@ -176,4 +176,4 @@ Given a viewer attempts to view assessments:
 - Students management: `specs/041-students-management.md`
 - Teachers management: `specs/042-teachers-management.md`
 - Subjects: `specs/045-subjects-curriculum.md`
-- Report cards: `specs/051-report-cards.md` (deferred)
+- Report cards: `docs/adr/0034-report-cards-transcripts.md`, `docs/specs/054-report-cards.md`

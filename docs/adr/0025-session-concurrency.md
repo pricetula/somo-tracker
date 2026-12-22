@@ -75,4 +75,4 @@ Adopt a **multiple concurrent sessions allowed** model:
 
 - Authentication: `docs/adr/0001-authentication-architecture.md`
 - Session management: `docs/adr/0003-session-management.md`
-- Rate limiting: `docs/adr/0005-rate-limiting-strategy.md`
+- Rate limiting: `docs/adr/0029-rate-limiting-and-abuse-resistance.md`

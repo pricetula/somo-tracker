@@ -256,7 +256,7 @@ See `docs/specs/019-backend-production-contract.md` §1 and `.pi/skills/error-co
 ## Related documents
 
 - `docs/auth-flow.md` — detailed OTP signup/signin/onboarding flow
-- `docs/bff-proxy.md` — BFF route mapping and cookie forwarding
+- `docs/adr/0006-bff-proxy-architecture.md` — BFF proxy architecture
 - `docs/security.md` — security overview and threat model
 - `docs/local-dev.md` — local development runbook
 - `docs/deployment.md` — production deployment overview

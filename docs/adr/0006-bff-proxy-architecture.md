@@ -25,8 +25,6 @@ Key forces:
 - The frontend proxy must forward cookies (`credentials: include`) so the backend can authenticate requests.
 - Onboarding status (`needs_onboarding`) drives client-side routing (redirect to `/onboarding` vs `/dashboard`).
 - The BFF layer can add frontend-specific concerns (API response shaping, cookie forwarding, route guards).
-- Docs reference `docs/bff-proxy.md` for the proxy implementation.
-
 Key decisions needed:
 - How cookies flow through the proxy.
 - Which routes are proxied vs handled directly by Next.js.
@@ -75,13 +73,13 @@ Adopt a Next.js BFF proxy with cookie passthrough and session-driven client rout
 
 ### Neutral / Risks
 
-- `docs/bff-proxy.md` exists but should be kept in sync with this ADR and the actual proxy implementation (`frontend/src/proxy.ts`, `frontend/src/app/api/auth/onboard/route.ts`).
+- This ADR is the authoritative BFF proxy documentation. Keep it in sync with the actual proxy implementation (`frontend/src/proxy.ts`, `frontend/src/app/api/auth/onboard/route.ts`).
 - Cookie forwarding must be verified across dev (HTTP) and prod (HTTPS `__Host-`) environments.
 - If the backend sets cookies on a different path/domain than the proxy expects, cookies may not be forwarded back on subsequent requests.
 
 ## Links
 
-- BFF proxy doc: `docs/bff-proxy.md`
+- BFF proxy doc: This ADR (`docs/adr/0006-bff-proxy-architecture.md`)
 - Proxy implementation: `frontend/src/proxy.ts`
 - Onboard route: `frontend/src/app/api/auth/onboard/route.ts`
 - API client: `frontend/src/lib/api-client.ts`

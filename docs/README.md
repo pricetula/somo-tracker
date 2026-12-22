@@ -145,7 +145,6 @@ model defined in `ADR-0019` and `ADR-0031`.
 
 | ID | Document | Status | Reason |
 |----|----------|--------|--------|
-| SPEC-051 | `docs/specs/051-report-cards.md` | draft | Deferred per ADR-0016 |
 | SPEC-052 | `docs/specs/052-fees-payments.md` | draft | Deferred per ADR-0018 |
 
 ### Timetable, Report Cards & Promotion
@@ -167,8 +166,6 @@ model defined in `ADR-0019` and `ADR-0031`.
 | SPEC-013 | `docs/specs/013-ratelimit-phase3-bot-defense.md` | draft |
 | SPEC-014 | `docs/specs/014-ratelimit-phase4-global-middleware-observability.md` | draft |
 | SPEC-015 | `docs/specs/015-ratelimit-api-contract.md` | draft |
-| SPEC-016 | `docs/specs/016-ratelimit-config-reference.md` | draft |
-| SPEC-017 | `docs/specs/017-ratelimit-test-plan.md` | draft |
 | SPEC-018 | `docs/specs/018-ratelimit-runbook.md` | draft |
 | SPEC-019 | `docs/specs/019-backend-production-contract.md` | approved |
 | SPEC-029 | `docs/specs/029-list-school-invites.md` | draft |
@@ -199,7 +196,7 @@ model defined in `ADR-0019` and `ADR-0031`.
 ### Related Documents
 
 - `docs/auth-flow.md` — Detailed OTP signup/signin/onboarding flow
-- `docs/bff-proxy.md` — BFF route mapping and cookie forwarding
+- `docs/adr/0006-bff-proxy-architecture.md` — BFF proxy architecture
 - `docs/security.md` — Security overview and threat model
 - `docs/local-dev.md` — Local development runbook
 - `docs/deployment.md` — Production deployment overview

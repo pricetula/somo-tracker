@@ -241,7 +241,7 @@ messages.
 
 ## Links
 
-- `docs/bff-proxy.md` — BFF route mapping and cookie forwarding
+- `docs/adr/0006-bff-proxy-architecture.md` — BFF proxy architecture
 - `docs/auth-flow.md` — Detailed OTP auth flow
 - `docs/adr/0006-bff-proxy-architecture.md` — BFF proxy ADR
 - `docs/architecture-overview.md` — Full system architecture (Section 8: Frontend folder tour)

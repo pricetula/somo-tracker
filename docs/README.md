@@ -86,3 +86,81 @@ code changes. Do not close a finding based only on a diff.
 - The education configuration specification previously duplicated SPEC-002 with the OTP
   verification specification. It is now `docs/specs/006-education-system-configuration.md` with
   the ID SPEC-006.
+
+## Feature specification index
+
+Specifications in `docs/specs/` are organized by domain. All role specs use the shared RBAC
+model defined in `ADR-0019` and `ADR-0031`.
+
+### Authentication & onboarding
+
+| ID | Document | Status |
+|----|----------|--------|
+| SPEC-001 | `docs/specs/001-auth-otp-request.md` | draft |
+| SPEC-002 | `docs/specs/002-auth-otp-verify.md` | draft |
+| SPEC-003 | `docs/specs/003-auth-onboard.md` | draft |
+| SPEC-004 | `docs/specs/004-auth-session.md` | draft |
+| SPEC-005 | `docs/specs/005-auth-logout.md` | draft |
+
+### User roles & RBAC
+
+| ID | Document | Status |
+|----|----------|--------|
+| SPEC-034 | `docs/specs/034-owner-role.md` | draft |
+| SPEC-035 | `docs/specs/035-admin-role.md` | draft |
+| SPEC-036 | `docs/specs/036-teacher-role.md` | draft |
+| SPEC-037 | `docs/specs/037-viewer-role.md` | draft |
+| SPEC-038 | `docs/specs/038-parent-role.md` | draft |
+
+### Student & academic records
+
+| ID | Document | Status |
+|----|----------|--------|
+| SPEC-041 | `docs/specs/041-students-management.md` | draft |
+| SPEC-042 | `docs/specs/042-teachers-management.md` | draft |
+| SPEC-043 | `docs/specs/043-classes-streams.md` | draft |
+| SPEC-044 | `docs/specs/044-academic-years-terms.md` | draft |
+| SPEC-045 | `docs/specs/045-subjects-curriculum.md` | draft |
+
+### Assessment, grading & attendance
+
+| ID | Document | Status |
+|----|----------|--------|
+| SPEC-046 | `docs/specs/046-assessments-grading.md` | draft |
+| SPEC-047 | `docs/specs/047-attendance-tracking.md` | draft |
+
+### Guardians & configuration
+
+| ID | Document | Status |
+|----|----------|--------|
+| SPEC-048 | `docs/specs/048-guardians.md` | draft |
+| SPEC-049 | `docs/specs/049-school-configuration.md` | draft |
+| SPEC-050 | `docs/specs/050-dashboard.md` | draft |
+
+### Deferred (future release)
+
+| ID | Document | Status | Reason |
+|----|----------|--------|--------|
+| SPEC-051 | `docs/specs/051-report-cards.md` | draft | Deferred per ADR-0016 |
+| SPEC-052 | `docs/specs/052-fees-payments.md` | draft | Deferred per ADR-0018 |
+
+### Infrastructure & operations
+
+| ID | Document | Status |
+|----|----------|--------|
+| SPEC-006 | `docs/specs/006-education-system-configuration.md` | proposed |
+| SPEC-010 | `docs/specs/010-ratelimit-phase0-trust-boundary.md` | draft |
+| SPEC-011 | `docs/specs/011-ratelimit-phase1-core-limiter.md` | draft |
+| SPEC-012 | `docs/specs/012-ratelimit-phase2-otp-hardening.md` | draft |
+| SPEC-013 | `docs/specs/013-ratelimit-phase3-bot-defense.md` | draft |
+| SPEC-014 | `docs/specs/014-ratelimit-phase4-global-middleware-observability.md` | draft |
+| SPEC-015 | `docs/specs/015-ratelimit-api-contract.md` | draft |
+| SPEC-016 | `docs/specs/016-ratelimit-config-reference.md` | draft |
+| SPEC-017 | `docs/specs/017-ratelimit-test-plan.md` | draft |
+| SPEC-018 | `docs/specs/018-ratelimit-runbook.md` | draft |
+| SPEC-019 | `docs/specs/019-backend-production-contract.md` | draft |
+| SPEC-029 | `docs/specs/029-list-school-invites.md` | draft |
+| SPEC-030 | `docs/specs/030-invite-expired-transition.md` | draft |
+| SPEC-031 | `docs/specs/031-resend-school-invite.md` | draft |
+| SPEC-032 | `docs/specs/032-accept-invite-response.md` | draft |
+| SPEC-033 | `docs/specs/033-redis-cache-invalidation.md` | draft |

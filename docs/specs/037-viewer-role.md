@@ -22,7 +22,7 @@ The **Viewer** role has read-only access to school data. Viewers have the lowest
 | Action | Allowed | Notes |
 |--------|---------|-------|
 | View viewers | Yes | `/viewers` page shows all viewers in the school |
-| View other roles | No | Cannot see admins, owners, teachers, or parents |
+| View other roles | No | Cannot see admins, owners, teachers, or guardians |
 | Create users | No | |
 | Edit own name | Yes | Via profile (deferred to future release) |
 | Edit user email | No | Read-only |
@@ -45,7 +45,7 @@ The **Viewer** role has read-only access to school data. Viewers have the lowest
 ## Business Rules
 
 1. Viewers can view the list of all viewers in their active school.
-2. Viewers cannot view users of other roles (admins, owners, teachers, parents).
+2. Viewers cannot view users of other roles (admins, owners, teachers, guardians).
 3. Viewers cannot create, edit, or deactivate any users.
 4. Viewers can edit their own name via profile (deferred).
 5. Viewers cannot access user detail pages for other users.

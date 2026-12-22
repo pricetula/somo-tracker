@@ -9,13 +9,13 @@ Endpoint: Role-scoped under `/api/v1/guardians`, `/api/v1/student-guardians`
 | id | SPEC-048 |
 | title | Guardians |
 | status | draft |
-| depends_on | specs/glossary.md, specs/034-owner-role.md, specs/035-admin-role.md, specs/038-parent-role.md, specs/041-students-management.md, ADR-0013 (guardian-management), ADR-0017 (data-protection-child-privacy) |
+| depends_on | specs/glossary.md, specs/034-owner-role.md, specs/035-admin-role.md, specs/038-guardian-role.md, specs/041-students-management.md, ADR-0013 (guardian management), ADR-0017 (data-protection-child-privacy) |
 | api_endpoint | `GET/POST/PATCH /api/v1/guardians`, `GET /api/v1/guardians/:id`, `POST/PATCH/DELETE /api/v1/student-guardians` |
 | owner | fullstack |
 
 ## Summary
 
-Guardians are parents or legal caregivers linked to one or more students. Guardians are **contacts, not system users** — they have no login, no OTP, and no system access in MVP. The `guardian` entity stores contact information (name, phone, email, relationship, address, emergency contact flag). The `student_guardians` table links students to guardians with a primary/secondary designation. Guardians are managed by school admins and owners only.
+Guardians are system users with OTP-based login who provide oversight of their linked student(s). Each guardian has both a system user account (role `guardian`, per SPEC-038) and a guardian contact record storing contact information (name, phone, email, relationship, address, emergency contact flag). The `student_guardians` table links students to guardians with a primary/secondary designation. Guardian contact records are managed by school admins and owners only.
 
 ## Entities
 
@@ -50,7 +50,7 @@ Guardians are parents or legal caregivers linked to one or more students. Guardi
 
 Query params: `student_id`, `is_emergency_contact`, `cursor`, `limit`
 
-**Authorization:** `rbac.RequireAdmin` — owners and admins only. Teachers, viewers, and parents cannot list guardians.
+**Authorization:** `rbac.RequireAdmin` — owners and admins only. Teachers, viewers, and guardians cannot list guardian contacts.
 
 ### Get guardian detail: `GET /api/v1/guardians/:id`
 
@@ -100,7 +100,7 @@ Query params: `student_id`, `is_emergency_contact`, `cursor`, `limit`
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | List guardians | Yes | Yes | No | No | No |
 | Create guardian | Yes | Yes | No | No | No |
@@ -110,28 +110,27 @@ Query params: `student_id`, `is_emergency_contact`, `cursor`, `limit`
 
 ## Business rules
 
-1. **Guardians are contacts, not system users.** Guardians have no login, no OTP, and no system access in MVP (per ADR-0013 and glossary).
+1. **Guardians are system users.** Each guardian has a system user account with role `guardian` and OTP-based login (per SPEC-038). The guardian contact record stores additional contact details.
 2. **Multiple guardians per student.** A student may have multiple guardians (e.g. mother, father, grandmother).
 3. **Primary guardian flag.** `is_primary` designates the primary contact for communications.
 4. **Emergency contact flag.** `is_emergency_contact` identifies guardians to contact in emergencies.
 5. **School-scoped.** Guardians belong to a school and cannot be shared across schools.
-6. **No parent login in MVP.** Parent system-user login (SPEC-038) is a future feature; in MVP, parent contact is through guardian records only.
 
 ## Tests required
 
 | Test type | What to verify |
 |-----------|----------------|
-| Unit | Admin can create a guardian |
+| Unit | Admin can create a guardian contact record |
 | Unit | Admin can link a student to a guardian |
 | Unit | Duplicate student-guardian link returns 400 |
 | Unit | Teacher cannot list guardians (403) |
 | Unit | Viewer cannot list guardians (403) |
-| Unit | Parent cannot list guardians (403) |
+| Unit | Guardian cannot list guardian contacts (403) |
 | Integration | GET `/api/v1/guardians` returns guardians for the active school |
 
 ## Acceptance criteria
 
-Given a school admin creates a guardian:
+Given a school admin creates a guardian contact record:
 - When all required fields are provided, then the guardian record is created and linked to the school.
 - When the guardian is linked to a student via `student_guardians`, then the relationship is stored with `is_primary` flag.
 
@@ -140,16 +139,16 @@ Given a teacher attempts to list guardians:
 
 ## Open questions
 
-- When parent login is added (future), will guardian records be converted to parent user accounts?
 - Can a guardian be linked to students at multiple schools?
 - Should guardians receive SMS/email notifications for absences or emergencies?
+- Is the guardian contact record created automatically when a guardian system user is created, or separately by an admin?
 
 ## Links
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Guardian management: `docs/adr/0013-guardian-management.md`
 - Data protection: `docs/adr/0017-data-protection-child-privacy.md`
 - Students management: `specs/041-students-management.md`
-- Parent role: `specs/038-parent-role.md`
+- Guardian role: `specs/038-guardian-role.md`

@@ -69,7 +69,7 @@ Query params: `class_id`, `subject_id`, `assessment_type_id`, `academic_term_id`
 - `owner`, `admin`: all assessments in the school
 - `teacher`: only assessments they created, or assessments for classes they teach
 - `viewer`: 403 — viewers cannot see assessments
-- `parent`: 403 — parents cannot see assessments (deferred to report cards)
+- `guardian`: 403 — guardians cannot see assessments (deferred to report cards)
 
 ### Create assessment: `POST /api/v1/assessments`
 
@@ -101,7 +101,7 @@ Query params: `assessment_id`, `student_id`, `cursor`, `limit`
 - `owner`, `admin`: all results in the school
 - `teacher`: results for assessments they created or classes they teach
 - `viewer`: 403
-- `parent`: 403 (deferred to report cards)
+- `guardian`: 403 (deferred to report cards)
 
 ### Enter/update result: `POST /api/v1/assessment-results`
 
@@ -117,7 +117,7 @@ Query params: `assessment_id`, `student_id`, `cursor`, `limit`
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | List assessments | Yes | Yes | Own + own classes | No | No |
 | Create assessment | Yes | Yes | Yes (qualified subject only) | No | No |
@@ -143,7 +143,7 @@ Query params: `assessment_id`, `student_id`, `cursor`, `limit`
 | Unit | Score above max_score returns 400 |
 | Unit | Duplicate result for same student + assessment returns 400 |
 | Unit | Viewer cannot access assessments (403) |
-| Unit | Parent cannot access assessments (403) |
+| Unit | Guardian cannot access assessments (403) |
 | Integration | GET `/api/v1/assessments` returns assessments for the active school |
 | Integration | Grade is derived from school's active grading scale bands |
 
@@ -163,14 +163,14 @@ Given a viewer attempts to view assessments:
 ## Open questions
 
 - Can results be entered after the term ends?
-- Should assessment results be visible to parents in MVP, or deferred to report cards?
+- Should assessment results be visible to guardians in MVP, or deferred to report cards?
 - Can an assessment be deleted if no results have been entered?
 
 ## Links
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Local assessments: `docs/adr/0010-local-assessments-only.md`
 - Simple report cards: `docs/adr/0016-simple-report-cards.md`
 - Students management: `specs/041-students-management.md`

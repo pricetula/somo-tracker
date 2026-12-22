@@ -21,7 +21,7 @@ The **Owner** role has full control over the school. Owners are created during o
 
 | Action | Allowed | Notes |
 |--------|---------|-------|
-| View all users (all roles) | Yes | Access to `/teachers`, `/admins`, `/owners`, `/viewers`, `/parents` |
+| View all users (all roles) | Yes | Access to `/teachers`, `/admins`, `/owners`, `/viewers`, `/guardians` |
 | Create users (any role) | Yes | Via invitation flow (`/invites`) |
 | Edit any user's name | Yes | Via `PATCH /api/v1/{role}/:id` |
 | Edit user email | No | Read-only; changes require account recovery (ADR-0026) |

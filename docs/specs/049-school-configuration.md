@@ -87,7 +87,7 @@ School configuration manages per-school settings and reference data. When a scho
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | View school settings | Yes | Yes | Yes | Yes | No |
 | Update school settings | Yes | Yes | No | No | No |
@@ -114,7 +114,7 @@ School configuration manages per-school settings and reference data. When a scho
 | Unit | Admin can create a grading band |
 | Unit | Teacher can view school settings |
 | Unit | Viewer can view school settings |
-| Unit | Parent cannot access school settings (403) |
+| Unit | Guardian cannot access school settings (403) |
 | Integration | School creation seeds default configuration |
 
 ## Acceptance criteria
@@ -138,7 +138,7 @@ Given an admin creates a grading band:
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Education configuration: `docs/adr/0007-table-driven-education-configuration.md`
 - Per-school config overrides: `docs/adr/0008-per-school-configuration-overrides.md`
 - Migrations & seeding: `docs/adr/0020-education-configuration-migrations-seeding.md`

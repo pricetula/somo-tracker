@@ -15,7 +15,7 @@ Endpoint: Role-scoped under `/api/v1/attendance`
 
 ## Summary
 
-Attendance records daily per-student attendance status. One row exists per student per school day. Teachers record attendance for their assigned classes. Status values are `present`, `absent`, `late`, or `excused`. Attendance data is child-protected under ADR-0017 — parents can view attendance for their linked children only (deferred), viewers cannot see attendance.
+Attendance records daily per-student attendance status. One row exists per student per school day. Teachers record attendance for their assigned classes. Status values are `present`, `absent`, `late`, or `excused`. Attendance data is child-protected under ADR-0017 — guardians can view attendance for their linked children only (deferred), viewers cannot see attendance.
 
 ## Entities
 
@@ -44,7 +44,7 @@ Query params: `class_id`, `student_id`, `attendance_date`, `start_date`, `end_da
 - `owner`, `admin`: all attendance records in the school
 - `teacher`: only records for classes they teach
 - `viewer`: 403
-- `parent`: 403 (deferred — parents view attendance for linked children in a future release)
+- `guardian`: 403 (deferred — guardians view attendance for linked children in a future release)
 
 ### Record attendance: `POST /api/v1/attendance`
 
@@ -72,7 +72,7 @@ Returns all attendance records for a student within a date range.
 **Authorization:**
 - `owner`, `admin`: any student in the school
 - `teacher`: only students in their classes
-- `parent`: 403 (deferred)
+- `guardian`: 403 (deferred)
 - `viewer`: 403
 
 ### Update attendance: `PATCH /api/v1/attendance/:id`
@@ -81,7 +81,7 @@ Returns all attendance records for a student within a date range.
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | List attendance | Yes | Yes | Own classes only | No | No |
 | Record attendance | Yes | Yes | Own classes only | No | No |
@@ -93,7 +93,7 @@ Returns all attendance records for a student within a date range.
 2. **Teacher must be assigned to the class.** A teacher can only record attendance for classes they are assigned to teach.
 3. **Date defaults to today.** If `attendance_date` is not provided, it defaults to the current date. Future dates are not allowed.
 4. **Status values.** Only `present`, `absent`, `late`, `excused` are valid.
-5. **Child privacy.** Attendance data is protected under ADR-0017. Parents can view attendance for their linked children in a future release (not MVP).
+5. **Child privacy.** Attendance data is protected under ADR-0017. Guardians can view attendance for their linked children in a future release (not MVP).
 6. **No bulk delete.** Attendance records are never deleted; errors are corrected by updating the existing record.
 
 ## Tests required
@@ -105,7 +105,7 @@ Returns all attendance records for a student within a date range.
 | Unit | Duplicate attendance for same student + date returns 400 |
 | Unit | Invalid status value returns 400 |
 | Unit | Viewer cannot access attendance (403) |
-| Unit | Parent cannot access attendance (403) |
+| Unit | Guardian cannot access attendance (403) |
 | Integration | GET `/api/v1/attendance` returns records for the active school |
 
 ## Acceptance criteria
@@ -121,14 +121,14 @@ Given a viewer attempts to view attendance:
 ## Open questions
 
 - Is there a grace period for correcting attendance records (e.g. same day only)?
-- Should parents receive notifications when their child is marked absent?
+- Should guardians receive notifications when their child is marked absent?
 - Can attendance be recorded for future dates?
 
 ## Links
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Attendance tracking: `docs/adr/0012-attendance-tracking.md`
 - Data protection: `docs/adr/0017-data-protection-child-privacy.md`
 - Students management: `specs/041-students-management.md`

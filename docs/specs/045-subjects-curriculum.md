@@ -61,7 +61,7 @@ Subjects define what is taught at each education level. System-level `subjects` 
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | List system subjects | Yes | Yes | Yes | Yes | No |
 | List school subjects | Yes | Yes | Yes | Yes | No |
@@ -84,7 +84,7 @@ Subjects define what is taught at each education level. System-level `subjects` 
 | Unit | Admin can set a subject as compulsory/optional |
 | Unit | Teacher can list school subjects |
 | Unit | Viewer can list school subjects |
-| Unit | Parent cannot access school subjects (403) |
+| Unit | Guardian cannot access school subjects (403) |
 | Integration | GET `/api/v1/school-subjects` returns subjects for the active school |
 
 ## Acceptance criteria
@@ -105,7 +105,7 @@ Given a teacher creates an assessment:
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Education configuration: `docs/adr/0007-table-driven-education-configuration.md`
 - Education scope: `docs/adr/0011-education-scope-constraints.md`
 - Teachers management: `specs/042-teachers-management.md`

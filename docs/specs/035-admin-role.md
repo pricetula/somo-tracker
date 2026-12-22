@@ -21,11 +21,11 @@ The **Admin** role handles school management: users, subjects, grading, terms. A
 
 | Action | Allowed | Notes |
 |--------|---------|-------|
-| View all users (all roles) | Yes | Access to `/teachers`, `/admins`, `/owners`, `/viewers`, `/parents` |
+| View all users (all roles) | Yes | Access to `/teachers`, `/admins`, `/owners`, `/viewers`, `/guardians` |
 | Create users (any role) | Yes | Via invitation flow (`/invites`) |
 | Edit any user's name | Yes | Via `PATCH /api/v1/{role}/:id` |
 | Edit user email | No | Read-only; changes require account recovery (ADR-0026) |
-| Deactivate users | Yes | Teachers, viewers, parents, other admins, and owners; revokes all sessions |
+| Deactivate users | Yes | Teachers, viewers, guardians, other admins, and owners; revokes all sessions |
 | Reactivate users | Yes | Restores access to deactivated users |
 | View user detail | Yes | Any user in the school |
 | Transfer school ownership | No | Cannot transfer ownership (owner-only) |
@@ -39,7 +39,7 @@ The **Admin** role handles school management: users, subjects, grading, terms. A
 | Teachers list | `/teachers` | Read access to teacher list |
 | Owners list | `/owners` | Read access to owner list |
 | Viewers list | `/viewers` | Read access to viewer list |
-| Parents list | `/parents` | Read access to parent list |
+| Guardians list | `/guardians` | Read access to guardian list |
 | User detail | General route | View/edit any user's details |
 
 ## Authorization
@@ -53,7 +53,7 @@ The **Admin** role handles school management: users, subjects, grading, terms. A
 
 1. Admins can create users of any role via the invitation flow.
 2. Admins can edit any user's name but not email.
-3. Admins can deactivate teachers, viewers, parents, other admins, and owners.
+3. Admins can deactivate teachers, viewers, guardians, other admins, and owners.
 4. An admin cannot deactivate themselves (self-deactivation is blocked).
 5. Deactivating a user sets `deleted_at` and revokes all sessions.
 6. Deactivated users are excluded from all list queries.

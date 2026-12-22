@@ -9,13 +9,13 @@ Endpoint: `GET /api/v1/dashboard`
 | id | SPEC-050 |
 | title | Dashboard |
 | status | draft |
-| depends_on | specs/glossary.md, specs/034-owner-role.md, specs/035-admin-role.md, specs/036-teacher-role.md, specs/037-viewer-role.md, specs/038-parent-role.md, specs/041-students-management.md, specs/046-assessments-grading.md, specs/047-attendance-tracking.md |
+| depends_on | specs/glossary.md, specs/034-owner-role.md, specs/035-admin-role.md, specs/036-teacher-role.md, specs/037-viewer-role.md, specs/038-guardian-role.md, specs/041-students-management.md, specs/046-assessments-grading.md, specs/047-attendance-tracking.md |
 | api_endpoint | `GET /api/v1/dashboard` |
 | owner | fullstack |
 
 ## Summary
 
-The dashboard is the landing page after authentication. It displays role-scoped summary widgets: quick stats (student count, teacher count, class count), recent attendance, upcoming assessments, and notifications. The content and metrics visible depend on the user's role and their active school. Owners and admins see school-wide metrics; teachers see metrics for their assigned classes; viewers see read-only school-wide data; parents see data for their linked children (deferred).
+The dashboard is the landing page after authentication. It displays role-scoped summary widgets: quick stats (student count, teacher count, class count), recent attendance, upcoming assessments, and notifications. The content and metrics visible depend on the user's role and their active school. Owners and admins see school-wide metrics; teachers see metrics for their assigned classes; viewers see read-only school-wide data; guardians see data for their linked children (deferred).
 
 ## Widgets by role
 
@@ -39,7 +39,7 @@ The dashboard is the landing page after authentication. It displays role-scoped 
 | Today's attendance | Attendance status for the teacher's classes today |
 | Pending assessments | Assessments the teacher needs to enter results for |
 
-### Parent widgets (parent — deferred)
+### Guardian widgets (guardian — deferred)
 
 | Widget | Data |
 |--------|------|
@@ -94,7 +94,7 @@ The dashboard is the landing page after authentication. It displays role-scoped 
 | Unit | Owner sees school-wide stats |
 | Unit | Teacher sees only their classes' students |
 | Unit | Viewer sees read-only school-wide data |
-| Unit | Parent sees only linked children's data (deferred) |
+| Unit | Guardian sees only linked children's data (deferred) |
 | Integration | GET `/api/v1/dashboard` returns 200 with role-scoped widgets |
 
 ## Acceptance criteria
@@ -117,7 +117,7 @@ Given a viewer loads the dashboard:
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Students management: `specs/041-students-management.md`
 - Assessments & grading: `specs/046-assessments-grading.md`
 - Attendance tracking: `specs/047-attendance-tracking.md`

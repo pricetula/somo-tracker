@@ -110,7 +110,7 @@ model defined in `ADR-0019` and `ADR-0031`.
 | SPEC-035 | `docs/specs/035-admin-role.md` | draft |
 | SPEC-036 | `docs/specs/036-teacher-role.md` | draft |
 | SPEC-037 | `docs/specs/037-viewer-role.md` | draft |
-| SPEC-038 | `docs/specs/038-parent-role.md` | draft |
+| SPEC-038 | `docs/specs/038-guardian-role.md` | draft |
 
 ### Student & academic records
 

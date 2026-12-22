@@ -9,13 +9,13 @@ Endpoint: Role-scoped under `/api/v1/students`
 | id | SPEC-041 |
 | title | Students Management |
 | status | draft |
-| depends_on | specs/glossary.md, specs/034-owner-role.md, specs/035-admin-role.md, specs/036-teacher-role.md, specs/037-viewer-role.md, specs/038-parent-role.md, ADR-0011 (education-scope-constraints), ADR-0017 (data-protection-child-privacy) |
+| depends_on | specs/glossary.md, specs/034-owner-role.md, specs/035-admin-role.md, specs/036-teacher-role.md, specs/037-viewer-role.md, specs/038-guardian-role.md, ADR-0011 (education-scope-constraints), ADR-0017 (data-protection-child-privacy) |
 | api_endpoint | `GET/POST/PATCH/DELETE /api/v1/students`, `GET /api/v1/students/:id`, `POST /api/v1/students/:id/enroll`, `POST /api/v1/students/:id/withdraw` |
 | owner | fullstack |
 
 ## Summary
 
-Student management is the core learner record domain. Students are enrolled at a school, assigned an admission number, and linked to classes via enrollments for each academic year. Student data is child-protected: date of birth is informational only and never used for grade placement. Access is role-scoped — owners and admins manage all students; teachers see only students in their assigned classes; viewers and parents see only their own (parents: linked children; viewers: none unless also a parent/guardian).
+Student management is the core learner record domain. Students are enrolled at a school, assigned an admission number, and linked to classes via enrollments for each academic year. Student data is child-protected: date of birth is informational only and never used for grade placement. Access is role-scoped — owners and admins manage all students; teachers see only students in their assigned classes; viewers and guardians see only their own (guardians: linked children; viewers: none unless also a guardian).
 
 ## Entities
 
@@ -67,8 +67,8 @@ Student management is the core learner record domain. Students are enrolled at a
 **Authorization:**
 - `owner`, `admin`: any student in the school
 - `teacher`: only students in classes they teach (per teacher_qualification subject/class assignment)
-- `viewer`: 403 — viewers cannot see student details unless also a parent/guardian (see parent rules)
-- `parent`: only their linked children (via student_guardians)
+- `viewer`: 403 — viewers cannot see student details unless also a guardian (see guardian rules)
+- `guardian`: only their linked children (via student_guardians)
 
 ### Create student: `POST /api/v1/students`
 
@@ -119,7 +119,7 @@ Student management is the core learner record domain. Students are enrolled at a
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | List all students | Yes | Yes | Only own class students | No | Only linked children |
 | View student detail | Yes | Yes | Only own class students | No | Only linked children |
@@ -134,7 +134,7 @@ Student management is the core learner record domain. Students are enrolled at a
 1. **One active enrollment per student per academic year.** A student cannot be enrolled in two classes for the same year.
 2. **Admission number is unique within a school.** Two students in the same school cannot share an admission number.
 3. **Date of birth is informational only.** Never used for grade placement, stream assignment, or progression decisions (ADR-0011).
-4. **Child privacy.** Student data is protected under ADR-0017. Parents/guardians see only their linked children. Assessment results and attendance are not exposed to viewers or parents in MVP (deferred to report cards).
+4. **Child privacy.** Student data is protected under ADR-0017. Guardians see only their linked children. Assessment results and attendance are not exposed to viewers or guardians in MVP (deferred to report cards).
 5. **Soft delete.** Deactivating a student sets `deleted_at` and marks enrollments as withdrawn. No data is hard-deleted.
 6. **No self-service.** Students cannot create, update, or delete their own records — all changes go through admin/owner.
 
@@ -146,7 +146,7 @@ Student management is the core learner record domain. Students are enrolled at a
 | Unit | Duplicate admission number within a school returns 400 |
 | Unit | Teacher can list only students in their assigned classes |
 | Unit | Viewer cannot access student detail (403) |
-| Unit | Parent can see only their linked children |
+| Unit | Guardian can see only their linked children |
 | Unit | Student cannot be enrolled in two classes for the same academic year |
 | Integration | GET `/api/v1/students` returns paginated results for the active school |
 | Integration | POST `/api/v1/students/:id/enroll` creates an enrollment record |
@@ -161,20 +161,20 @@ Given a school admin creates a student:
 Given a teacher views the students list:
 - When the teacher is assigned to Class "Grade 4A", then only students enrolled in "Grade 4A" for the active academic year are returned.
 
-Given a parent logs in:
-- When the parent has linked children via `student_guardians`, then GET `/api/v1/students/:id` returns only those children; all other students return 403.
+Given a guardian logs in:
+- When the guardian has linked children via `student_guardians`, then GET `/api/v1/students/:id` returns only those children; all other students return 403.
 
 ## Open questions
 
 - Can a student be re-enrolled after withdrawal (same academic year, different class)?
 - Should admission numbers auto-generate or be manually entered?
-- Do parents see assessment results and attendance for their children in MVP, or is that deferred to report cards?
+- Do guardians see assessment results and attendance for their children in MVP, or is that deferred to report cards?
 
 ## Links
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Education scope: `docs/adr/0011-education-scope-constraints.md`
 - Data protection: `docs/adr/0017-data-protection-child-privacy.md`
 - Classes & streams: `specs/043-classes-streams.md`

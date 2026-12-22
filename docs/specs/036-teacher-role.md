@@ -22,7 +22,7 @@ The **Teacher** role handles instruction and assessment: create assessments, ent
 | Action | Allowed | Notes |
 |--------|---------|-------|
 | View teachers | Yes | `/teachers` page shows all teachers in the school |
-| View other roles | No | Cannot see admins, owners, viewers, or parents |
+| View other roles | No | Cannot see admins, owners, viewers, or guardians |
 | Create users | No | |
 | Edit own name | Yes | Via profile (deferred to future release) |
 | Edit user email | No | Read-only |
@@ -45,7 +45,7 @@ The **Teacher** role handles instruction and assessment: create assessments, ent
 ## Business Rules
 
 1. Teachers can view the list of all teachers in their active school.
-2. Teachers cannot view users of other roles (admins, owners, viewers, parents).
+2. Teachers cannot view users of other roles (admins, owners, viewers, guardians).
 3. Teachers cannot create, edit, or deactivate any users.
 4. Teachers can edit their own name via profile (deferred).
 5. Teachers cannot access user detail pages for other users.

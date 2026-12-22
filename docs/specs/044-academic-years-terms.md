@@ -64,7 +64,7 @@ Academic years and terms define the temporal structure of school operations. An 
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | List academic years | Yes | Yes | Yes | Yes | No |
 | Create academic year | Yes | Yes | No | No | No |
@@ -90,7 +90,7 @@ Academic years and terms define the temporal structure of school operations. An 
 | Unit | Term dates outside parent year bounds return 400 |
 | Unit | Duplicate sort order within a year returns 400 |
 | Unit | Teacher can list academic years and terms |
-| Unit | Parent cannot access academic years (403) |
+| Unit | Guardian cannot access academic years (403) |
 | Integration | GET `/api/v1/academic-years/active` returns the single active year |
 
 ## Acceptance criteria
@@ -112,7 +112,7 @@ Given a school admin creates terms:
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Education configuration: `docs/adr/0007-table-driven-education-configuration.md`
 - Migrations & seeding: `docs/adr/0020-education-configuration-migrations-seeding.md`
 - Students management: `specs/041-students-management.md`

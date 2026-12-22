@@ -81,7 +81,7 @@ Classes, streams, and grade years form the academic grouping structure of a scho
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | List grade years | Yes | Yes | Yes | Yes | No |
 | Create grade year | Yes | Yes | No | No | No |
@@ -107,7 +107,7 @@ Classes, streams, and grade years form the academic grouping structure of a scho
 | Unit | Duplicate `(grade_year_id, stream_id)` class returns 400 |
 | Unit | Teacher can list classes and grade years |
 | Unit | Viewer can list classes and grade years |
-| Unit | Parent cannot access classes (403) |
+| Unit | Guardian cannot access classes (403) |
 | Integration | GET `/api/v1/classes` returns classes with student counts for the active school |
 
 ## Acceptance criteria
@@ -119,8 +119,8 @@ Given a school admin creates classes:
 Given a teacher views the classes list:
 - When authenticated as a teacher, then all active classes for the school are returned (teacher can see all classes for assignment purposes).
 
-Given a parent attempts to view classes:
-- When authenticated as a parent, then a 403 error is returned.
+Given a guardian attempts to view classes:
+- When authenticated as a guardian, then a 403 error is returned.
 
 ## Open questions
 
@@ -131,7 +131,7 @@ Given a parent attempts to view classes:
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Education configuration: `docs/adr/0007-table-driven-education-configuration.md`
 - Education scope: `docs/adr/0011-education-scope-constraints.md`
 - Students management: `specs/041-students-management.md`

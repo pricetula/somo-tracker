@@ -53,11 +53,11 @@ Teacher management handles school staff records. Teachers are distinct from syst
 - `owner`, `admin`: all teachers in the school
 - `teacher`: all teachers in the school (teacher role can see peer list)
 - `viewer`: 403 — viewers cannot see teacher lists (per role spec)
-- `parent`: 403 — parents cannot see teacher lists
+- `guardian`: 403 — guardians cannot see teacher lists
 
 ### Get teacher detail: `GET /api/v1/teachers/:id`
 
-**Authorization:** `rbac.RequireViewer` — owner, admin, teacher can view any teacher in the school. Viewer and parent: 403.
+**Authorization:** `rbac.RequireViewer` — owner, admin, teacher can view any teacher in the school. Viewer and guardian: 403.
 
 ### Create teacher: `POST /api/v1/teachers`
 
@@ -85,7 +85,7 @@ Teacher management handles school staff records. Teachers are distinct from syst
 
 ## Authorization matrix by role
 
-| Action | Owner | Admin | Teacher | Viewer | Parent |
+| Action | Owner | Admin | Teacher | Viewer | Guardian |
 |--------|-------|-------|---------|--------|--------|
 | List teachers | Yes | Yes | Yes | No | No |
 | View teacher detail | Yes | Yes | Yes | No | No |
@@ -108,7 +108,7 @@ Teacher management handles school staff records. Teachers are distinct from syst
 | Unit | Duplicate employee number within a school returns 400 |
 | Unit | Teacher can view the teachers list |
 | Unit | Viewer cannot access teacher list (403) |
-| Unit | Parent cannot access teacher list (403) |
+| Unit | Guardian cannot access teacher list (403) |
 | Unit | Admin can deactivate a teacher |
 | Integration | GET `/api/v1/teachers` returns all teachers for the active school |
 
@@ -133,7 +133,7 @@ Given a viewer attempts to view the teachers list:
 
 - Glossary: `specs/glossary.md`
 - RBAC: `docs/adr/0019-rbac-authorization.md`
-- Role specs: `specs/034-owner-role.md` through `specs/038-parent-role.md`
+- Role specs: `specs/034-owner-role.md` through `specs/038-guardian-role.md`
 - Teacher qualifications: `docs/adr/0014-teacher-qualification-subject-assignment.md`
 - Data protection: `docs/adr/0017-data-protection-child-privacy.md`
 - Students management: `specs/041-students-management.md`

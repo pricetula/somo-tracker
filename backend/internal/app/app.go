@@ -76,6 +76,10 @@ import (
 	termsStore "somotracker/internal/terms/store"
 	termsStoreGen "somotracker/internal/terms/store/gen"
 	subjectsHdl "somotracker/internal/subjects/handler"
+	timetableHdl "somotracker/internal/timetable/handler"
+	timetableSvc "somotracker/internal/timetable/service"
+	timetableStore "somotracker/internal/timetable/store"
+	timetableStoreGen "somotracker/internal/timetable/store/gen"
 	yearsHdl "somotracker/internal/years/handler"
 	yearsSvc "somotracker/internal/years/service"
 	yearsStore "somotracker/internal/years/store"
@@ -116,6 +120,7 @@ type App struct {
 	guardiansSvc         *guardiansSvc.Service
 	guardiansHdl         *guardiansHdl.Handler
 	subjectsHdl          *subjectsHdl.Handler
+	timetableHdl         *timetableHdl.Handler
 	globalRateLimiter    *ratelimit.GlobalLimiter
 	sessionResolver      *middleware.SessionResolver
 	outboxWorker         *outbox.Worker
@@ -469,6 +474,15 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
+	// Timetable handler
+	timetableQueries := timetableStoreGen.New(dbPool.StdlibDB)
+	timetableStoreInst := timetableStore.New(timetableQueries, dbPool)
+	timetableSvcInst := timetableSvc.New(timetableStoreInst, cfg, log)
+	timetableHdlInst := timetableHdl.New(timetableSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacSchoolStore{store: schoolsStoreInst},
+		Log:   log,
+	})
+
 	// Assessments handler
 	assessmentsHdlInst := assessmentsHdl.New(assessmentsSvcInst, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacAssessmentStore{store: assessmentsStoreInst},
@@ -520,6 +534,7 @@ func New(cfg *config.Config) (*App, error) {
 		guardiansSvc:         guardiansSvcInst,
 		guardiansHdl:         guardiansHdlInst,
 	subjectsHdl:          subjectsHdlInst,
+	timetableHdl:         timetableHdlInst,
 		globalRateLimiter:    globalRateLimiter,
 		sessionResolver:      sessionResolver,
 		outboxWorker:         outboxWorker,
@@ -705,6 +720,9 @@ func (a *App) registerRoutes(app *fiber.App) {
 
 	// Subjects routes (flat resource paths under /api/v1/subjects, /api/v1/school-subjects).
 	a.subjectsHdl.RegisterRoutes(api)
+
+	// Timetable routes (flat resource paths under /api/v1/timetable).
+	a.timetableHdl.RegisterRoutes(api)
 
 	// Assessment routes (flat resource paths under /api/v1/assessments, /api/v1/assessment-results).
 	assessments := api.Group("/assessments")

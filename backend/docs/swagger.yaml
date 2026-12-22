@@ -655,6 +655,43 @@ definitions:
     - phone
     - relationship
     type: object
+  service.CreatePeriodRequest:
+    properties:
+      end_time:
+        type: string
+      is_active:
+        type: boolean
+      is_break:
+        type: boolean
+      name:
+        maxLength: 64
+        type: string
+      sort_order:
+        minimum: 0
+        type: integer
+      start_time:
+        type: string
+    required:
+    - end_time
+    - name
+    - start_time
+    type: object
+  service.CreateRoomRequest:
+    properties:
+      capacity:
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+      name:
+        maxLength: 128
+        type: string
+      room_type:
+        maxLength: 64
+        type: string
+    required:
+    - name
+    type: object
   service.CreateStreamRequest:
     properties:
       name:
@@ -692,6 +729,35 @@ definitions:
     required:
     - employee_number
     - full_name
+    type: object
+  service.CreateTimetableEntryRequest:
+    properties:
+      academic_term_id:
+        type: string
+      class_id:
+        type: string
+      day_of_week:
+        maximum: 7
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+      period_id:
+        type: string
+      room_id:
+        type: string
+      subject_id:
+        type: string
+      teacher_id:
+        type: string
+    required:
+    - academic_term_id
+    - class_id
+    - day_of_week
+    - period_id
+    - room_id
+    - subject_id
+    - teacher_id
     type: object
   service.EducationSystemGradingBandResponse:
     properties:
@@ -969,6 +1035,36 @@ definitions:
       next_cursor:
         type: string
     type: object
+  service.PeriodListResponse:
+    properties:
+      periods:
+        items:
+          $ref: '#/definitions/service.PeriodResponse'
+        type: array
+    type: object
+  service.PeriodResponse:
+    properties:
+      created_at:
+        type: string
+      end_time:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_break:
+        type: boolean
+      name:
+        type: string
+      school_id:
+        type: string
+      sort_order:
+        type: integer
+      start_time:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.RecordAttendanceRequest:
     properties:
       attendance_date:
@@ -1002,6 +1098,32 @@ definitions:
       status:
         type: string
       token:
+        type: string
+    type: object
+  service.RoomListResponse:
+    properties:
+      rooms:
+        items:
+          $ref: '#/definitions/service.RoomResponse'
+        type: array
+    type: object
+  service.RoomResponse:
+    properties:
+      capacity:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      room_type:
+        type: string
+      school_id:
+        type: string
+      updated_at:
         type: string
     type: object
   service.SchoolConfigResponse:
@@ -1181,6 +1303,57 @@ definitions:
       updated_at:
         type: string
     type: object
+  service.TimetableEntryListResponse:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/service.TimetableEntryResponse'
+        type: array
+    type: object
+  service.TimetableEntryResponse:
+    properties:
+      academic_term_id:
+        type: string
+      class_id:
+        type: string
+      class_name:
+        description: Joined fields for display
+        type: string
+      created_at:
+        type: string
+      day_of_week:
+        type: integer
+      id:
+        type: string
+      is_active:
+        type: boolean
+      period_end:
+        type: string
+      period_id:
+        type: string
+      period_name:
+        type: string
+      period_order:
+        type: integer
+      period_start:
+        type: string
+      room_id:
+        type: string
+      room_name:
+        type: string
+      school_id:
+        type: string
+      subject_id:
+        type: string
+      subject_name:
+        type: string
+      teacher_id:
+        type: string
+      teacher_name:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.UpdateAssessmentRequest:
     properties:
       date_assessed:
@@ -1254,6 +1427,37 @@ definitions:
         minLength: 1
         type: string
     type: object
+  service.UpdatePeriodRequest:
+    properties:
+      end_time:
+        type: string
+      is_active:
+        type: boolean
+      is_break:
+        type: boolean
+      name:
+        maxLength: 64
+        type: string
+      sort_order:
+        minimum: 0
+        type: integer
+      start_time:
+        type: string
+    type: object
+  service.UpdateRoomRequest:
+    properties:
+      capacity:
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+      name:
+        maxLength: 128
+        type: string
+      room_type:
+        maxLength: 64
+        type: string
+    type: object
   service.UpdateStreamRequest:
     properties:
       is_active:
@@ -1275,6 +1479,27 @@ definitions:
       full_name:
         maxLength: 255
         minLength: 1
+        type: string
+    type: object
+  service.UpdateTimetableEntryRequest:
+    properties:
+      academic_term_id:
+        type: string
+      class_id:
+        type: string
+      day_of_week:
+        maximum: 7
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+      period_id:
+        type: string
+      room_id:
+        type: string
+      subject_id:
+        type: string
+      teacher_id:
         type: string
     type: object
 info:
@@ -4220,6 +4445,503 @@ paths:
       summary: Update academic term
       tags:
       - terms
+  /api/v1/timetable/classes/{classId}/weekly:
+    get:
+      description: Get all timetable entries for a class organized by day and period
+      parameters:
+      - description: Class ID
+        in: path
+        name: classId
+        required: true
+        type: string
+      - description: Academic Term ID
+        in: query
+        name: termId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get class weekly timetable
+      tags:
+      - timetable
+  /api/v1/timetable/entries:
+    get:
+      description: Get timetable entries for the active school with optional filters
+      parameters:
+      - description: Filter by academic term
+        in: query
+        name: academic_term_id
+        type: string
+      - description: Filter by class
+        in: query
+        name: class_id
+        type: string
+      - description: Filter by teacher
+        in: query
+        name: teacher_id
+        type: string
+      - description: Filter by day of week (1-7)
+        in: query
+        name: day_of_week
+        type: integer
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List timetable entries
+      tags:
+      - timetable
+    post:
+      consumes:
+      - application/json
+      description: Create a new timetable entry for the active school
+      parameters:
+      - description: Timetable Entry
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateTimetableEntryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create timetable entry
+      tags:
+      - timetable
+  /api/v1/timetable/entries/{entryId}:
+    delete:
+      description: Delete a timetable entry by ID
+      parameters:
+      - description: Entry ID
+        in: path
+        name: entryId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete timetable entry
+      tags:
+      - timetable
+    get:
+      description: Get a timetable entry by ID
+      parameters:
+      - description: Entry ID
+        in: path
+        name: entryId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get timetable entry
+      tags:
+      - timetable
+    patch:
+      consumes:
+      - application/json
+      description: Update a timetable entry by ID
+      parameters:
+      - description: Entry ID
+        in: path
+        name: entryId
+        required: true
+        type: string
+      - description: Timetable Entry
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateTimetableEntryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update timetable entry
+      tags:
+      - timetable
+  /api/v1/timetable/periods:
+    get:
+      description: Get all periods for the active school
+      parameters:
+      - description: Filter by active status
+        in: query
+        name: is_active
+        type: boolean
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.PeriodListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List periods
+      tags:
+      - timetable
+    post:
+      consumes:
+      - application/json
+      description: Create a new period for the active school
+      parameters:
+      - description: Period
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreatePeriodRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.PeriodResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create period
+      tags:
+      - timetable
+  /api/v1/timetable/periods/{periodId}:
+    delete:
+      description: Delete a period by ID
+      parameters:
+      - description: Period ID
+        in: path
+        name: periodId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete period
+      tags:
+      - timetable
+    patch:
+      consumes:
+      - application/json
+      description: Update a period by ID
+      parameters:
+      - description: Period ID
+        in: path
+        name: periodId
+        required: true
+        type: string
+      - description: Period
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdatePeriodRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.PeriodResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update period
+      tags:
+      - timetable
+  /api/v1/timetable/rooms:
+    get:
+      description: Get all rooms for the active school
+      parameters:
+      - description: Filter by active status
+        in: query
+        name: is_active
+        type: boolean
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.RoomListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List rooms
+      tags:
+      - timetable
+    post:
+      consumes:
+      - application/json
+      description: Create a new room for the active school
+      parameters:
+      - description: Room
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateRoomRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.RoomResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create room
+      tags:
+      - timetable
+  /api/v1/timetable/rooms/{roomId}:
+    delete:
+      description: Delete a room by ID
+      parameters:
+      - description: Room ID
+        in: path
+        name: roomId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete room
+      tags:
+      - timetable
+    patch:
+      consumes:
+      - application/json
+      description: Update a room by ID
+      parameters:
+      - description: Room ID
+        in: path
+        name: roomId
+        required: true
+        type: string
+      - description: Room
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateRoomRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.RoomResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update room
+      tags:
+      - timetable
+  /api/v1/timetable/teachers/{teacherId}/weekly:
+    get:
+      description: Get all timetable entries for a teacher organized by day and period
+      parameters:
+      - description: Teacher ID
+        in: path
+        name: teacherId
+        required: true
+        type: string
+      - description: Academic Term ID
+        in: query
+        name: termId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get teacher weekly timetable
+      tags:
+      - timetable
   /healthz:
     get:
       description: Reports that the process is healthy. Performs no dependency checks.

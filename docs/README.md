@@ -46,6 +46,10 @@ behavior. A finding is closed only after implementation and its required regress
 | RBAC scope | `docs/adr/0019-rbac-authorization.md` |
 | Session concurrency | `docs/adr/0025-session-concurrency.md` |
 | Session-scoped school resolution | `docs/adr/0028-school-id-resolved-from-session.md` |
+| Database scaling strategy | `docs/adr/0032-database-scaling-strategy.md` |
+| Timetable & scheduling module | `docs/adr/0033-timetable-scheduling-module.md` |
+| Report cards & transcripts | `docs/adr/0034-report-cards-transcripts.md` |
+| Student promotion & year-end workflow | `docs/adr/0035-student-promotion-workflow.md` |
 
 ## Status vocabulary
 
@@ -144,6 +148,14 @@ model defined in `ADR-0019` and `ADR-0031`.
 | SPEC-051 | `docs/specs/051-report-cards.md` | draft | Deferred per ADR-0016 |
 | SPEC-052 | `docs/specs/052-fees-payments.md` | draft | Deferred per ADR-0018 |
 
+### Timetable, Report Cards & Promotion
+
+| ID | Document | Status |
+|----|----------|--------|
+| SPEC-053 | `docs/specs/053-timetable-scheduling.md` | draft |
+| SPEC-054 | `docs/specs/054-report-cards.md` | draft |
+| SPEC-055 | `docs/specs/055-student-promotion.md` | draft |
+
 ### Infrastructure & operations
 
 | ID | Document | Status |
@@ -158,9 +170,38 @@ model defined in `ADR-0019` and `ADR-0031`.
 | SPEC-016 | `docs/specs/016-ratelimit-config-reference.md` | draft |
 | SPEC-017 | `docs/specs/017-ratelimit-test-plan.md` | draft |
 | SPEC-018 | `docs/specs/018-ratelimit-runbook.md` | draft |
-| SPEC-019 | `docs/specs/019-backend-production-contract.md` | draft |
+| SPEC-019 | `docs/specs/019-backend-production-contract.md` | approved |
 | SPEC-029 | `docs/specs/029-list-school-invites.md` | draft |
 | SPEC-030 | `docs/specs/030-invite-expired-transition.md` | draft |
 | SPEC-031 | `docs/specs/031-resend-school-invite.md` | draft |
 | SPEC-032 | `docs/specs/032-accept-invite-response.md` | draft |
 | SPEC-033 | `docs/specs/033-redis-cache-invalidation.md` | draft |
+
+### Operational Guides
+
+| Document | Purpose |
+|----------|---------|
+| `docs/capacity-planning.md` | When and how to scale infrastructure (triggers, instance sizing, Brevo upgrade) |
+| `docs/data-retention.md` | Data retention periods, deletion process, GDPR/COPPA compliance |
+| `docs/frontend-architecture.md` | Frontend architecture, BFF proxy, feature slices, generated API types |
+| `docs/monitoring-alerting.md` | Prometheus metrics, alert thresholds, dashboards, incident runbooks |
+| `docs/scaling-strategy.md` | Long-term scaling path (read replicas, sharding, multi-region) |
+| `docs/security-compliance.md` | Security controls, compliance obligations (GDPR, COPPA, Kenya DPA) |
+| `docs/api-deprecation.md` | API versioning, deprecation process, sunset policy |
+
+### Runbooks
+
+| Document | Purpose |
+|----------|---------|
+| `docs/runbooks/backup-restore.md` | PostgreSQL backup, PITR restore, single-org restore procedures |
+| `docs/runbooks/incident-response.md` | Incident severity levels, response procedures, communication templates |
+
+### Related Documents
+
+- `docs/auth-flow.md` — Detailed OTP signup/signin/onboarding flow
+- `docs/bff-proxy.md` — BFF route mapping and cookie forwarding
+- `docs/security.md` — Security overview and threat model
+- `docs/local-dev.md` — Local development runbook
+- `docs/deployment.md` — Production deployment overview
+- `docs/secrets.md` — Env var reference
+- `AGENTS.md` — Agent/contract rules (config, testing, git workflow)

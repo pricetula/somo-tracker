@@ -67,6 +67,25 @@ export async function listStudents({
   };
 }
 
+export async function createStudent(input: {
+  admission_number: string;
+  full_name: string;
+  date_of_birth?: string;
+}) {
+  const res = await fetch("/api/students", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to create student");
+  }
+
+  return res.json();
+}
+
 export async function deleteStudents(ids: string[]) {
   const res = await fetch("/api/students/bulk-delete", {
     method: "POST",

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-import { listStudents, deleteStudents, enrollStudents, type Student } from "./students.api";
+import { listStudents, deleteStudents, enrollStudents, createStudent, type Student } from "./students.api";
 
 const mockFetch = vi.fn();
 global.fetch = mockFetch as any;
@@ -144,5 +144,47 @@ describe("enrollStudents", () => {
       classId: "cls_001",
       academicYearId: "yr_001",
     })).rejects.toThrow("Failed to enroll students");
+  });
+});
+
+describe("createStudent", () => {
+  it("posts create request and returns the response", async () => {
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({
+      id: "std_003",
+      admission_number: "ADM-003",
+      full_name: "Charlie Student",
+      date_of_birth: "2010-05-15",
+      created_at: "2026-01-03T00:00:00Z",
+      updated_at: "2026-01-03T00:00:00Z",
+    }), {
+      status: 201,
+      headers: { "content-type": "application/json" },
+    }));
+
+    const result = await createStudent({
+      admission_number: "ADM-003",
+      full_name: "Charlie Student",
+      date_of_birth: "2010-05-15",
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(String(url)).toBe("/api/students");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(init?.body as string)).toEqual({
+      admission_number: "ADM-003",
+      full_name: "Charlie Student",
+      date_of_birth: "2010-05-15",
+    });
+    expect(result.id).toBe("std_003");
+    expect(result.admission_number).toBe("ADM-003");
+  });
+
+  it("throws on non-ok response", async () => {
+    mockFetch.mockResolvedValueOnce(new Response("error", { status: 400 }));
+    await expect(createStudent({
+      admission_number: "ADM-001",
+      full_name: "Duplicate",
+    })).rejects.toThrow("Failed to create student");
   });
 });

@@ -119,6 +119,13 @@ func (f *fakeStore) UpdateSchoolSubjectFlags(ctx context.Context, id, schoolID u
 func (f *fakeStore) ListSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error) {
 	return nil, nil
 }
+
+func (f *fakeStore) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
+	return nil, nil
+}
+func (f *fakeStore) GetSchoolSubjectByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.SchoolSubject, error) {
+	return nil, sql.ErrNoRows
+}
 func (f *fakeStore) UpsertSchoolSubject(ctx context.Context, schoolID, educationLevelID uuid.UUID, code, name string, isCompulsory, isActive bool) (*storegen.SchoolSubject, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

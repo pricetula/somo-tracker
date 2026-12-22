@@ -222,6 +222,29 @@ definitions:
       ok:
         type: boolean
     type: object
+  handler.SchoolSubjectWithLevelResponse:
+    properties:
+      code:
+        type: string
+      created_at:
+        type: string
+      education_level_id:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_compulsory:
+        type: boolean
+      level_name:
+        type: string
+      level_sort_order:
+        type: integer
+      name:
+        type: string
+      school_id:
+        type: string
+    type: object
   handler.SessionResponse:
     properties:
       active_school_id:
@@ -233,6 +256,30 @@ definitions:
       ok:
         type: boolean
       session_type:
+        type: string
+    type: object
+  handler.SystemSubjectListResponse:
+    properties:
+      subjects:
+        items:
+          $ref: '#/definitions/handler.SystemSubjectResponse'
+        type: array
+    type: object
+  handler.SystemSubjectResponse:
+    properties:
+      code:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      is_compulsory_default:
+        type: boolean
+      level_name:
+        type: string
+      level_sort_order:
+        type: integer
+      name:
         type: string
     type: object
   handler.UpdateStudentRequest:
@@ -2761,6 +2808,138 @@ paths:
       summary: Accept school invite
       tags:
       - invites
+  /api/v1/school-subjects:
+    get:
+      description: Get all active subjects for the active school with education level
+        info
+      parameters:
+      - description: Filter by education level ID
+        in: query
+        name: education_level_id
+        type: string
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/handler.SchoolSubjectWithLevelResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List school subjects
+      tags:
+      - subjects
+    post:
+      consumes:
+      - application/json
+      description: Create/activate a subject for the active school
+      parameters:
+      - description: School subject
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.SchoolSubjectInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolSubjectResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create school subject
+      tags:
+      - subjects
+  /api/v1/school-subjects/{subjectId}:
+    get:
+      description: Get a school subject by ID with education level info
+      parameters:
+      - description: Subject ID
+        in: path
+        name: subjectId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SchoolSubjectWithLevelResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get school subject
+      tags:
+      - subjects
+    patch:
+      consumes:
+      - application/json
+      description: Update compulsory/active flags of a school subject
+      parameters:
+      - description: Subject ID
+        in: path
+        name: subjectId
+        required: true
+        type: string
+      - description: Subject flags
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update school subject flags
+      tags:
+      - subjects
   /api/v1/schools:
     get:
       description: Get all schools for the current user
@@ -3687,6 +3866,37 @@ paths:
       summary: Bulk enroll students
       tags:
       - students
+  /api/v1/subjects:
+    get:
+      description: Get all system-level subjects from the catalog
+      parameters:
+      - description: Education system ID
+        in: query
+        name: education_system_id
+        required: true
+        type: string
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SystemSubjectListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List system subjects
+      tags:
+      - subjects
   /api/v1/systems:
     get:
       description: Get all education systems with country info

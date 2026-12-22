@@ -169,3 +169,20 @@ WHERE id = $1;
 UPDATE school_seeding_outbox
 SET status = $2, attempts = $3, next_attempt_at = $4, updated_at = NOW()
 WHERE id = $1;
+
+-- name: ListSchoolSubjectsWithLevel :many
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at,
+       el.id AS education_level_id__1, el.name AS level_name, el.sort_order
+FROM school_subjects ss
+JOIN education_levels el ON el.id = ss.education_level_id
+WHERE ss.school_id = $1 AND ss.is_active = TRUE
+  AND ($2::uuid IS NULL OR ss.education_level_id = $2)
+ORDER BY el.sort_order, ss.code
+LIMIT $3 OFFSET $4;
+
+-- name: GetSchoolSubjectByID :one
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at
+FROM school_subjects ss
+WHERE ss.id = $1 AND ss.school_id = $2;

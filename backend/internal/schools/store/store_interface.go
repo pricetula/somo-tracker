@@ -24,6 +24,8 @@ type StoreInterface interface {
 	UpsertSchoolGradingBand(ctx context.Context, scaleID uuid.UUID, grade, scaleType string, rubricLevel sql.NullString, minScore, maxScore string, sortOrder int32) (*storegen.SchoolGradingBand, error)
 	UpdateSchoolGradingBand(ctx context.Context, id, grade, scaleType string, rubricLevel sql.NullString, minScore, maxScore string, sortOrder int32, schoolID uuid.UUID) error
 	ListSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error)
+	ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error)
+	GetSchoolSubjectByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.SchoolSubject, error)
 	UpsertSchoolSubject(ctx context.Context, schoolID, educationLevelID uuid.UUID, code, name string, isCompulsory, isActive bool) (*storegen.SchoolSubject, error)
 	UpdateSchoolSubjectFlags(ctx context.Context, id, schoolID uuid.UUID, isCompulsory, isActive bool) error
 	UpsertGradeYear(ctx context.Context, schoolID, educationLevelID uuid.UUID, gradeName string, gradeNumber int32, isActive bool) (uuid.UUID, error)

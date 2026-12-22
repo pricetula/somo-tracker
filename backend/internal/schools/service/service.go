@@ -605,3 +605,30 @@ type ServiceInterface interface {
 
 // Compile-time check that *Service satisfies ServiceInterface.
 var _ ServiceInterface = (*Service)(nil)
+
+// GetSchoolSubjectsWithLevel returns a page of active subjects for a school with education level info.
+func (s *Service) GetSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
+	return s.store.ListSchoolSubjectsWithLevel(ctx, schoolID, educationLevelID, limit, offset)
+}
+
+// GetSchoolSubjectByID returns a single school subject by ID.
+func (s *Service) GetSchoolSubjectByID(ctx context.Context, subjectID, schoolID uuid.UUID) (*SchoolSubjectResponse, error) {
+	subj, err := s.store.GetSchoolSubjectByID(ctx, subjectID, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, apperr.New(apperr.NOT_FOUND, "subject not found")
+		}
+		s.log.Error(ctx, err, "get subject failed", "subject_id", subjectID)
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to get subject")
+	}
+	return &SchoolSubjectResponse{
+		ID:               subj.ID.String(),
+		SchoolID:         subj.SchoolID.String(),
+		EducationLevelID: subj.EducationLevelID.String(),
+		Code:             subj.Code,
+		Name:             subj.Name,
+		IsCompulsory:     subj.IsCompulsory,
+		IsActive:         subj.IsActive,
+		CreatedAt:        subj.CreatedAt,
+	}, nil
+}

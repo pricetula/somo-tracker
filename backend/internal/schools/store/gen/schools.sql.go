@@ -221,6 +221,34 @@ func (q *Queries) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID)
 	return i, err
 }
 
+const getSchoolSubjectByID = `-- name: GetSchoolSubjectByID :one
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at
+FROM school_subjects ss
+WHERE ss.id = $1 AND ss.school_id = $2
+`
+
+type GetSchoolSubjectByIDParams struct {
+	ID       uuid.UUID
+	SchoolID uuid.UUID
+}
+
+func (q *Queries) GetSchoolSubjectByID(ctx context.Context, arg GetSchoolSubjectByIDParams) (SchoolSubject, error) {
+	row := q.db.QueryRowContext(ctx, getSchoolSubjectByID, arg.ID, arg.SchoolID)
+	var i SchoolSubject
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.EducationLevelID,
+		&i.Code,
+		&i.Name,
+		&i.IsCompulsory,
+		&i.IsActive,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getUserSchoolByID = `-- name: GetUserSchoolByID :one
 SELECT us.id, us.organization_id, us.user_id, us.school_id, us.role, us.status, us.created_at, us.revoked_at
 FROM user_schools us
@@ -325,6 +353,79 @@ func (q *Queries) ListSchoolSubjects(ctx context.Context, arg ListSchoolSubjects
 			&i.IsCompulsory,
 			&i.IsActive,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSchoolSubjectsWithLevel = `-- name: ListSchoolSubjectsWithLevel :many
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at,
+       el.id AS education_level_id__1, el.name AS level_name, el.sort_order
+FROM school_subjects ss
+JOIN education_levels el ON el.id = ss.education_level_id
+WHERE ss.school_id = $1 AND ss.is_active = TRUE
+  AND ($2::uuid IS NULL OR ss.education_level_id = $2)
+ORDER BY el.sort_order, ss.code
+LIMIT $3 OFFSET $4
+`
+
+type ListSchoolSubjectsWithLevelParams struct {
+	SchoolID uuid.UUID
+	Column2  uuid.UUID
+	Limit    int32
+	Offset   int32
+}
+
+type ListSchoolSubjectsWithLevelRow struct {
+	ID                uuid.UUID
+	SchoolID          uuid.UUID
+	EducationLevelID  uuid.UUID
+	Code              string
+	Name              string
+	IsCompulsory      bool
+	IsActive          bool
+	CreatedAt         time.Time
+	EducationLevelID1 uuid.UUID
+	LevelName         string
+	SortOrder         int32
+}
+
+func (q *Queries) ListSchoolSubjectsWithLevel(ctx context.Context, arg ListSchoolSubjectsWithLevelParams) ([]ListSchoolSubjectsWithLevelRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSchoolSubjectsWithLevel,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSchoolSubjectsWithLevelRow
+	for rows.Next() {
+		var i ListSchoolSubjectsWithLevelRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.EducationLevelID,
+			&i.Code,
+			&i.Name,
+			&i.IsCompulsory,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.EducationLevelID1,
+			&i.LevelName,
+			&i.SortOrder,
 		); err != nil {
 			return nil, err
 		}

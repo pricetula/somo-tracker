@@ -2857,6 +2857,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/school-subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List school subjects
+         * @description Get all active subjects for the active school with education level info
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Filter by education level ID */
+                    education_level_id?: string;
+                    /** @description Page size */
+                    limit?: number;
+                    /** @description Page offset */
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["handler.SchoolSubjectWithLevelResponse"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create school subject
+         * @description Create/activate a subject for the active school
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: components["requestBodies"]["service.SchoolSubjectInput"];
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["service.SchoolSubjectResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/school-subjects/{subjectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get school subject
+         * @description Get a school subject by ID with education level info
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Subject ID */
+                    subjectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["handler.SchoolSubjectWithLevelResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update school subject flags
+         * @description Update compulsory/active flags of a school subject
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Subject ID */
+                    subjectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: components["requestBodies"]["Request"];
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/schools": {
         parameters: {
             query?: never;
@@ -3467,12 +3687,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description Subject flags */
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
+            requestBody: components["requestBodies"]["Request"];
             responses: {
                 /** @description OK */
                 200: {
@@ -4590,6 +4805,61 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List system subjects
+         * @description Get all system-level subjects from the catalog
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Education system ID */
+                    education_system_id: string;
+                    /** @description Page size */
+                    limit?: number;
+                    /** @description Page offset */
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["handler.SystemSubjectListResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apperr.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/systems": {
         parameters: {
             query?: never;
@@ -5455,12 +5725,36 @@ export interface components {
             message?: string;
             ok?: boolean;
         };
+        "handler.SchoolSubjectWithLevelResponse": {
+            code?: string;
+            created_at?: string;
+            education_level_id?: string;
+            id?: string;
+            is_active?: boolean;
+            is_compulsory?: boolean;
+            level_name?: string;
+            level_sort_order?: number;
+            name?: string;
+            school_id?: string;
+        };
         "handler.SessionResponse": {
             active_school_id?: string;
             authenticated?: boolean;
             needs_onboarding?: boolean;
             ok?: boolean;
             session_type?: string;
+        };
+        "handler.SystemSubjectListResponse": {
+            subjects?: components["schemas"]["handler.SystemSubjectResponse"][];
+        };
+        "handler.SystemSubjectResponse": {
+            code?: string;
+            created_at?: string;
+            id?: string;
+            is_compulsory_default?: boolean;
+            level_name?: string;
+            level_sort_order?: number;
+            name?: string;
         };
         "handler.UpdateStudentRequest": {
             date_of_birth?: string;
@@ -5923,6 +6217,12 @@ export interface components {
         "service.GradingBandInput": {
             content: {
                 "application/json": components["schemas"]["service.GradingBandInput"];
+            };
+        };
+        /** @description Subject flags */
+        Request: {
+            content: {
+                "application/json": Record<string, never>;
             };
         };
         /** @description School subject */

@@ -8,9 +8,9 @@ Endpoint: Role-scoped under `/api/v1/students`
 |-------|-------|
 | id | SPEC-041 |
 | title | Students Management |
-| status | draft |
+| status | approved |
 | depends_on | specs/glossary.md, specs/034-owner-role.md, specs/035-admin-role.md, specs/036-teacher-role.md, specs/037-viewer-role.md, specs/038-guardian-role.md, ADR-0011 (education-scope-constraints), ADR-0017 (data-protection-child-privacy) |
-| api_endpoint | `GET/POST/PATCH/DELETE /api/v1/students`, `GET /api/v1/students/:id`, `POST /api/v1/students/:id/enroll`, `POST /api/v1/students/:id/withdraw` |
+| api_endpoint | `GET/POST/PATCH/DELETE /api/v1/students`, `GET /api/v1/students/:id`, `POST /api/v1/students/enroll` (bulk), `POST /api/v1/students/bulk-delete` (bulk) |
 | owner | fullstack |
 
 ## Summary
@@ -148,15 +148,25 @@ Student management is the core learner record domain. Students are enrolled at a
 | Unit | Viewer cannot access student detail (403) |
 | Unit | Guardian can see only their linked children |
 | Unit | Student cannot be enrolled in two classes for the same academic year |
+| Unit | Bulk enroll returns per-student success/failure (partial failure) |
+| Unit | Bulk delete returns per-student success/failure (partial failure) |
 | Integration | GET `/api/v1/students` returns paginated results for the active school |
-| Integration | POST `/api/v1/students/:id/enroll` creates an enrollment record |
-| Integration | Withdrawing a student preserves assessment results and attendance history |
+| Integration | POST `/api/v1/students/enroll` creates enrollment records for multiple students |
+| Integration | POST `/api/v1/students/bulk-delete` soft-deletes multiple students |
 
 ## Acceptance criteria
 
 Given a school admin creates a student:
 - When the admission number is unique within the school, then the student is created and returned with a generated UUID.
-- When the admission number duplicates an existing student, then a 400 error is returned.
+- When the admission number duplicates an existing school, then a 400 error is returned.
+
+Given a school admin bulk-enrolls students:
+- When student IDs, class ID, and academic year ID are provided, then each student without an existing active enrollment for that year is enrolled and returned in `enrolled_ids`.
+- When a student already has an active enrollment for that year, then that student appears in `failed` with code `ACTIVE_ENROLLMENT_EXISTS` and other students are still enrolled.
+
+Given a school admin bulk-deletes students:
+- When student IDs are provided, then each existing student is soft-deleted and returned in `deleted_ids`.
+- When a student ID doesn't exist, then that ID appears in `failed` with code `NOT_FOUND` and other students are still deleted.
 
 Given a teacher views the students list:
 - When the teacher is assigned to Class "Grade 4A", then only students enrolled in "Grade 4A" for the active academic year are returned.
@@ -169,6 +179,11 @@ Given a guardian logs in:
 - Can a student be re-enrolled after withdrawal (same academic year, different class)?
 - Should admission numbers auto-generate or be manually entered?
 - Do guardians see assessment results and attendance for their children in MVP, or is that deferred to report cards?
+
+## Notes
+
+- RBAC scoping beyond `RequireAdmin`/`RequireViewer` is deferred under ADR-0019 (MVP limitation). Teacher/viewer/guardian row-level scoping is documented in the authorization matrix but not yet enforced.
+- The per-student `enroll` and `withdraw` endpoints from the original spec were replaced with bulk variants (`POST /api/v1/students/enroll`, `POST /api/v1/students/bulk-delete`) to match frontend UX patterns for selecting multiple students in the DataTable.
 
 ## Links
 

@@ -29,6 +29,34 @@ definitions:
     required:
     - token
     type: object
+  handler.BulkDeleteRequest:
+    properties:
+      student_ids:
+        items:
+          type: string
+        maxItems: 100
+        minItems: 1
+        type: array
+    required:
+    - student_ids
+    type: object
+  handler.BulkEnrollRequest:
+    properties:
+      academic_year_id:
+        type: string
+      class_id:
+        type: string
+      student_ids:
+        items:
+          type: string
+        maxItems: 100
+        minItems: 1
+        type: array
+    required:
+    - academic_year_id
+    - class_id
+    - student_ids
+    type: object
   handler.ChallengeRequest:
     properties:
       action:
@@ -95,6 +123,22 @@ definitions:
         type: string
       token:
         type: string
+    type: object
+  handler.CreateStudentRequest:
+    properties:
+      admission_number:
+        maxLength: 50
+        minLength: 1
+        type: string
+      date_of_birth:
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+    required:
+    - admission_number
+    - full_name
     type: object
   handler.OnboardRequest:
     properties:
@@ -189,6 +233,15 @@ definitions:
       ok:
         type: boolean
       session_type:
+        type: string
+    type: object
+  handler.UpdateStudentRequest:
+    properties:
+      date_of_birth:
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
         type: string
     type: object
   handler.UserListItem:
@@ -294,6 +347,37 @@ definitions:
       role:
         type: string
       school_id:
+        type: string
+    type: object
+  service.BulkDeleteResponse:
+    properties:
+      deleted_ids:
+        items:
+          type: string
+        type: array
+      failed:
+        items:
+          $ref: '#/definitions/service.BulkOperationError'
+        type: array
+    type: object
+  service.BulkEnrollResponse:
+    properties:
+      enrolled_ids:
+        items:
+          type: string
+        type: array
+      failed:
+        items:
+          $ref: '#/definitions/service.BulkOperationError'
+        type: array
+    type: object
+  service.BulkOperationError:
+    properties:
+      code:
+        type: string
+      id:
+        type: string
+      message:
         type: string
     type: object
   service.CountryListResponse:
@@ -630,6 +714,34 @@ definitions:
       name:
         type: string
       school_id:
+        type: string
+    type: object
+  service.StudentListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      students:
+        items:
+          $ref: '#/definitions/service.StudentResponse'
+        type: array
+    type: object
+  service.StudentResponse:
+    properties:
+      admission_number:
+        type: string
+      created_at:
+        type: string
+      date_of_birth:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      school_id:
+        type: string
+      updated_at:
         type: string
     type: object
 info:
@@ -1471,6 +1583,253 @@ paths:
       summary: Upsert school subject
       tags:
       - schools
+  /api/v1/students:
+    get:
+      description: Get a paginated list of students for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StudentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List students
+      tags:
+      - students
+    post:
+      consumes:
+      - application/json
+      description: Create a new student within the active school
+      parameters:
+      - description: Student request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.CreateStudentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.StudentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create student
+      tags:
+      - students
+  /api/v1/students/{id}:
+    delete:
+      description: Soft-delete a student and withdraw their active enrollments
+      parameters:
+      - description: Student ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete student
+      tags:
+      - students
+    get:
+      description: Get a single student by ID within the active school
+      parameters:
+      - description: Student ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StudentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get student by ID
+      tags:
+      - students
+    patch:
+      consumes:
+      - application/json
+      description: Update a student's full name and date of birth
+      parameters:
+      - description: Student ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Student update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.UpdateStudentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StudentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update student
+      tags:
+      - students
+  /api/v1/students/bulk-delete:
+    post:
+      consumes:
+      - application/json
+      description: Soft-delete multiple students within the active school
+      parameters:
+      - description: Bulk delete request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.BulkDeleteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.BulkDeleteResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Bulk delete students
+      tags:
+      - students
+  /api/v1/students/enroll:
+    post:
+      consumes:
+      - application/json
+      description: Enroll multiple students in a class for an academic year
+      parameters:
+      - description: Bulk enroll request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.BulkEnrollRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.BulkEnrollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Bulk enroll students
+      tags:
+      - students
   /api/v1/systems:
     get:
       description: Get all education systems with country info

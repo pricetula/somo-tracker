@@ -86,17 +86,27 @@ function normalizePath(path: string): string {
 }
 
 /**
- * extractBackendPath extracts the static path prefix from an apiRequest() call.
+ * extractBackendPath extracts the backend path from the apiRequest() call
+ * inside the exported function for the given HTTP method.
  * Handles single-line and multi-line calls, string and template literals.
  * Template literal interpolations like ${params.id} are replaced with {param}
  * placeholders so that path params from directory structure can be matched later.
  */
-function extractBackendPath(source: string): string | null {
-  const match = source.match(/apiRequest\(\s*[\s\S]*?([`'"])([^\n`']+?)\1/);
+function extractBackendPath(source: string, method: string): string | null {
+  const funcPattern = new RegExp(
+    `export\\s+async\\s+function\\s+${method}\\s*\\(`,
+  );
+  const funcMatch = funcPattern.exec(source);
+  if (!funcMatch) return null;
+
+  // Look for the first apiRequest() call after this function declaration.
+  const afterFunc = source.slice(funcMatch.index);
+  const match = afterFunc.match(/apiRequest\(\s*[\s\S]*?([`'"])([^\n`']+?)\1/);
   if (!match) return null;
+
   let path = match[2];
   // Replace template literal interpolations like ${params.id} with {param}
-  // placeholder so that path params from directory structure can be matched later
+  // placeholder so that path params from directory structure can be matched later.
   path = path.replace(/\$\{[^}]+\}/g, "{param}");
   return normalizePath(path);
 }
@@ -129,7 +139,7 @@ function bffSchoolRoutes(): Map<string, string> {
 
   // BFF proxy routes are now flat (no /api/education/ prefix), matching the
   // backend route structure (/api/v1/schools, /api/v1/countries, etc.).
-  const schoolDirs = ["schools", "academic-years", "terms", "countries", "systems", "school-invites"];
+  const schoolDirs = ["schools", "academic-years", "terms", "countries", "systems", "school-invites", "students"];
 
   for (const dir of schoolDirs) {
     for (const file of listRouteFiles(join(bffApiDir, dir))) {
@@ -141,7 +151,7 @@ function bffSchoolRoutes(): Map<string, string> {
         );
         if (!pattern.test(source)) continue;
 
-        const staticPath = extractBackendPath(source);
+        const staticPath = extractBackendPath(source, method);
         if (!staticPath) continue;
 
         let backendPath = staticPath;

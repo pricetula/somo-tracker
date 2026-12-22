@@ -436,6 +436,7 @@ type Guardian struct {
 	IsEmergencyContact bool
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	DeletedAt          sql.NullTime
 }
 
 type LoginChallenge struct {

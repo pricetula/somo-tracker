@@ -14,7 +14,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/pressly/goose/v3"
 
-	"somotracker/internal/auth/handler"
+	assessmentsHdl "somotracker/internal/assessments/handler"
+	assessmentsSvc "somotracker/internal/assessments/service"
+	assessmentsStore "somotracker/internal/assessments/store"
+	assessmentsStoreGen "somotracker/internal/assessments/store/gen"
+	authHandlerPkg "somotracker/internal/auth/handler"
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	authStoreGen "somotracker/internal/auth/store/gen"
@@ -80,10 +84,12 @@ type App struct {
 	redis                *redis.Client
 	server               *httpserver.Server
 	log                  *logger.Logger
+	assessmentsSvc       *assessmentsSvc.Service
+	assessmentsHdl       *assessmentsHdl.Handler
 	authSvc              *service.Service
-	authHdl              *handler.Handler
+	authHdl              *authHandlerPkg.Handler
 	inviteSvc            *service.InviteService
-	inviteHdl            *handler.InviteHandler
+	inviteHdl            *authHandlerPkg.InviteHandler
 	countriesSvc         *countriesSvc.Service
 	countriesHdl         *countriesHdl.Handler
 	schoolsSvc           *schoolsSvc.Service
@@ -214,6 +220,23 @@ func (s *rbacGuardianStore) GetUserSchoolByID(ctx context.Context, userID, schoo
 	}, nil
 }
 
+// rbacAssessmentStore adapts assessmentsStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacAssessmentStore struct {
+	store assessmentsStore.StoreInterface
+}
+
+func (s *rbacAssessmentStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
 // New creates the API app with manual DI.
 func New(cfg *config.Config) (*App, error) {
 	ctx := context.Background()
@@ -262,6 +285,7 @@ func New(cfg *config.Config) (*App, error) {
 	classesQueries := classesStoreGen.New(dbPool.StdlibDB)
 	teachersQueries := teachersStoreGen.New(dbPool.StdlibDB)
 	guardiansQueries := guardiansStoreGen.New(dbPool.StdlibDB)
+	assessmentsQueries := assessmentsStoreGen.New(dbPool.StdlibDB)
 
 	// Auth store
 	authStore := store.New(authQueries, dbPool)
@@ -311,6 +335,10 @@ func New(cfg *config.Config) (*App, error) {
 	guardiansStoreInst := guardiansStore.New(guardiansQueries, dbPool)
 	guardiansSvcInst := guardiansSvc.New(guardiansStoreInst, cfg, log)
 
+	// Assessments store, service, handler
+	assessmentsStoreInst := assessmentsStore.New(assessmentsQueries, dbPool)
+	assessmentsSvcInst := assessmentsSvc.New(assessmentsStoreInst, cfg, log)
+
 	// CurriculumReader adapter bridges systems service -> schools.CurriculumReader.
 	curriculumReader := schools.NewSystemsCurriculumReader(systemsSvcInst)
 
@@ -337,7 +365,7 @@ func New(cfg *config.Config) (*App, error) {
 	authSvc.WithRedis(redisClient.Client)
 
 	// Auth handler
-	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
+	authHdl := authHandlerPkg.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
 		Store: &rbacAuthStore{store: authStore},
 		Log:   log,
 	})
@@ -350,7 +378,7 @@ func New(cfg *config.Config) (*App, error) {
 		}).
 		WithRedis(redisClient.Client).
 		WithInviteEmailSender(codeSender)
-	inviteHdl := handler.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
+	inviteHdl := authHandlerPkg.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacAuthStore{store: authStore},
 		Log:   log,
 	}, sessionResolver)
@@ -405,6 +433,12 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
+	// Assessments handler
+	assessmentsHdlInst := assessmentsHdl.New(assessmentsSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacAssessmentStore{store: assessmentsStoreInst},
+		Log:   log,
+	})
+
 	// Global rate limiter (for all /api/v1/* routes)
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
@@ -417,6 +451,8 @@ func New(cfg *config.Config) (*App, error) {
 		redis:                redisClient,
 		server:               server,
 		log:                  log,
+		assessmentsSvc:       assessmentsSvcInst,
+		assessmentsHdl:       assessmentsHdlInst,
 		authSvc:              authSvc,
 		authHdl:              authHdl,
 		inviteSvc:            inviteSvc,
@@ -621,6 +657,11 @@ func (a *App) registerRoutes(app *fiber.App) {
 
 	// Guardian routes (flat resource paths under /api/v1/guardians).
 	a.guardiansHdl.RegisterRoutes(api)
+
+	// Assessment routes (flat resource paths under /api/v1/assessments, /api/v1/assessment-results).
+	assessments := api.Group("/assessments")
+	results := api.Group("/assessment-results")
+	a.assessmentsHdl.RegisterRoutes(assessments, results)
 
 	// Health, readiness, and metrics endpoints (exempt from auth).
 	a.healthHdl.RegisterRoutes(app)

@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	assessmentsHdl "somotracker/internal/assessments/handler"
+	assessmentsSvc "somotracker/internal/assessments/service"
 	authHandler "somotracker/internal/auth/handler"
 	classesHdl "somotracker/internal/classes/handler"
 	classesSvc "somotracker/internal/classes/service"
@@ -133,12 +135,16 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 	teachersHdlInst := teachersHdl.New(teachersSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	guardiansSvcInst := guardiansSvc.New(nil, cfg, log)
 	guardiansHdlInst := guardiansHdl.New(guardiansSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	assessmentsSvcInst := assessmentsSvc.New(nil, cfg, log)
+	assessmentsHdlInst := assessmentsHdl.New(assessmentsSvcInst, cfg, log, rbac.MiddlewareConfig{})
 	healthHdl := health.New(nil, nil)
 
 	app := httpserver.New(cfg, log).App()
 	(&App{
 		cfg:                  cfg,
 		log:                  log,
+		assessmentsSvc:       assessmentsSvcInst,
+		assessmentsHdl:       assessmentsHdlInst,
 		authHdl:              authHdl,
 		inviteHdl:            inviteHdl,
 		countriesHdl:         countriesHdlInst,

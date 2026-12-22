@@ -450,6 +450,33 @@ definitions:
     - grade_name
     - grade_number
     type: object
+  service.CreateGuardianRequest:
+    properties:
+      address:
+        maxLength: 500
+        type: string
+      email:
+        maxLength: 254
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+      is_emergency_contact:
+        type: boolean
+      phone:
+        maxLength: 50
+        minLength: 1
+        type: string
+      relationship:
+        maxLength: 100
+        minLength: 1
+        type: string
+    required:
+    - full_name
+    - phone
+    - relationship
+    type: object
   service.CreateStreamRequest:
     properties:
       name:
@@ -461,6 +488,18 @@ definitions:
         type: integer
     required:
     - name
+    type: object
+  service.CreateStudentGuardianRequest:
+    properties:
+      guardian_id:
+        type: string
+      is_primary:
+        type: boolean
+      student_id:
+        type: string
+    required:
+    - guardian_id
+    - student_id
     type: object
   service.CreateTeacherRequest:
     properties:
@@ -675,6 +714,40 @@ definitions:
       updated_at:
         type: string
     type: object
+  service.GuardianListResponse:
+    properties:
+      guardians:
+        items:
+          $ref: '#/definitions/service.GuardianResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  service.GuardianResponse:
+    properties:
+      address:
+        type: string
+      created_at:
+        type: string
+      email:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      is_emergency_contact:
+        type: boolean
+      phone:
+        type: string
+      relationship:
+        type: string
+      school_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.ListInviteItem:
     properties:
       accepted_at:
@@ -828,6 +901,21 @@ definitions:
       updated_at:
         type: string
     type: object
+  service.StudentGuardianResponse:
+    properties:
+      created_at:
+        type: string
+      guardian_id:
+        type: string
+      id:
+        type: string
+      is_primary:
+        type: boolean
+      student_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.StudentListResponse:
     properties:
       limit:
@@ -908,6 +996,29 @@ definitions:
         type: integer
       is_active:
         type: boolean
+    type: object
+  service.UpdateGuardianRequest:
+    properties:
+      address:
+        maxLength: 500
+        type: string
+      email:
+        maxLength: 254
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+      is_emergency_contact:
+        type: boolean
+      phone:
+        maxLength: 50
+        minLength: 1
+        type: string
+      relationship:
+        maxLength: 100
+        minLength: 1
+        type: string
     type: object
   service.UpdateStreamRequest:
     properties:
@@ -1612,6 +1723,185 @@ paths:
       summary: Update grade year
       tags:
       - classes
+  /api/v1/guardians:
+    get:
+      description: Get a paginated list of guardians for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GuardianListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List guardians
+      tags:
+      - guardians
+    post:
+      consumes:
+      - application/json
+      description: Create a new guardian within the active school
+      parameters:
+      - description: Guardian request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateGuardianRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.GuardianResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create guardian
+      tags:
+      - guardians
+  /api/v1/guardians/{id}:
+    delete:
+      description: Soft-delete a guardian
+      parameters:
+      - description: Guardian ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete guardian
+      tags:
+      - guardians
+    get:
+      description: Get a single guardian by ID within the active school
+      parameters:
+      - description: Guardian ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GuardianResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get guardian by ID
+      tags:
+      - guardians
+    patch:
+      consumes:
+      - application/json
+      description: Update a guardian's contact information
+      parameters:
+      - description: Guardian ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Guardian update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateGuardianRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GuardianResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update guardian
+      tags:
+      - guardians
   /api/v1/school-invites:
     get:
       description: List pending invites for the active school with cursor-based pagination,
@@ -2217,6 +2507,76 @@ paths:
       summary: Update stream
       tags:
       - classes
+  /api/v1/student-guardians:
+    post:
+      consumes:
+      - application/json
+      description: Link a student to a guardian
+      parameters:
+      - description: Student-guardian link request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateStudentGuardianRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.StudentGuardianResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Link student to guardian
+      tags:
+      - guardians
+  /api/v1/student-guardians/{id}:
+    delete:
+      description: Remove a student-guardian link
+      parameters:
+      - description: Student-guardian link ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Unlink student from guardian
+      tags:
+      - guardians
   /api/v1/students:
     get:
       description: Get a paginated list of students for the active school

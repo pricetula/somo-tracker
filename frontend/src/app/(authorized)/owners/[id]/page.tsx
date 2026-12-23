@@ -1,10 +1,32 @@
-import { OwnerDetailClient } from "@/features/owners/components/owner-detail-client";
+"use client";
 
-export default async function OwnerDetailPage({
-  params,
-}: Readonly<{
-  params: Promise<{ id: string }>;
-}>) {
-  const { id } = await params;
-  return <OwnerDetailClient id={id} />;
+import { usePathname } from "next/navigation";
+import { useOwner } from "@/features/owners/hooks/use-owners";
+import { OwnerDetailSheet } from "@/features/owners/components/owner-detail-sheet";
+
+export default function OwnerDetailPage() {
+  const pathname = usePathname();
+  const id = pathname.split("/").pop() as string;
+  const { data: owner, isLoading, error } = useOwner(id);
+
+  if (isLoading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        Loading owner details…
+      </div>
+    );
+  }
+
+  if (error || !owner) {
+    return (
+      <div className="flex flex-col items-center justify-center text-center p-10">
+        <h2 className="text-lg font-semibold">Owner not found</h2>
+        <p className="text-muted-foreground mt-2">
+          The owner you requested could not be found.
+        </p>
+      </div>
+    );
+  }
+
+  return <OwnerDetailSheet owner={owner} />;
 }

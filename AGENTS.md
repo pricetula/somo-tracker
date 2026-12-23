@@ -77,10 +77,10 @@ frontend/src/app/(authorized)/@overlay/(.){resource}/[id]/page.tsx          # si
 ```
 
 **Rules:**
-1. **`{resource}-detail-content.tsx`** — Pure presentational component in the feature module. Receives `{ resource }` and `onBack` props. Renders avatar, name, fields, badges, dates. **No Sheet, no routing logic.**
-2. **`{resource}-detail-sheet.tsx`** — Wraps content in `<Sheet><SheetContent side="right">`. Accepts `open`/`onClose` props. Renders content component inside. Used only by the overlay route.
-3. **`{resource}/[id]/page.tsx`** — Standalone full page. `'use client'`, extracts `id` via `usePathname()`, fetches via TanStack Query, renders content directly in `<div className="p-6">` (no Sheet). Close navigates back to the list.
-4. **`@overlay/(.){resource}/[id]/page.tsx`** — Intercepted overlay route. `'use client'`, extracts `id` via `usePathname()`, fetches via TanStack Query, renders sheet component. Close navigates back to the list. Return `null` while loading/error so the list stays visible behind the sheet.
+1. **`{resource}-detail-content.tsx`** — Pure presentational component in the feature module. Receives `{ resource }` prop only (no `onBack`, no navigation). Renders a single avatar, name, fields, badges, dates. **No Sheet, no routing logic, no navigation buttons.** The avatar is rendered here once; the sheet wrapper must not render a duplicate avatar.
+2. **`{resource}-detail-sheet.tsx`** — Wraps content in `<Sheet><SheetContent side="right">`. Accepts `open`/`onClose` props. Header shows `SheetTitle` + `SheetDescription` text only (name/email, no duplicate avatar). Renders content component inside. Has a Close button in the footer that calls `onClose`. Used only by the overlay route.
+3. **`{resource}/[id]/page.tsx`** — Standalone full page (hard refresh / direct URL). `'use client'`, extracts `id` via `usePathname()`, fetches via TanStack Query, renders content directly in `<div className="p-6">` (no Sheet). No back button — users landing directly use browser back.
+4. **`@overlay/(.){resource}/[id]/page.tsx`** — Intercepted overlay route (client-side click from list). `'use client'`, extracts `id` via `usePathname()`, fetches via TanStack Query, renders sheet component. Close navigates back to the list via `router.push("/{resource}")`. Return `null` while loading/error so the list stays visible behind the sheet.
 5. **Next.js 16 `params`** — `params` is a Promise in Next.js 16 route handlers. Always `await params` before destructuring `id` in API route handlers.
 6. **API proxy** — Frontend calls `/api/{resource}` (Next.js BFF proxy). The Next.js API route adds `/v1` and proxies to `process.env.API_URL` + `/api/v1/{resource}/{id}`, attaching session cookie + BFF service secret. Never call the backend directly from the browser.
 

@@ -5,6 +5,7 @@ import type { DataTableBulkActionContext } from "@/components/shared/data-table/
 import { listOwners } from "../api/owner.api";
 import { ownerKeys } from "../api/owner.keys";
 import type { Owner } from "../api/owner.api";
+import { ownersColumns, getOwnerId } from "../columns";
 
 export function OwnersTable() {
   const fetchPage = async (params: {
@@ -28,9 +29,9 @@ export function OwnersTable() {
       <DataTable<Owner>
         id="owners-table"
         queryKey={ownerKeys.list()}
-        columns={[]}
+        columns={ownersColumns}
         fetchPage={fetchPage}
-        getRowId={(row) => row.id}
+        getRowId={getOwnerId}
         pageSize={20}
         enableVirtualization
         renderRowActions={renderRowActions}

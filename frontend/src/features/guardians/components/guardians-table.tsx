@@ -1,12 +1,11 @@
 "use client";
 
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
 import type { DataTableBulkActionContext } from "@/components/shared/data-table/types";
 import { listGuardians } from "../api/guardians.api";
 import { guardianKeys } from "../api/guardians.keys";
 import type { Guardian } from "../api/guardians.api";
+import { guardiansColumns, getGuardianId } from "../guardians-columns";
 
 export function GuardiansTable() {
   const fetchPage = async (params: {
@@ -22,13 +21,7 @@ export function GuardiansTable() {
     rowId: string;
     refresh: () => void;
   }) => {
-    return (
-      <>
-        <DropdownMenuItem onSelect={() => {}}>View</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => {}}>Edit</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => {}}>Deactivate</DropdownMenuItem>
-      </>
-    );
+    return null;
   };
 
   return (
@@ -36,9 +29,9 @@ export function GuardiansTable() {
       <DataTable<Guardian>
         id="guardians-table"
         queryKey={guardianKeys.list()}
-        columns={[]}
+        columns={guardiansColumns}
         fetchPage={fetchPage}
-        getRowId={(row) => row.id}
+        getRowId={getGuardianId}
         addUrl="/guardians/add"
         pageSize={20}
         enableVirtualization

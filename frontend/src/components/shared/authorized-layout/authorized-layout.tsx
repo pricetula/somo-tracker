@@ -27,7 +27,7 @@ export function AuthorizedLayout({
             <div>breadcrumb</div>
           </div>
         </header>
-        <main>{children}</main>
+        <div className="md:max-w-[calc(100vw-240px)]">{children}</div>
         {overlay}
       </SidebarInset>
     </SidebarProvider>

@@ -64,6 +64,30 @@ Prevent deep URL nesting that couples clients to internal domain structure and c
 - **Query params for scoping**: Use `GET /api/v1/terms?schoolId=:id&yearId=:id` instead of `GET /api/v1/schools/:schoolId/academic-years/:yearId/terms`.
 - **Version prefix consistency**: All API routes must use the `/api/v1` prefix. Frontend API calls must match the backend route prefix exactly.
 
+### Detail Page Pattern
+
+Detail views use an **intercepted parallel route** pattern so a client-side click from the list opens a side sheet overlay, while a hard refresh / direct URL visit loads a full page.
+
+**File structure:**
+```
+frontend/src/features/{resource}/components/{resource}-detail-content.tsx   # shared presentational content
+frontend/src/features/{resource}/components/{resource}-detail-sheet.tsx     # Sheet wrapper around content
+frontend/src/app/(authorized)/{resource}/[id]/page.tsx                      # full page (hard refresh)
+frontend/src/app/(authorized)/@overlay/(.){resource}/[id]/page.tsx          # side sheet overlay (client click)
+```
+
+**Rules:**
+1. **`{resource}-detail-content.tsx`** — Pure presentational component in the feature module. Receives `{ resource }` and `onBack` props. Renders avatar, name, fields, badges, dates. **No Sheet, no routing logic.**
+2. **`{resource}-detail-sheet.tsx`** — Wraps content in `<Sheet><SheetContent side="right">`. Accepts `open`/`onClose` props. Renders content component inside. Used only by the overlay route.
+3. **`{resource}/[id]/page.tsx`** — Standalone full page. `'use client'`, extracts `id` via `usePathname()`, fetches via TanStack Query, renders content directly in `<div className="p-6">` (no Sheet). Close navigates back to the list.
+4. **`@overlay/(.){resource}/[id]/page.tsx`** — Intercepted overlay route. `'use client'`, extracts `id` via `usePathname()`, fetches via TanStack Query, renders sheet component. Close navigates back to the list. Return `null` while loading/error so the list stays visible behind the sheet.
+5. **Next.js 16 `params`** — `params` is a Promise in Next.js 16 route handlers. Always `await params` before destructuring `id` in API route handlers.
+6. **API proxy** — Frontend calls `/api/{resource}` (Next.js BFF proxy). The Next.js API route adds `/v1` and proxies to `process.env.API_URL` + `/api/v1/{resource}/{id}`, attaching session cookie + BFF service secret. Never call the backend directly from the browser.
+
+**Example commit messages for detail pages:**
+- `feat: add owner detail as intercepted parallel route overlay`
+- `fix: hard refresh loads full page detail, client-side click opens side sheet`
+
 ## Commands
 
 - Run backend tests with: `cd backend && go test ./...`

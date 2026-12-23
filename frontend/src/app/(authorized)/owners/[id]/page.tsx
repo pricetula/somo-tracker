@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import { useOwner } from "@/features/owners/hooks/use-owners";
-import { OwnerDetailSheet } from "@/features/owners/components/owner-detail-sheet";
+import { OwnerDetailContent } from "@/features/owners/components/owner-detail-content";
 
 export default function OwnerDetailPage() {
   const router = useRouter();
@@ -31,9 +31,8 @@ export default function OwnerDetailPage() {
   }
 
   return (
-    <OwnerDetailSheet
-      owner={owner}
-      onClose={() => router.push("/owners")}
-    />
+    <div className="p-6">
+      <OwnerDetailContent owner={owner} onBack={() => router.push("/owners")} />
+    </div>
   );
 }

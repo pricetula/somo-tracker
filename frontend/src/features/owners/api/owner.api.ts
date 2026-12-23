@@ -32,7 +32,7 @@ export async function listOwners({
     params.set("order", sorting[0].desc ? "desc" : "asc");
   }
 
-  const res = await fetch(`/api/v1/owners?${params.toString()}`, {
+  const res = await fetch(`/api/owners?${params.toString()}`, {
     method: "GET",
     credentials: "include",
     cache: "no-store",
@@ -59,7 +59,7 @@ export async function listOwners({
 }
 
 export async function getOwner(id: string): Promise<Owner> {
-  const res = await fetch(`/api/v1/owners/${id}`, {
+  const res = await fetch(`/api/owners/${id}`, {
     method: "GET",
     credentials: "include",
     cache: "no-store",

@@ -1,12 +1,11 @@
 "use client";
 
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
 import type { DataTableBulkActionContext } from "@/components/shared/data-table/types";
 import { listTeachers } from "../api/teachers.api";
 import { teacherKeys } from "../api/teachers.keys";
 import type { Teacher } from "../api/teachers.api";
+import { teachersColumns, getTeacherId } from "../teachers-columns";
 
 export function TeachersTable() {
   const fetchPage = async (params: {
@@ -22,13 +21,7 @@ export function TeachersTable() {
     rowId: string;
     refresh: () => void;
   }) => {
-    return (
-      <>
-        <DropdownMenuItem onSelect={() => {}}>View</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => {}}>Edit</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => {}}>Deactivate</DropdownMenuItem>
-      </>
-    );
+    return null;
   };
 
   return (
@@ -36,9 +29,9 @@ export function TeachersTable() {
       <DataTable<Teacher>
         id="teachers-table"
         queryKey={teacherKeys.list()}
-        columns={[]}
+        columns={teachersColumns}
         fetchPage={fetchPage}
-        getRowId={(row) => row.id}
+        getRowId={getTeacherId}
         addUrl="/teachers/add"
         pageSize={20}
         enableVirtualization

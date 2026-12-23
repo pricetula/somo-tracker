@@ -2,23 +2,12 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { Owner } from "../api/owner.api";
 
-interface OwnerDetailContentProps {
-  owner: Owner;
-  onBack?: () => void;
-}
-
-export function OwnerDetailContent({ owner, onBack }: OwnerDetailContentProps) {
+export function OwnerDetailContent({ owner }: { owner: Owner }) {
   return (
     <div className="space-y-6">
-      {onBack && (
-        <Button variant="outline" size="sm" onClick={onBack}>
-          ← Back to owners
-        </Button>
-      )}
       <div className="flex items-center gap-4">
         <Avatar className="size-12">
           <AvatarFallback>{owner.name.charAt(0).toUpperCase()}</AvatarFallback>

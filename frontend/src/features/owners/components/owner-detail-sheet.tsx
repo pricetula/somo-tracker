@@ -8,10 +8,8 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { OwnerDetailContent } from "./owner-detail-content";
 import type { Owner } from "../api/owner.api";
 
@@ -32,15 +30,8 @@ export function OwnerDetailSheet({
     }}>
       <SheetContent side="right" className="sm:max-w-[400px]">
         <SheetHeader>
-          <div className="flex items-center gap-4">
-            <Avatar className="size-10">
-              <AvatarFallback>{owner.name.charAt(0).toUpperCase()}</AvatarFallback>
-            </Avatar>
-            <div>
-              <SheetTitle>{owner.name}</SheetTitle>
-              <SheetDescription>{owner.email}</SheetDescription>
-            </div>
-          </div>
+          <SheetTitle>{owner.name}</SheetTitle>
+          <SheetDescription>{owner.email}</SheetDescription>
         </SheetHeader>
         <Separator className="my-4" />
         <OwnerDetailContent owner={owner} />

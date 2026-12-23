@@ -67,7 +67,7 @@ func (s *InviteService) WithInviteEmailSender(sender InviteEmailSender) *InviteS
 // CreateInviteRequest is the input for creating a school invite.
 type CreateInviteRequest struct {
 	Email string `json:"email" validate:"required,email,max=254"`
-	Role  string `json:"role" validate:"required,oneof=viewer teacher admin owner"`
+	Role  string `json:"role" validate:"required,oneof=guardian teacher admin owner"`
 }
 
 // CreateInviteResponse is the response for creating a school invite.
@@ -123,8 +123,8 @@ type ListInviteItem struct {
 
 // CreateInvite creates a pending school invite scoped to the given school.
 // The inviter must have an active membership on the school:
-// - Owner can invite any role (viewer, teacher, admin, owner)
-// - Admin can invite up to Admin (viewer, teacher, admin), not Owner
+// - Owner can invite any role (guardian, teacher, admin, owner)
+// - Admin can invite up to Admin (guardian, teacher, admin), not Owner
 func (s *InviteService) CreateInvite(ctx context.Context, inviterID, schoolID uuid.UUID, req CreateInviteRequest) (*CreateInviteResponse, error) {
 	// Normalize email
 	normalizedEmail := strings.ToLower(strings.TrimSpace(req.Email))

@@ -24,7 +24,7 @@ export default function InvitesAddPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const role = (searchParams.get("role") as
-    | "viewer"
+    | "guardian"
     | "teacher"
     | "admin"
     | "owner"

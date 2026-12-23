@@ -373,12 +373,12 @@ func (h *Handler) UpdateSchoolSubjectFlags(c fiber.Ctx) error {
 func (h *Handler) RegisterRoutes(router fiber.Router) {
 	// System subjects catalog (flat path)
 	systemSubjects := router.Group("/subjects")
-	systemSubjects.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListSystemSubjects)
+	systemSubjects.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListSystemSubjects)
 
 	// School subjects (flat path)
 	schoolSubjects := router.Group("/school-subjects")
-	schoolSubjects.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListSchoolSubjects)
+	schoolSubjects.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListSchoolSubjects)
 	schoolSubjects.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateSchoolSubject)
-	schoolSubjects.Get("/:subjectId", rbac.RequireViewer(h.rbacCfg), h.GetSchoolSubject)
+	schoolSubjects.Get("/:subjectId", rbac.RequireGuardian(h.rbacCfg), h.GetSchoolSubject)
 	schoolSubjects.Patch("/:subjectId", rbac.RequireAdmin(h.rbacCfg), h.UpdateSchoolSubjectFlags)
 }

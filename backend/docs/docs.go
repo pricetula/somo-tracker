@@ -5573,7 +5573,7 @@ const docTemplate = `{
                 "role": {
                     "type": "string",
                     "enum": [
-                        "viewer",
+                        "guardian",
                         "teacher",
                         "admin",
                         "owner"

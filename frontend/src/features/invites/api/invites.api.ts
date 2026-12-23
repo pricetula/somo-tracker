@@ -15,7 +15,7 @@ export type { Invite };
 
 type CreateInviteInput = {
   email: string;
-  role: "viewer" | "teacher" | "admin" | "owner";
+  role: "guardian" | "teacher" | "admin" | "owner";
 };
 
 export type { CreateInviteInput };

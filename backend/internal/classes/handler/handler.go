@@ -546,20 +546,20 @@ func (h *Handler) RegisterRoutes(classes fiber.Router) {
 	classes.Use(validation.ContentTypeMiddleware())
 
 	// Grade years
-	classes.Get("/grade-years", rbac.RequireViewer(h.rbacCfg), h.ListGradeYears)
+	classes.Get("/grade-years", rbac.RequireGuardian(h.rbacCfg), h.ListGradeYears)
 	classes.Post("/grade-years", rbac.RequireAdmin(h.rbacCfg), h.CreateGradeYear)
-	classes.Get("/grade-years/:id", rbac.RequireViewer(h.rbacCfg), h.GetGradeYear)
+	classes.Get("/grade-years/:id", rbac.RequireGuardian(h.rbacCfg), h.GetGradeYear)
 	classes.Patch("/grade-years/:id", rbac.RequireAdmin(h.rbacCfg), h.UpdateGradeYear)
 
 	// Streams
-	classes.Get("/streams", rbac.RequireViewer(h.rbacCfg), h.ListStreams)
+	classes.Get("/streams", rbac.RequireGuardian(h.rbacCfg), h.ListStreams)
 	classes.Post("/streams", rbac.RequireAdmin(h.rbacCfg), h.CreateStream)
-	classes.Get("/streams/:id", rbac.RequireViewer(h.rbacCfg), h.GetStream)
+	classes.Get("/streams/:id", rbac.RequireGuardian(h.rbacCfg), h.GetStream)
 	classes.Patch("/streams/:id", rbac.RequireAdmin(h.rbacCfg), h.UpdateStream)
 
 	// Classes
-	classes.Get("/classes", rbac.RequireViewer(h.rbacCfg), h.ListClasses)
+	classes.Get("/classes", rbac.RequireGuardian(h.rbacCfg), h.ListClasses)
 	classes.Post("/classes", rbac.RequireAdmin(h.rbacCfg), h.CreateClass)
-	classes.Get("/classes/:id", rbac.RequireViewer(h.rbacCfg), h.GetClass)
+	classes.Get("/classes/:id", rbac.RequireGuardian(h.rbacCfg), h.GetClass)
 	classes.Patch("/classes/:id", rbac.RequireAdmin(h.rbacCfg), h.UpdateClass)
 }

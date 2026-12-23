@@ -237,11 +237,11 @@ func (h *Handler) RegisterRoutes(teachers fiber.Router) {
 	// Content-Type validation applies to all teacher routes.
 	teachers.Use(validation.ContentTypeMiddleware())
 
-	// List teachers: requires an authenticated session on the active school with viewer role.
-	teachers.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListTeachers)
+	// List teachers: requires an authenticated session on the active school with guardian role.
+	teachers.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListTeachers)
 
-	// Get teacher by ID: requires viewer role.
-	teachers.Get("/:id", rbac.RequireViewer(h.rbacCfg), h.GetTeacher)
+	// Get teacher by ID: requires guardian role.
+	teachers.Get("/:id", rbac.RequireGuardian(h.rbacCfg), h.GetTeacher)
 
 	// Create teacher: requires admin or owner role.
 	teachers.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateTeacher)

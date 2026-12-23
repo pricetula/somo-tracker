@@ -88,7 +88,7 @@ export default function InvitesAddView({
             {...form.register("role")}
             disabled={createInvite.isPending}
           >
-            <option value="viewer">Viewer</option>
+            <option value="guardian">Guardian</option>
             <option value="teacher">Teacher</option>
             <option value="admin">Admin</option>
             <option value="owner">Owner</option>

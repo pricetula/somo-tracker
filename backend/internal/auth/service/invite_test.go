@@ -132,8 +132,8 @@ func TestInviteService_CreateInvite_ViewerInvites_Forbidden(t *testing.T) {
 	schoolID := mustUUID(t)
 	orgID := mustUUID(t)
 
-	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "viewer@example.com"}
-	inviterSchool := storegen.UserSchool{Role: "viewer", Status: "ACTIVE"}
+	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "guardian@example.com"}
+	inviterSchool := storegen.UserSchool{Role: "guardian", Status: "ACTIVE"}
 
 	store := &mockStore{}
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
@@ -491,11 +491,11 @@ func TestInviteService_RescindInvite_NonOwnerNonInviter_Forbidden(t *testing.T) 
 		Role:       "teacher",
 		Status:     "pending",
 	}
-	viewerMembership := storegen.UserSchool{Role: "viewer", Status: "ACTIVE"}
+	guardianMembership := storegen.UserSchool{Role: "guardian", Status: "ACTIVE"}
 
 	store := &mockStore{}
 	store.On("GetSchoolInviteByID", ctx, inviteID).Return(invite, nil).Once()
-	store.On("GetUserSchoolByID", ctx, callerID, schoolID).Return(&viewerMembership, nil).Once()
+	store.On("GetUserSchoolByID", ctx, callerID, schoolID).Return(&guardianMembership, nil).Once()
 
 	svc := newTestInviteService(store)
 
@@ -1432,7 +1432,7 @@ func TestInviteService_ResendInvite_NonInviterNonOwner_Forbidden(t *testing.T) {
 	orgID := mustUUID(t)
 
 	otherInviterID := mustUUID(t) // the original invite creator
-	inviterSchool := storegen.UserSchool{Role: "viewer", Status: "ACTIVE"}
+	inviterSchool := storegen.UserSchool{Role: "guardian", Status: "ACTIVE"}
 	invite := storegen.SchoolInvite{
 		ID:         inviteID,
 		OrganizationID: orgID,

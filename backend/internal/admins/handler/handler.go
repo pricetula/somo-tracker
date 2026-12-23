@@ -121,9 +121,9 @@ func (h *Handler) RegisterRoutes(admins fiber.Router) {
 	// Content-Type validation applies to all admin routes.
 	admins.Use(validation.ContentTypeMiddleware())
 
-	// List admins: requires viewer role or higher.
-	admins.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListAdmins)
+	// List admins: requires guardian role or higher.
+	admins.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListAdmins)
 
-	// Get admin by ID: requires viewer role or higher.
-	admins.Get("/:id", rbac.RequireViewer(h.rbacCfg), h.GetAdmin)
+	// Get admin by ID: requires guardian role or higher.
+	admins.Get("/:id", rbac.RequireGuardian(h.rbacCfg), h.GetAdmin)
 }

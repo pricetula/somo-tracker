@@ -380,11 +380,11 @@ func (h *Handler) RegisterRoutes(students fiber.Router) {
 	// Content-Type validation applies to all student routes.
 	students.Use(validation.ContentTypeMiddleware())
 
-	// List students: requires an authenticated session on the active school with viewer role.
-	students.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListStudents)
+	// List students: requires an authenticated session on the active school with guardian role.
+	students.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListStudents)
 
-	// Get student by ID: requires viewer role.
-	students.Get("/:id", rbac.RequireViewer(h.rbacCfg), h.GetStudent)
+	// Get student by ID: requires guardian role.
+	students.Get("/:id", rbac.RequireGuardian(h.rbacCfg), h.GetStudent)
 
 	// Create student: requires admin or owner role.
 	students.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateStudent)

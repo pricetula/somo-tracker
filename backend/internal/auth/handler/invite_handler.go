@@ -39,7 +39,7 @@ func NewInviteHandler(inviteSvc *service.InviteService, cfg *config.Config, log 
 // CreateInviteRequest is the request body for POST /api/v1/school-invites.
 type CreateInviteRequest struct {
 	Email string `json:"email" validate:"required,email,max=254"`
-	Role  string `json:"role" validate:"required,oneof=viewer teacher admin owner"`
+	Role  string `json:"role" validate:"required,oneof=guardian teacher admin owner"`
 }
 
 // CreateInviteResponse is the response body for POST /api/v1/school-invites.

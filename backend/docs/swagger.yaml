@@ -100,7 +100,7 @@ definitions:
         type: string
       role:
         enum:
-        - viewer
+        - guardian
         - teacher
         - admin
         - owner

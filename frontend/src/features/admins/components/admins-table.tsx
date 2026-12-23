@@ -32,6 +32,7 @@ export function AdminsTable() {
         columns={adminsColumns}
         fetchPage={fetchPage}
         getRowId={getAdminId}
+        addUrl="/invites/add?role=admin"
         pageSize={20}
         enableVirtualization
         renderRowActions={renderRowActions}

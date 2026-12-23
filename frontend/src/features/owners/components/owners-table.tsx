@@ -32,6 +32,7 @@ export function OwnersTable() {
         columns={ownersColumns}
         fetchPage={fetchPage}
         getRowId={getOwnerId}
+        addUrl="/invites/add?role=owner"
         pageSize={20}
         enableVirtualization
         renderRowActions={renderRowActions}

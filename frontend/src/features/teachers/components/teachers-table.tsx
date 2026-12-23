@@ -32,7 +32,7 @@ export function TeachersTable() {
         columns={teachersColumns}
         fetchPage={fetchPage}
         getRowId={getTeacherId}
-        addUrl="/teachers/add"
+        addUrl="/invites/add?role=teacher"
         pageSize={20}
         enableVirtualization
         renderRowActions={renderRowActions}

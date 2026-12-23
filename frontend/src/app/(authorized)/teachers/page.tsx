@@ -15,7 +15,13 @@ export default function TeachersListPage() {
         </div>
       </div>
 
-      <Suspense fallback={<div className="h-[400px] flex items-center justify-center text-muted-foreground">Loading teachers…</div>}>
+      <Suspense
+        fallback={
+          <div className="h-100 flex items-center justify-center text-muted-foreground">
+            Loading teachers…
+          </div>
+        }
+      >
         <TeachersTable />
       </Suspense>
     </div>

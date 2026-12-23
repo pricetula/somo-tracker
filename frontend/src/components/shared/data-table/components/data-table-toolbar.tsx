@@ -97,11 +97,11 @@ export function DataTableToolbar({
   const searchId = `${id}-search`;
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-background pb-2">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-background pb-2">
       <div className="flex-1 min-w-0">
         <label
           id={searchId}
-          className="flex mb-1 bg-input/20 items-center gap-1 rounded-md border border-input px-2 focus-within:ring-2 focus-within:ring-ring/30"
+          className="flex items-center gap-1 rounded-md border border-input px-2 focus-within:ring-2 focus-within:ring-ring/30"
         >
           <Search className="size-4" />
           <Input
@@ -111,12 +111,12 @@ export function DataTableToolbar({
             placeholder="Search…"
             disabled={isLoading}
             style={{ background: "transparent" }}
-            className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6.5 text-xs"
+            className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6 text-xs"
           />
         </label>
       </div>
 
-      <div className="flex items-end gap-2 mt-3 sm:mt-0">
+      <div className="flex items-center gap-2">
         {addUrl && (
           <Link
             href={addUrl}
@@ -131,7 +131,7 @@ export function DataTableToolbar({
         )}
 
         {hasFilters && (
-          <div className="flex items-end gap-2 w-full sm:w-[260px] sm:flex-col sm:items-start">
+          <div className="flex items-center gap-2 w-full sm:w-[260px] sm:flex-col sm:items-start">
             {hasActiveFilters && (
               <Button
                 variant="outline"

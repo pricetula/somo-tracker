@@ -39,6 +39,12 @@ import (
 	termsSvc "somotracker/internal/terms/service"
 	timetableHdl "somotracker/internal/timetable/handler"
 	timetableSvc "somotracker/internal/timetable/service"
+	viewersHdl "somotracker/internal/viewers/handler"
+	viewersSvc "somotracker/internal/viewers/service"
+	adminsHdl "somotracker/internal/admins/handler"
+	adminsSvc "somotracker/internal/admins/service"
+	ownersHdl "somotracker/internal/owners/handler"
+	ownersSvc "somotracker/internal/owners/service"
 	yearsHdl "somotracker/internal/years/handler"
 	yearsSvc "somotracker/internal/years/service"
 )
@@ -140,6 +146,12 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 	teachersHdlInst := teachersHdl.New(teachersSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	guardiansSvcInst := guardiansSvc.New(nil, cfg, log)
 	guardiansHdlInst := guardiansHdl.New(guardiansSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	viewersSvcInst := viewersSvc.New(nil, cfg, log)
+	viewersHdlInst := viewersHdl.New(viewersSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	adminsSvcInst := adminsSvc.New(nil, cfg, log)
+	adminsHdlInst := adminsHdl.New(adminsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	ownersSvcInst := ownersSvc.New(nil, cfg, log)
+	ownersHdlInst := ownersHdl.New(ownersSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	subjectsHdlInst := subjectsHdl.New(nil, nil, cfg, log, rbac.MiddlewareConfig{})
 	timetableSvcInst := timetableSvc.New(nil, cfg, log)
 	timetableHdlInst := timetableHdl.New(timetableSvcInst, cfg, log, rbac.MiddlewareConfig{})
@@ -172,6 +184,12 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 		teachersHdl:          teachersHdlInst,
 		guardiansSvc:         guardiansSvcInst,
 		guardiansHdl:         guardiansHdlInst,
+		viewersSvc:           viewersSvcInst,
+		viewersHdl:           viewersHdlInst,
+		adminsSvc:            adminsSvcInst,
+		adminsHdl:            adminsHdlInst,
+		ownersSvc:            ownersSvcInst,
+		ownersHdl:            ownersHdlInst,
 	subjectsHdl:          subjectsHdlInst,
 	timetableHdl:         timetableHdlInst,
 		healthHdl:            healthHdl,

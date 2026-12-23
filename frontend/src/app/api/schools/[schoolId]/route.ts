@@ -14,14 +14,14 @@ export async function GET(
   );
 }
 
-export async function PUT(
+export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ schoolId: string }> },
 ) {
   const { schoolId } = await params;
   return apiRequest(
     `/api/v1/schools/${schoolId}`,
-    await proxyBodyInit(req, "PUT"),
+    await proxyBodyInit(req, "PATCH"),
     req,
   );
 }

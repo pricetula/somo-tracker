@@ -56,11 +56,7 @@ type StoreInterface interface {
 	// GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
 	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error)
 
-	// ListUsers returns a page of users with optional search, status, and role filters.
-	// The second return value is the next cursor for pagination (empty if no more pages).
-	ListUsers(ctx context.Context, params ListUsersParams) ([]storegen.User, string, error)
-
-	// FindExpiredTempSessions returns organizations that were JIT-provisioned
+// FindExpiredTempSessions returns organizations that were JIT-provisioned
 	// (name like 'org-%') with an expired temporary session and no completed
 	// onboarding (no user_school membership).
 	FindExpiredTempSessions(ctx context.Context) ([]AbandonedOrgInfo, error)

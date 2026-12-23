@@ -78,6 +78,15 @@ import (
 	subjectsHdl "somotracker/internal/subjects/handler"
 	timetableHdl "somotracker/internal/timetable/handler"
 	timetableSvc "somotracker/internal/timetable/service"
+	viewersHdl "somotracker/internal/viewers/handler"
+	viewersSvc "somotracker/internal/viewers/service"
+	viewersStore "somotracker/internal/viewers/store"
+	adminsHdl "somotracker/internal/admins/handler"
+	adminsSvc "somotracker/internal/admins/service"
+	adminsStore "somotracker/internal/admins/store"
+	ownersHdl "somotracker/internal/owners/handler"
+	ownersSvc "somotracker/internal/owners/service"
+	ownersStore "somotracker/internal/owners/store"
 	timetableStore "somotracker/internal/timetable/store"
 	timetableStoreGen "somotracker/internal/timetable/store/gen"
 	yearsHdl "somotracker/internal/years/handler"
@@ -119,6 +128,12 @@ type App struct {
 	teachersHdl          *teachersHdl.Handler
 	guardiansSvc         *guardiansSvc.Service
 	guardiansHdl         *guardiansHdl.Handler
+	viewersSvc           *viewersSvc.Service
+	viewersHdl           *viewersHdl.Handler
+	adminsSvc            *adminsSvc.Service
+	adminsHdl            *adminsHdl.Handler
+	ownersSvc            *ownersSvc.Service
+	ownersHdl            *ownersHdl.Handler
 	subjectsHdl          *subjectsHdl.Handler
 	timetableHdl         *timetableHdl.Handler
 	globalRateLimiter    *ratelimit.GlobalLimiter
@@ -223,6 +238,54 @@ type rbacGuardianStore struct {
 }
 
 func (s *rbacGuardianStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacViewerStore adapts viewersStore.StoreInterface to rbac.UserSchoolStore.
+type rbacViewerStore struct {
+	store viewersStore.StoreInterface
+}
+
+func (s *rbacViewerStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacAdminStore adapts adminsStore.StoreInterface to rbac.UserSchoolStore.
+type rbacAdminStore struct {
+	store adminsStore.StoreInterface
+}
+
+func (s *rbacAdminStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacOwnerStore adapts ownersStore.StoreInterface to rbac.UserSchoolStore.
+type rbacOwnerStore struct {
+	store ownersStore.StoreInterface
+}
+
+func (s *rbacOwnerStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
 	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
 	if err != nil {
 		return nil, err
@@ -366,6 +429,18 @@ func New(cfg *config.Config) (*App, error) {
 	guardiansStoreInst := guardiansStore.New(guardiansQueries, dbPool)
 	guardiansSvcInst := guardiansSvc.New(guardiansStoreInst, cfg, log)
 
+	// Viewers store, service, handler
+	viewersStoreInst := viewersStore.New(dbPool)
+	viewersSvcInst := viewersSvc.New(viewersStoreInst, cfg, log)
+
+	// Admins store, service, handler
+	adminsStoreInst := adminsStore.New(dbPool)
+	adminsSvcInst := adminsSvc.New(adminsStoreInst, cfg, log)
+
+	// Owners store, service, handler
+	ownersStoreInst := ownersStore.New(dbPool)
+	ownersSvcInst := ownersSvc.New(ownersStoreInst, cfg, log)
+
 	// Assessments store, service, handler
 	assessmentsStoreInst := assessmentsStore.New(assessmentsQueries, dbPool)
 	assessmentsSvcInst := assessmentsSvc.New(assessmentsStoreInst, cfg, log)
@@ -468,6 +543,24 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
+	// Viewers handler
+	viewersHdlInst := viewersHdl.New(viewersSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacViewerStore{store: viewersStoreInst},
+		Log:   log,
+	})
+
+	// Admins handler
+	adminsHdlInst := adminsHdl.New(adminsSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacAdminStore{store: adminsStoreInst},
+		Log:   log,
+	})
+
+	// Owners handler
+	ownersHdlInst := ownersHdl.New(ownersSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacOwnerStore{store: ownersStoreInst},
+		Log:   log,
+	})
+
 	// Subjects handler (for school subjects and system subjects catalog)
 	subjectsHdlInst := subjectsHdl.New(schoolsSvcInst, systemsQueries, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacSchoolStore{store: schoolsStoreInst},
@@ -533,6 +626,12 @@ func New(cfg *config.Config) (*App, error) {
 		teachersHdl:          teachersHdlInst,
 		guardiansSvc:         guardiansSvcInst,
 		guardiansHdl:         guardiansHdlInst,
+		viewersSvc:           viewersSvcInst,
+		viewersHdl:           viewersHdlInst,
+		adminsSvc:            adminsSvcInst,
+		adminsHdl:            adminsHdlInst,
+		ownersSvc:            ownersSvcInst,
+		ownersHdl:            ownersHdlInst,
 	subjectsHdl:          subjectsHdlInst,
 	timetableHdl:         timetableHdlInst,
 		globalRateLimiter:    globalRateLimiter,
@@ -717,6 +816,18 @@ func (a *App) registerRoutes(app *fiber.App) {
 
 	// Guardian routes (flat resource paths under /api/v1/guardians).
 	a.guardiansHdl.RegisterRoutes(api)
+
+	// Viewer routes (flat resource paths under /api/v1/viewers).
+	viewers := api.Group("/viewers")
+	a.viewersHdl.RegisterRoutes(viewers)
+
+	// Admin routes (flat resource paths under /api/v1/admins).
+	admins := api.Group("/admins")
+	a.adminsHdl.RegisterRoutes(admins)
+
+	// Owner routes (flat resource paths under /api/v1/owners).
+	owners := api.Group("/owners")
+	a.ownersHdl.RegisterRoutes(owners)
 
 	// Subjects routes (flat resource paths under /api/v1/subjects, /api/v1/school-subjects).
 	a.subjectsHdl.RegisterRoutes(api)

@@ -291,34 +291,6 @@ definitions:
         minLength: 1
         type: string
     type: object
-  handler.UserListItem:
-    properties:
-      created_at:
-        type: string
-      email:
-        type: string
-      email_verified:
-        type: boolean
-      id:
-        type: string
-      name:
-        type: string
-      status:
-        type: string
-    type: object
-  handler.UserListResponse:
-    properties:
-      has_more:
-        type: boolean
-      next_cursor:
-        type: string
-      ok:
-        type: boolean
-      users:
-        items:
-          $ref: '#/definitions/handler.UserListItem'
-        type: array
-    type: object
   handler.UserResponse:
     properties:
       active_school_id:
@@ -394,6 +366,36 @@ definitions:
       role:
         type: string
       school_id:
+        type: string
+    type: object
+  service.AdminListResponse:
+    properties:
+      admins:
+        items:
+          $ref: '#/definitions/service.AdminResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  service.AdminResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      email_verified:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      role:
+        type: string
+      status:
+        type: string
+      updated_at:
         type: string
     type: object
   service.AssessmentListResponse:
@@ -1035,6 +1037,36 @@ definitions:
       next_cursor:
         type: string
     type: object
+  service.OwnerListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      owners:
+        items:
+          $ref: '#/definitions/service.OwnerResponse'
+        type: array
+    type: object
+  service.OwnerResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      email_verified:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      role:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.PeriodListResponse:
     properties:
       periods:
@@ -1502,6 +1534,36 @@ definitions:
       teacher_id:
         type: string
     type: object
+  service.ViewerListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      viewers:
+        items:
+          $ref: '#/definitions/service.ViewerResponse'
+        type: array
+    type: object
+  service.ViewerResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      email_verified:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      role:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
 info:
   contact: {}
   description: Backend API for the Somo Tracker school management system.
@@ -1593,6 +1655,75 @@ paths:
       summary: Update academic year
       tags:
       - academic-years
+  /api/v1/admins:
+    get:
+      description: Get a paginated list of admins for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AdminListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List admins
+      tags:
+      - admins
+  /api/v1/admins/{id}:
+    get:
+      description: Get a single admin by ID within the active school
+      parameters:
+      - description: Admin ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AdminResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get admin by ID
+      tags:
+      - admins
   /api/v1/assessment-results:
     get:
       description: Get a paginated list of assessment results with optional filters
@@ -2104,7 +2235,9 @@ paths:
       - auth
   /api/v1/auth/logout:
     post:
-      description: Log out and clear session cookies
+      description: |-
+        List users in the organization with optional search, status, and role filters.
+        Log out and clear session cookies
       produces:
       - application/json
       responses:
@@ -2290,53 +2423,6 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Get session
-      tags:
-      - auth
-  /api/v1/auth/users:
-    get:
-      description: List users in the organization with optional search, status, and
-        role filters.
-      parameters:
-      - description: Search by email or name
-        in: query
-        name: search
-        type: string
-      - description: Filter by user status (ACTIVE, SUSPENDED, REVOKED)
-        in: query
-        name: status
-        type: string
-      - description: Filter by school role (viewer, teacher, admin, owner)
-        in: query
-        name: role
-        type: string
-      - description: Pagination cursor (from next_cursor in previous response)
-        in: query
-        name: cursor
-        type: string
-      - description: Page size (default 20, max 100)
-        in: query
-        name: limit
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/handler.UserListResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/apperr.ErrorResponse'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/apperr.ErrorResponse'
-        "403":
-          description: Forbidden
-          schema:
-            $ref: '#/definitions/apperr.ErrorResponse'
-      summary: List users
       tags:
       - auth
   /api/v1/classes:
@@ -2840,6 +2926,75 @@ paths:
       summary: Update guardian
       tags:
       - guardians
+  /api/v1/owners:
+    get:
+      description: Get a paginated list of owners for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.OwnerListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List owners
+      tags:
+      - owners
+  /api/v1/owners/{id}:
+    get:
+      description: Get a single owner by ID within the active school
+      parameters:
+      - description: Owner ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.OwnerResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get owner by ID
+      tags:
+      - owners
   /api/v1/school-invites:
     get:
       description: List pending invites for the active school with cursor-based pagination,
@@ -4942,6 +5097,75 @@ paths:
       summary: Get teacher weekly timetable
       tags:
       - timetable
+  /api/v1/viewers:
+    get:
+      description: Get a paginated list of viewers for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.ViewerListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List viewers
+      tags:
+      - viewers
+  /api/v1/viewers/{id}:
+    get:
+      description: Get a single viewer by ID within the active school
+      parameters:
+      - description: Viewer ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.ViewerResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get viewer by ID
+      tags:
+      - viewers
   /healthz:
     get:
       description: Reports that the process is healthy. Performs no dependency checks.

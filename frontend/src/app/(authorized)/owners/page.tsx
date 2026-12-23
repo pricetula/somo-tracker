@@ -1,29 +1,22 @@
 "use client";
 
 import { Suspense } from "react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { UsersTable } from "@/features/users/components/users-table";
+import { OwnersTable } from "@/features/owners/components/owners-table";
 
-export default function OwnersPage() {
+export default function OwnersListPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div>
-          <h1 className="font-semibold">Owners</h1>
+          <h1 className="text-2xl font-semibold">Owners</h1>
           <p className="text-muted-foreground">
             Owners have full control over the school.
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <Link href="/users/add">
-            <Button variant="outline">Add user</Button>
-          </Link>
-        </div>
       </div>
 
       <Suspense fallback={<div className="h-[400px] flex items-center justify-center text-muted-foreground">Loading owners…</div>}>
-        <UsersTable roleFilter="owner" />
+        <OwnersTable />
       </Suspense>
     </div>
   );

@@ -222,32 +222,7 @@ type UserResponse struct {
 	ActiveSchoolRole string `json:"active_school_role,omitempty"`
 }
 
-// ListUsersRequest is the request parameters for GET /api/v1/auth/users.
-type ListUsersRequest struct {
-	Search  string `query:"search" validate:"max=100"`
-	Status  string `query:"status" validate:"omitempty,oneof=ACTIVE SUSPENDED REVOKED"`
-	Role    string `query:"role" validate:"omitempty,oneof=viewer teacher admin owner"`
-	Cursor  string `query:"cursor"`
-	Limit   int    `query:"limit" validate:"omitempty,min=1,max=100"`
-}
 
-// UserListItem is a single user entry in the list response.
-type UserListItem struct {
-	ID            string `json:"id"`
-	Email         string `json:"email"`
-	Name          string `json:"name,omitempty"`
-	Status        string `json:"status"`
-	CreatedAt     string `json:"created_at"`
-	EmailVerified bool   `json:"email_verified"`
-}
-
-// UserListResponse is the response body for GET /api/v1/auth/users.
-type UserListResponse struct {
-	OK         bool          `json:"ok"`
-	Users      []UserListItem `json:"users"`
-	NextCursor string        `json:"next_cursor,omitempty"`
-	HasMore    bool          `json:"has_more"`
-}
 
 // extractOTPRequest implements botdefense.RequestExtractor for the OTP request endpoint.
 // It parses the request body and returns the signals needed by bot defense middleware.
@@ -757,60 +732,6 @@ func (h *Handler) Me(c fiber.Ctx) error {
 //
 //	Requires admin role. Supports cursor-based pagination.
 //
-// @Tags         auth
-// @Produce      json
-// @Param        search  query  string  false  "Search by email or name"
-// @Param        status  query  string  false  "Filter by user status (ACTIVE, SUSPENDED, REVOKED)"
-// @Param        role    query  string  false  "Filter by school role (viewer, teacher, admin, owner)"
-// @Param        cursor  query  string  false  "Pagination cursor (from next_cursor in previous response)"
-// @Param        limit   query  integer false  "Page size (default 20, max 100)"
-// @Success      200 {object} UserListResponse
-// @Failure      400 {object} apperr.ErrorResponse
-// @Failure      401 {object} apperr.ErrorResponse
-// @Failure      403 {object} apperr.ErrorResponse
-// @Router       /api/v1/auth/users [get]
-func (h *Handler) ListUsers(c fiber.Ctx) error {
-	var req ListUsersRequest
-	if err := h.validator.BindAndValidate(c, &req); err != nil {
-		return err
-	}
-
-	limit := req.Limit
-	if limit <= 0 {
-		limit = 20
-	}
-
-	users, nextCursor, err := h.svc.ListUsers(c.Context(), service.ListUsersParams{
-		Search:  req.Search,
-		Status:  req.Status,
-		Role:    req.Role,
-		Cursor:  req.Cursor,
-		Limit:   limit,
-	})
-	if err != nil {
-		return err
-	}
-
-	userItems := make([]UserListItem, 0, len(users))
-	for _, u := range users {
-		userItems = append(userItems, UserListItem{
-			ID:             u.ID.String(),
-			Email:          u.Email,
-			Name:           u.Name.String,
-			Status:         string(u.Status),
-			CreatedAt:      u.CreatedAt.Format(time.RFC3339),
-			EmailVerified:  u.EmailVerifiedAt.Valid,
-		})
-	}
-
-	return c.Status(http.StatusOK).JSON(UserListResponse{
-		OK:          true,
-		Users:       userItems,
-		NextCursor:  nextCursor,
-		HasMore:     nextCursor != "",
-	})
-}
-
 // @Summary      Logout
 // @Description  Log out and clear session cookies
 // @Tags         auth
@@ -927,9 +848,6 @@ func (h *Handler) RegisterRoutes(auth fiber.Router) {
 	auth.Get("/me", h.Me)
 	auth.Post("/logout", h.Logout)
 	auth.Post("/challenge", h.IssueChallenge) // New: PoW/Turnstile challenge endpoint
-
-	// List users (admin/teacher can view users in their organization)
-	auth.Get("/users", rbac.RequireAdmin(h.rbacCfg), h.ListUsers)
 }
 
 // secureCookie returns true if the cookie should be Secure.

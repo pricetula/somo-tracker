@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -13,18 +12,23 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { XIcon } from "lucide-react";
 import type { Owner } from "../api/owner.api";
 
 interface OwnerDetailSheetProps {
   owner: Owner;
+  open?: boolean;
+  onClose?: () => void;
 }
 
-export function OwnerDetailSheet({ owner }: OwnerDetailSheetProps) {
-  const [open, setOpen] = useState(true);
-
+export function OwnerDetailSheet({
+  owner,
+  open = true,
+  onClose,
+}: OwnerDetailSheetProps) {
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(next) => {
+      if (!next) onClose?.();
+    }}>
       <SheetContent side="right" className="sm:max-w-[400px]">
         <SheetHeader>
           <div className="flex items-center gap-4">
@@ -71,7 +75,7 @@ export function OwnerDetailSheet({ owner }: OwnerDetailSheetProps) {
           </div>
         </div>
         <SheetFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
+          <Button variant="outline" onClick={() => onClose?.()}>
             Close
           </Button>
         </SheetFooter>

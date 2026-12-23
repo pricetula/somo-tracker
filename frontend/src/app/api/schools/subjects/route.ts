@@ -10,6 +10,14 @@ export async function GET(req: Request) {
   );
 }
 
+export async function POST(req: Request) {
+  return apiRequest(
+    "/api/v1/schools/subjects",
+    await proxyBodyInit(req, "POST"),
+    req,
+  );
+}
+
 export async function PUT(req: Request) {
   return apiRequest(
     "/api/v1/schools/subjects",

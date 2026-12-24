@@ -9,7 +9,7 @@ export default function TeachersListPage() {
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Teachers</h1>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground text-sm">
             Manage teachers at your school.
           </p>
         </div>

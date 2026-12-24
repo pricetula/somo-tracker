@@ -98,6 +98,12 @@ definitions:
       email:
         maxLength: 254
         type: string
+      first_name:
+        maxLength: 255
+        type: string
+      last_name:
+        maxLength: 255
+        type: string
       role:
         enum:
         - guardian
@@ -115,7 +121,11 @@ definitions:
         type: string
       expires_at:
         type: string
+      first_name:
+        type: string
       id:
+        type: string
+      last_name:
         type: string
       role:
         type: string
@@ -1017,9 +1027,13 @@ definitions:
         type: string
       expires_at:
         type: string
+      first_name:
+        type: string
       id:
         type: string
       invited_by:
+        type: string
+      last_name:
         type: string
       role:
         type: string
@@ -1123,7 +1137,11 @@ definitions:
         type: string
       expires_at:
         type: string
+      first_name:
+        type: string
       id:
+        type: string
+      last_name:
         type: string
       role:
         type: string

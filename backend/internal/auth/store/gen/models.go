@@ -537,6 +537,8 @@ type SchoolInvite struct {
 	ExpiresAt      time.Time
 	AcceptedAt     sql.NullTime
 	CreatedAt      time.Time
+	FirstName      sql.NullString
+	LastName       sql.NullString
 }
 
 type SchoolSeedingOutbox struct {

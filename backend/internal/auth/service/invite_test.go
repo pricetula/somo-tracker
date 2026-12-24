@@ -57,7 +57,7 @@ func TestInviteService_CreateInvite_OwnerInvitesAdmin(t *testing.T) {
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "admin", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", mock.Anything, mock.Anything, "admin", mock.Anything, mock.Anything).
 		Return(createdInvite, nil).Once()
 
 	svc := newTestInviteService(store)
@@ -89,7 +89,7 @@ func TestInviteService_CreateInvite_AdminInvitesAdmin(t *testing.T) {
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "admin", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", mock.Anything, mock.Anything, "admin", mock.Anything, mock.Anything).
 		Return(storegen.SchoolInvite{}, nil).Once()
 
 	svc := newTestInviteService(store)
@@ -252,6 +252,46 @@ func TestInviteService_AcceptInvite_HappyPath(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, schoolID.String(), resp.SchoolID)
 	assert.Equal(t, "teacher", resp.Role)
+}
+
+func TestInviteService_AcceptInvite_SetsUserName(t *testing.T) {
+	ctx := context.Background()
+	userID := mustUUID(t)
+	inviteID := mustUUID(t)
+	orgID := mustUUID(t)
+	schoolID := mustUUID(t)
+
+	invite := storegen.SchoolInvite{
+		ID:             inviteID,
+		OrganizationID: orgID,
+		SchoolID:       schoolID,
+		Email:          "newuser@example.com",
+		FirstName:      sql.NullString{String: "John", Valid: true},
+		LastName:       sql.NullString{String: "Doe", Valid: true},
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(time.Hour),
+	}
+	user := storegen.User{ID: userID, OrganizationID: orgID, Email: "NewUser@Example.com"}
+
+	store := &mockStore{}
+	store.On("GetSchoolInviteByToken", ctx, "valid-token").Return(invite, nil).Once()
+	store.On("GetUserByID", ctx, userID).Return(user, nil).Once()
+	store.On("GetUserSchoolByID", ctx, userID, schoolID).Return(nil, sql.ErrNoRows).Once()
+	store.On("BeginTx", ctx).Return(nil, nil).Once()
+	store.On("WithTx", mock.Anything).Return(store).Once()
+	store.On("CreateUserSchool", ctx, orgID, userID, schoolID, "teacher").Return(storegen.UserSchool{}, nil).Once()
+	store.On("UpdateUser", ctx, userID, "John Doe").Return(nil).Once()
+	store.On("AcceptSchoolInvite", ctx, inviteID).Return(mockResult{Rows: 1}, nil).Once()
+
+	svc := newTestInviteService(store)
+
+	resp, err := svc.AcceptInvite(ctx, userID, AcceptInviteRequest{Token: "valid-token"})
+
+	require.NoError(t, err)
+	assert.Equal(t, schoolID.String(), resp.SchoolID)
+	assert.Equal(t, "teacher", resp.Role)
+	store.AssertExpectations(t)
 }
 
 func TestInviteService_AcceptInvite_Expired(t *testing.T) {
@@ -600,7 +640,7 @@ func TestInviteService_CreateInvite_CreateSchoolInviteError(t *testing.T) {
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "someone@example.com").Return(storegen.User{}, errNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "someone@example.com", "teacher", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "someone@example.com", mock.Anything, mock.Anything, "teacher", mock.Anything, mock.Anything).
 		Return(storegen.SchoolInvite{}, errors.New("db connection error")).Once()
 
 	svc := newTestInviteService(store)
@@ -795,7 +835,7 @@ func TestInviteService_CreateInvite_SendsEmail(t *testing.T) {
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", mock.Anything, mock.Anything, "teacher", mock.Anything, mock.Anything).
 		Return(createdInvite, nil).Once()
 
 	cfg := testConfig()
@@ -845,7 +885,7 @@ func TestInviteService_CreateInvite_EmailFailureDoesNotFailInvite(t *testing.T) 
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", mock.Anything, mock.Anything, "teacher", mock.Anything, mock.Anything).
 		Return(createdInvite, nil).Once()
 
 	cfg := testConfig()
@@ -891,7 +931,7 @@ func TestInviteService_CreateInvite_NoEmailSender_SkipsEmail(t *testing.T) {
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", mock.Anything, mock.Anything, "teacher", mock.Anything, mock.Anything).
 		Return(createdInvite, nil).Once()
 
 	// No email sender configured, AppURL empty
@@ -936,7 +976,7 @@ func TestInviteService_CreateInvite_EmptyAppURL_SkipsEmail(t *testing.T) {
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, errNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", mock.Anything, mock.Anything, "teacher", mock.Anything, mock.Anything).
 		Return(createdInvite, nil).Once()
 
 	cfg := testConfig()
@@ -1190,7 +1230,7 @@ func TestInviteService_CreateInvite_GetUserByNormalizedEmailError(t *testing.T) 
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "someone@example.com").
 		Return(storegen.User{}, errors.New("db connection error")).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "someone@example.com", "teacher", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "someone@example.com", mock.Anything, mock.Anything, "teacher", mock.Anything, mock.Anything).
 		Return(storegen.SchoolInvite{}, nil).Once()
 
 	svc := newTestInviteService(store)

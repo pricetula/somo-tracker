@@ -228,8 +228,8 @@ func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, a
 	return args.Error(0)
 }
 
-func (m *mockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
-	args := m.Called(ctx, orgID, schoolID, invitedBy, email, role, token, expiresAt)
+func (m *mockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, firstName, lastName, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, orgID, schoolID, invitedBy, email, firstName, lastName, role, token, expiresAt)
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
 }
 

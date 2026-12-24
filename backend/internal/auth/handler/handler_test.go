@@ -198,7 +198,7 @@ func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, a
 	return nil
 }
 
-func (m *mockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+func (m *mockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, firstName, lastName, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
 	return storegen.SchoolInvite{}, nil
 }
 

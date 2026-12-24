@@ -38,14 +38,18 @@ func NewInviteHandler(inviteSvc *service.InviteService, cfg *config.Config, log 
 
 // CreateInviteRequest is the request body for POST /api/v1/school-invites.
 type CreateInviteRequest struct {
-	Email string `json:"email" validate:"required,email,max=254"`
-	Role  string `json:"role" validate:"required,oneof=guardian teacher admin owner"`
+	Email     string `json:"email" validate:"required,email,max=254"`
+	FirstName string `json:"first_name" validate:"omitempty,max=255"`
+	LastName  string `json:"last_name"  validate:"omitempty,max=255"`
+	Role      string `json:"role" validate:"required,oneof=guardian teacher admin owner"`
 }
 
 // CreateInviteResponse is the response body for POST /api/v1/school-invites.
 type CreateInviteResponse struct {
 	ID        string    `json:"id"`
 	Email     string    `json:"email"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
 	Role      string    `json:"role"`
 	Token     string    `json:"token"`
 	ExpiresAt string    `json:"expires_at"`
@@ -148,8 +152,10 @@ func (h *InviteHandler) CreateInvite(c fiber.Ctx) error {
 	}
 
 	resp, err := h.inviteSvc.CreateInvite(c.Context(), userIDUUID, schoolIDUUID, service.CreateInviteRequest{
-		Email: req.Email,
-		Role:  req.Role,
+		Email:     req.Email,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Role:      req.Role,
 	})
 	if err != nil {
 		return err
@@ -158,6 +164,8 @@ func (h *InviteHandler) CreateInvite(c fiber.Ctx) error {
 	return c.Status(http.StatusCreated).JSON(CreateInviteResponse{
 		ID:        resp.ID,
 		Email:     resp.Email,
+		FirstName: resp.FirstName,
+		LastName:  resp.LastName,
 		Role:      resp.Role,
 		Token:     resp.Token,
 		ExpiresAt: resp.ExpiresAt.UTC().Format(time.RFC3339),

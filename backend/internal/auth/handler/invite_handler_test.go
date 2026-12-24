@@ -48,8 +48,8 @@ func (m *inviteMockStore) GetUserByNormalizedEmail(ctx context.Context, email st
 	return args.Get(0).(storegen.User), args.Error(1)
 }
 
-func (m *inviteMockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
-	args := m.Called(ctx, orgID, schoolID, invitedBy, email, role, token, expiresAt)
+func (m *inviteMockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, firstName, lastName, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, orgID, schoolID, invitedBy, email, firstName, lastName, role, token, expiresAt)
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
 }
 
@@ -247,7 +247,7 @@ var _ interface {
 	GetUserByID(context.Context, uuid.UUID) (storegen.User, error)
 	GetUserSchoolByID(context.Context, uuid.UUID, uuid.UUID) (*storegen.UserSchool, error)
 	GetUserByNormalizedEmail(context.Context, string) (storegen.User, error)
-	CreateSchoolInvite(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, string, string, time.Time) (storegen.SchoolInvite, error)
+	CreateSchoolInvite(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, string, string, string, string, time.Time) (storegen.SchoolInvite, error)
 	GetSchoolInviteByToken(context.Context, string) (storegen.SchoolInvite, error)
 	GetSchoolInviteByID(context.Context, uuid.UUID) (storegen.SchoolInvite, error)
 	CreateUserSchool(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (storegen.UserSchool, error)
@@ -341,6 +341,8 @@ func TestInviteHandler_CreateInvite_Success(t *testing.T) {
 		OrganizationID: orgID,
 		SchoolID:       schoolID,
 		Email:          "teacher@example.com",
+		FirstName:      sql.NullString{String: "Jane", Valid: true},
+		LastName:       sql.NullString{String: "Teacher", Valid: true},
 		InvitedBy:      inviterID,
 		Role:           "teacher",
 		Token:          "invite-token-123",
@@ -352,13 +354,13 @@ func TestInviteHandler_CreateInvite_Success(t *testing.T) {
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, sql.ErrNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", mock.Anything, mock.Anything, "teacher", mock.Anything, mock.Anything).
 		Return(createdInvite, nil).Once()
 
 	svc := service.NewInviteService(store, testHandlerConfig(), logger.Default())
 	app := setupInviteHandlerApp(t, svc, true)
 
-	body := `{"email":"teacher@example.com","role":"teacher"}`
+	body := `{"email":"teacher@example.com","first_name":"Jane","last_name":"Teacher","role":"teacher"}`
 	resp, err := postJSON(t, app, "/api/v1/school-invites", body)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -366,6 +368,8 @@ func TestInviteHandler_CreateInvite_Success(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "teacher@example.com", m["email"])
+	assert.Equal(t, "Jane", m["first_name"])
+	assert.Equal(t, "Teacher", m["last_name"])
 	assert.Equal(t, "teacher", m["role"])
 	assert.Equal(t, "pending", m["status"])
 	assert.NotEmpty(t, m["token"])

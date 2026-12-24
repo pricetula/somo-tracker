@@ -68,7 +68,9 @@ type StoreInterface interface {
 	CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error
 
 	// School invite management
-	CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
+	// firstName and lastName are the invitee's optional name details, applied
+	// to the users table when the invite is accepted.
+	CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, firstName, lastName, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
 	GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error)
 	// GetPendingSchoolInviteByEmail retrieves a pending school invite by email address.
 	GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error)

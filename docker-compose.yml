@@ -129,7 +129,7 @@ services:
       - "3030:3030"
     volumes:
       - ./backend:/app
-      - /app/bin
+      - backend-bin:/app/bin
       - ./backend/migrations:/app/migrations
     depends_on:
       postgres:
@@ -243,3 +243,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  backend-bin:

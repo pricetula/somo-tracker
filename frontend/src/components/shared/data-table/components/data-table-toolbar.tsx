@@ -17,6 +17,7 @@ import {
   ComboboxEmpty,
 } from "@/components/ui/combobox";
 import { Plus, Search, X } from "lucide-react";
+import { DataTableFilterMenu } from "./data-table-filter-menu";
 import type { DataTableFilter } from "../types";
 
 interface DataTableToolbarProps {
@@ -175,7 +176,7 @@ export function DataTableToolbar({
                         <ComboboxContent>
                           <ComboboxEmpty>No options</ComboboxEmpty>
                           <ComboboxList>
-                            {filter.options.map((option) => (
+                            {(filter.options ?? []).map((option) => (
                               <ComboboxItem
                                 key={option.value}
                                 value={option.value}
@@ -187,6 +188,14 @@ export function DataTableToolbar({
                           </ComboboxList>
                         </ComboboxContent>
                       </Combobox>
+                    ) : filter.type === "menu" ? (
+                      <DataTableFilterMenu
+                        filter={filter}
+                        value={value}
+                        onChange={(next) =>
+                          handleFilterChange(filter.id, next)
+                        }
+                      />
                     ) : (
                       <Combobox
                         value={current}
@@ -203,7 +212,7 @@ export function DataTableToolbar({
                           <ComboboxEmpty>No options</ComboboxEmpty>
                           <ComboboxList>
                             <ComboboxItem value="">All</ComboboxItem>
-                            {filter.options.map((option) => (
+                            {(filter.options ?? []).map((option) => (
                               <ComboboxItem
                                 key={option.value}
                                 value={option.value}

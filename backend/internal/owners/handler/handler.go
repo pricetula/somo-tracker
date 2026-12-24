@@ -121,9 +121,9 @@ func (h *Handler) RegisterRoutes(owners fiber.Router) {
 	// Content-Type validation applies to all owner routes.
 	owners.Use(validation.ContentTypeMiddleware())
 
-	// List owners: requires viewer role or higher.
-	owners.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListOwners)
+	// List owners: requires guardian role or higher.
+	owners.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListOwners)
 
-	// Get owner by ID: requires viewer role or higher.
-	owners.Get("/:id", rbac.RequireViewer(h.rbacCfg), h.GetOwner)
+	// Get owner by ID: requires guardian role or higher.
+	owners.Get("/:id", rbac.RequireGuardian(h.rbacCfg), h.GetOwner)
 }

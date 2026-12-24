@@ -6783,7 +6783,7 @@ export interface components {
         "handler.CreateInviteRequest": {
             email: string;
             /** @enum {string} */
-            role: "viewer" | "teacher" | "admin" | "owner";
+            role: "guardian" | "teacher" | "admin" | "owner";
         };
         "handler.CreateInviteResponse": {
             email?: string;

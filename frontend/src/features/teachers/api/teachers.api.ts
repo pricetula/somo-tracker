@@ -109,3 +109,25 @@ export async function deleteTeacher(id: string) {
 
   return res.json();
 }
+
+export async function getTeacher(id: string): Promise<Teacher> {
+  const res = await fetch(`/api/teachers/${id}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to fetch teacher");
+  }
+
+  const raw = await res.json();
+  return {
+    id: raw.id,
+    school_id: raw.school_id,
+    employee_number: raw.employee_number,
+    full_name: raw.full_name,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+  };
+}

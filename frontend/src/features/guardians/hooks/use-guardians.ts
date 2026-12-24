@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createGuardian,
   deleteGuardian,
+  getGuardian,
   linkStudentGuardian,
   listGuardians,
   unlinkStudentGuardian,
@@ -94,5 +95,14 @@ export function useUnlinkStudentGuardian() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: guardianKeys.studentGuardians() });
     },
+  });
+}
+
+export function useGuardian(id: string) {
+  return useQuery({
+    queryKey: guardianKeys.detail(id),
+    queryFn: () => getGuardian(id),
+    enabled: !!id,
+    staleTime: 5 * 60 * 1000,
   });
 }

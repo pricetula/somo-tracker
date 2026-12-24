@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createTeacher,
   deleteTeacher,
+  getTeacher,
   listTeachers,
   updateTeacher,
 } from "../api/teachers.api";
@@ -58,5 +59,14 @@ export function useDeleteTeacher() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: teacherKeys.list() });
     },
+  });
+}
+
+export function useTeacher(id: string) {
+  return useQuery({
+    queryKey: teacherKeys.detail(id),
+    queryFn: () => getTeacher(id),
+    enabled: !!id,
+    staleTime: 5 * 60 * 1000,
   });
 }

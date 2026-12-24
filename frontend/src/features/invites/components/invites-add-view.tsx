@@ -15,6 +15,7 @@ import { useToast } from "@/components/ui/use-toast";
 type InvitesAddViewProps = {
   exitHref: string;
   onExit?: () => void;
+  defaultRole?: InviteCreateFormValues["role"];
 };
 
 /**
@@ -24,6 +25,7 @@ type InvitesAddViewProps = {
 export default function InvitesAddView({
   exitHref,
   onExit,
+  defaultRole,
 }: Readonly<InvitesAddViewProps>) {
   const router = useRouter();
   const createInvite = useCreateInvite();
@@ -41,7 +43,7 @@ export default function InvitesAddView({
     resolver: zodResolver(inviteCreateSchema),
     defaultValues: {
       email: "",
-      role: "teacher",
+      role: defaultRole ?? "teacher",
     },
     mode: "onChange",
   });
@@ -86,7 +88,7 @@ export default function InvitesAddView({
             {...form.register("role")}
             disabled={createInvite.isPending}
           >
-            <option value="viewer">Viewer</option>
+            <option value="guardian">Guardian</option>
             <option value="teacher">Teacher</option>
             <option value="admin">Admin</option>
             <option value="owner">Owner</option>

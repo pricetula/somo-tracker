@@ -676,27 +676,27 @@ func (h *Handler) RegisterRoutes(router fiber.Router) {
 
 	// Periods
 	periods := timetable.Group("/periods")
-	periods.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListPeriods)
+	periods.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListPeriods)
 	periods.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreatePeriod)
 	periods.Patch("/:periodId", rbac.RequireAdmin(h.rbacCfg), h.UpdatePeriod)
 	periods.Delete("/:periodId", rbac.RequireAdmin(h.rbacCfg), h.DeletePeriod)
 
 	// Rooms
 	rooms := timetable.Group("/rooms")
-	rooms.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListRooms)
+	rooms.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListRooms)
 	rooms.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateRoom)
 	rooms.Patch("/:roomId", rbac.RequireAdmin(h.rbacCfg), h.UpdateRoom)
 	rooms.Delete("/:roomId", rbac.RequireAdmin(h.rbacCfg), h.DeleteRoom)
 
 	// Timetable Entries
 	entries := timetable.Group("/entries")
-	entries.Get("/", rbac.RequireViewer(h.rbacCfg), h.ListTimetableEntries)
+	entries.Get("/", rbac.RequireGuardian(h.rbacCfg), h.ListTimetableEntries)
 	entries.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateTimetableEntry)
-	entries.Get("/:entryId", rbac.RequireViewer(h.rbacCfg), h.GetTimetableEntry)
+	entries.Get("/:entryId", rbac.RequireGuardian(h.rbacCfg), h.GetTimetableEntry)
 	entries.Patch("/:entryId", rbac.RequireAdmin(h.rbacCfg), h.UpdateTimetableEntry)
 	entries.Delete("/:entryId", rbac.RequireAdmin(h.rbacCfg), h.DeleteTimetableEntry)
 
 	// Weekly views
-	timetable.Get("/classes/:classId/weekly", rbac.RequireViewer(h.rbacCfg), h.GetClassWeeklyTimetable)
-	timetable.Get("/teachers/:teacherId/weekly", rbac.RequireViewer(h.rbacCfg), h.GetTeacherWeeklyTimetable)
+	timetable.Get("/classes/:classId/weekly", rbac.RequireGuardian(h.rbacCfg), h.GetClassWeeklyTimetable)
+	timetable.Get("/teachers/:teacherId/weekly", rbac.RequireGuardian(h.rbacCfg), h.GetTeacherWeeklyTimetable)
 }

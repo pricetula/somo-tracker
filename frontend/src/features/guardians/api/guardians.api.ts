@@ -166,3 +166,29 @@ export async function unlinkStudentGuardian(id: string) {
 
   return res.json();
 }
+
+export async function getGuardian(id: string): Promise<Guardian> {
+  const res = await fetch(`/api/guardians/${id}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to fetch guardian");
+  }
+
+  const raw = await res.json();
+  return {
+    id: raw.id,
+    school_id: raw.school_id,
+    full_name: raw.full_name,
+    phone: raw.phone,
+    email: raw.email,
+    relationship: raw.relationship,
+    address: raw.address,
+    is_emergency_contact: raw.is_emergency_contact,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+  };
+}

@@ -98,23 +98,21 @@ export function DataTableToolbar({
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-background pb-2">
-      <div className="flex-1 min-w-0">
-        <label
+      <label
+        id={searchId}
+        className="flex items-center gap-1 rounded-md border border-input px-2 focus-within:ring-2 focus-within:ring-ring/30"
+      >
+        <Search className="size-4" />
+        <Input
           id={searchId}
-          className="flex items-center gap-1 rounded-md border border-input px-2 focus-within:ring-2 focus-within:ring-ring/30"
-        >
-          <Search className="size-4" />
-          <Input
-            id={searchId}
-            value={searchInput}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder="Search…"
-            disabled={isLoading}
-            style={{ background: "transparent" }}
-            className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6 text-xs"
-          />
-        </label>
-      </div>
+          value={searchInput}
+          onChange={(e) => handleSearchChange(e.target.value)}
+          placeholder="Search…"
+          disabled={isLoading}
+          style={{ background: "transparent" }}
+          className="border-0 outline-none ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none h-6 text-xs"
+        />
+      </label>
 
       <div className="flex items-center gap-2">
         {addUrl && (

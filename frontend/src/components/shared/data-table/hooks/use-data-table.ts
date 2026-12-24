@@ -241,7 +241,7 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
   );
 
   const selectionColumnWidth = "48px";
-  const actionsColumnWidth = "56px";
+  const actionsColumnWidth = "48px";
   const allColumnWidths = useMemo(() => {
     let widths = [...columnWidths];
     if (enableRowSelection) widths.unshift(selectionColumnWidth);

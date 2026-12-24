@@ -121,8 +121,8 @@ export function DataTableToolbar({
           <Link
             href={addUrl}
             className={cn(
-              buttonVariants({ variant: "default", size: "sm" }),
-              "flex items-center gap-2"
+              buttonVariants({ variant: "default", size: "default" }),
+              "flex items-center gap-2",
             )}
           >
             <Plus className="size-4" />

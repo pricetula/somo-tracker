@@ -194,7 +194,7 @@ export function DataTable<T extends RowData>({
         ref={(el) => {
           scrollRef.current = el;
         }}
-        className="flex-1 overflow-auto min-h-0 border border-border rounded-b-md"
+        className="flex-1 overflow-auto min-h-0 border border-border rounded-md"
         style={{ maxHeight: "calc(100dvh - 16rem)" }}
       >
         <DataTableHeader

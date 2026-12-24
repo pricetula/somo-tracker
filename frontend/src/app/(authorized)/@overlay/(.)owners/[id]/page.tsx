@@ -1,12 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import { useOwner } from "@/features/owners/hooks/use-owners";
-import { OwnerDetailSheet } from "@/features/owners/components/owner-detail-sheet";
+import { OwnerDetailContent } from "@/features/owners/components/owner-detail-content";
+import { OverlaySheet } from "@/components/shared/overlay/overlay-sheet";
 
 export default function OwnerDetailOverlayPage() {
-  const router = useRouter();
   const pathname = usePathname();
   const id = pathname.split("/").pop() as string;
   const { data: owner, isLoading, error } = useOwner(id);
@@ -20,9 +19,8 @@ export default function OwnerDetailOverlayPage() {
   }
 
   return (
-    <OwnerDetailSheet
-      owner={owner}
-      onClose={() => router.push("/owners")}
-    />
+    <OverlaySheet title={owner.name} description={owner.email}>
+      <OwnerDetailContent owner={owner} />
+    </OverlaySheet>
   );
 }

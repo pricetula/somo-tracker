@@ -1,22 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { InvitesAddView } from "@/features/invites";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
 
 /**
- * Intercepted invitation form client component.
+ * Full-page invitation form (hard refresh / direct visit).
  *
  * Reads ?role= via useSearchParams(), which suspends during prerendering;
- * the page wrapper (page.tsx) provides the Suspense boundary.
+ * the page wrapper (page.tsx) provides the Suspense boundary. Renders the
+ * form directly with no overlay.
  */
 export default function InvitesAddPageClient() {
   const router = useRouter();
@@ -27,32 +20,16 @@ export default function InvitesAddPageClient() {
     | "admin"
     | "owner"
     | null) ?? "teacher";
-  const [open, setOpen] = useState(true);
-
-  const handleExit = () => {
-    setOpen(false);
-    router.push("/invites");
-  };
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) {
-          router.push("/invites");
-        }
-      }}
-    >
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>Invite member</SheetTitle>
-          <SheetDescription>
-            Invite a new member to join your school.
-          </SheetDescription>
-        </SheetHeader>
-        <InvitesAddView exitHref="/invites" onExit={handleExit} defaultRole={role} />
-      </SheetContent>
-    </Sheet>
+    <div className="space-y-6">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold">Invite member</h1>
+        <p className="text-muted-foreground">
+          Invite a new member to join your school.
+        </p>
+      </header>
+      <InvitesAddView exitHref="/invites" defaultRole={role} />
+    </div>
   );
 }

@@ -1,12 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import { useTeacher } from "@/features/teachers/hooks/use-teachers";
-import { TeacherDetailSheet } from "@/features/teachers/components/teacher-detail-sheet";
+import { TeacherDetailContent } from "@/features/teachers/components/teacher-detail-content";
+import { OverlaySheet } from "@/components/shared/overlay/overlay-sheet";
 
 export default function TeacherDetailOverlayPage() {
-  const router = useRouter();
   const pathname = usePathname();
   const id = pathname.split("/").pop() as string;
   const { data: teacher, isLoading, error } = useTeacher(id);
@@ -20,9 +19,8 @@ export default function TeacherDetailOverlayPage() {
   }
 
   return (
-    <TeacherDetailSheet
-      teacher={teacher}
-      onClose={() => router.push("/teachers")}
-    />
+    <OverlaySheet title={teacher.full_name} description={teacher.employee_number}>
+      <TeacherDetailContent teacher={teacher} />
+    </OverlaySheet>
   );
 }

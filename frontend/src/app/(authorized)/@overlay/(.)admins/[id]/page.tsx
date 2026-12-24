@@ -1,12 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 import { useAdmin } from "@/features/admins/hooks/use-admins";
-import { AdminDetailSheet } from "@/features/admins/components/admin-detail-sheet";
+import { AdminDetailContent } from "@/features/admins/components/admin-detail-content";
+import { OverlaySheet } from "@/components/shared/overlay/overlay-sheet";
 
 export default function AdminDetailOverlayPage() {
-  const router = useRouter();
   const pathname = usePathname();
   const id = pathname.split("/").pop() as string;
   const { data: admin, isLoading, error } = useAdmin(id);
@@ -20,9 +19,8 @@ export default function AdminDetailOverlayPage() {
   }
 
   return (
-    <AdminDetailSheet
-      admin={admin}
-      onClose={() => router.push("/admins")}
-    />
+    <OverlaySheet title={admin.name} description={admin.email}>
+      <AdminDetailContent admin={admin} />
+    </OverlaySheet>
   );
 }

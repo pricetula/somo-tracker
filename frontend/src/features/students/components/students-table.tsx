@@ -66,7 +66,6 @@ export function StudentsTable() {
         fetchPage={fetchPage}
         getRowId={getStudentId}
         addUrl="/students/add"
-        initialFilters={{ status: [] }}
         initialSorting={[{ id: "created_at", desc: true }]}
         filters={studentFilters}
         pageSize={20}

@@ -13,7 +13,7 @@ import { DataTableEmpty } from "./data-table-empty";
 import { DataTableError } from "./data-table-error";
 import { DataTableSelectionSheet } from "./data-table-selection-sheet";
 import { DataTableDeleteDialog } from "./data-table-delete-dialog";
-import type { DataTableProps } from "../types";
+import type { DataTableFilter, DataTableProps } from "../types";
 import type { RowData } from "@tanstack/react-table";
 
 export function DataTable<T extends RowData>({
@@ -23,7 +23,7 @@ export function DataTable<T extends RowData>({
   fetchPage,
   getRowId,
   pageSize,
-  initialFilters,
+  initialFilterConditions = [],
   initialSorting,
   filters: filterConfig = [],
   renderBulkActions,
@@ -47,8 +47,9 @@ export function DataTable<T extends RowData>({
     setSearch,
     sorting,
     setSorting,
+    filterConditions,
+    setFilterConditions,
     filters,
-    setFilters,
     selectedIds,
     selectedCount,
     someRowsSelected,
@@ -71,8 +72,9 @@ export function DataTable<T extends RowData>({
     fetchPage,
     getRowId,
     pageSize,
-    initialFilters,
+    initialFilterConditions,
     initialSorting,
+    filters: filterConfig,
     enableRowSelection,
     enableVirtualization,
     onDelete,
@@ -185,8 +187,8 @@ export function DataTable<T extends RowData>({
         search={search}
         setSearch={setSearch}
         filters={filterConfig}
-        filterValues={filters}
-        onFilterChange={setFilters}
+        filterConditions={filterConditions}
+        onFilterConditionsChange={setFilterConditions}
         isLoading={isLoadingMore}
         addUrl={addUrl}
       />
@@ -269,3 +271,5 @@ export function DataTable<T extends RowData>({
     </div>
   );
 }
+
+

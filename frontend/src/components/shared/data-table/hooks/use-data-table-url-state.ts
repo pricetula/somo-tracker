@@ -3,17 +3,63 @@
 import { useCallback, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { SortingState } from "@tanstack/react-table";
-import type { DataTableFilter } from "../types";
+import type { DataTableFilter, DataTableFilterCondition } from "../types";
 
 interface UrlState {
   search: string;
   sorting: SortingState;
-  filters: Record<string, unknown>;
+  filterConditions: DataTableFilterCondition[];
+}
+
+const OP_SUFFIX = "__op";
+
+function readFilterConditionsFromUrl(
+  searchParams: URLSearchParams,
+  filterDefs: DataTableFilter[] = [],
+): DataTableFilterCondition[] {
+  const filterById = new Map(filterDefs.map((f) => [f.id, f]));
+  const conditionsMap = new Map<string, DataTableFilterCondition>();
+
+  for (const [key, value] of searchParams.entries()) {
+    if (key === "search" || key === "sort" || key === "order") {
+      continue;
+    }
+
+    // Detect operator key: fieldId__op
+    if (key.endsWith(OP_SUFFIX)) {
+      const fieldId = key.slice(0, -OP_SUFFIX.length);
+      let cond = conditionsMap.get(fieldId);
+      if (!cond) {
+        cond = { fieldId, operator: filterById.get(fieldId)?.operators?.[0] ?? "is", values: [] };
+        conditionsMap.set(fieldId, cond);
+      }
+      cond.operator = value;
+      continue;
+    }
+
+    // Regular value key
+    const filterDef = filterById.get(key);
+    if (!filterDef) continue;
+
+    let cond = conditionsMap.get(key);
+    if (!cond) {
+      cond = {
+        fieldId: key,
+        operator: filterDef.operators?.[0] ?? "is",
+        values: [],
+      };
+      conditionsMap.set(key, cond);
+    }
+    if (value) {
+      cond.values.push(value);
+    }
+  }
+
+  return Array.from(conditionsMap.values());
 }
 
 export function readFromUrl(
   searchParams: URLSearchParams,
-  initialFilters: Record<string, unknown>,
   initialSorting: SortingState,
   filterDefs: DataTableFilter[] = [],
 ): UrlState {
@@ -25,39 +71,13 @@ export function readFromUrl(
     ? [{ id: sort, desc: order === "desc" }]
     : initialSorting;
 
-  // Build a lookup of filter id → type so multi-select values are always
-  // parsed as arrays, even when only one value is present in the URL.
-  const filterTypeById = new Map(
-    filterDefs.map((f) => [f.id, f.type]),
-  );
+  const filterConditions = readFilterConditionsFromUrl(searchParams, filterDefs);
 
-  const filters: Record<string, unknown> = { ...initialFilters };
-  for (const [key, value] of searchParams.entries()) {
-    if (
-      key === "search" ||
-      key === "sort" ||
-      key === "order" ||
-      !(key in initialFilters)
-    ) {
-      continue;
-    }
-    const all = searchParams.getAll(key);
-    const isMulti = filterTypeById.get(key) === "multi-select";
-    if (isMulti) {
-      // Empty multi-select becomes [], one value becomes ["active"],
-      // multiple become ["active", "inactive"].
-      const nonEmpty = all.filter((v) => v.length > 0);
-      filters[key] = nonEmpty.length > 0 ? nonEmpty : [];
-    } else {
-      filters[key] = all.length > 1 ? all : all.length === 1 ? value : "";
-    }
-  }
-
-  return { search, sorting, filters };
+  return { search, sorting, filterConditions };
 }
 
 export function useDataTableUrlState(
-  initialFilters: Record<string, unknown>,
+  initialFilterConditions: DataTableFilterCondition[] = [],
   initialSorting: SortingState = [],
   filterDefs: DataTableFilter[] = [],
 ) {
@@ -68,22 +88,38 @@ export function useDataTableUrlState(
   // State is derived from the URL on every render, so browser back/forward
   // navigation restores table state without any effect-driven setState.
   const state = useMemo(
-    () => readFromUrl(searchParams, initialFilters, initialSorting, filterDefs),
-    [searchParams, initialFilters, initialSorting, filterDefs],
+    () => readFromUrl(searchParams, initialSorting, filterDefs),
+    [searchParams, initialSorting, filterDefs],
   );
+
+  // Merge initial conditions on top of URL state (URL wins for present keys).
+  const filterConditions = useMemo(() => {
+    const byField = new Map(state.filterConditions.map((c) => [c.fieldId, c]));
+    for (const initial of initialFilterConditions) {
+      if (!byField.has(initial.fieldId)) {
+        byField.set(initial.fieldId, initial);
+      }
+    }
+    return Array.from(byField.values());
+  }, [state.filterConditions, initialFilterConditions]);
 
   const commit = useCallback(
     (next: UrlState, method: "push" | "replace" = "push") => {
-      // Start from the current URL so unrelated query parameters are
-      // preserved, then overlay the table state.
       const params = new URLSearchParams(searchParams);
 
-      // Remove table-related params before setting new values.
       params.delete("search");
       params.delete("sort");
       params.delete("order");
-      for (const key of Object.keys(initialFilters)) {
-        params.delete(key);
+
+      // Remove all existing filter condition keys.
+      const seenFieldIds = new Set<string>();
+      for (const [key] of searchParams.entries()) {
+        if (key === "search" || key === "sort" || key === "order") continue;
+        const fieldId = key.endsWith(OP_SUFFIX) ? key.slice(0, -OP_SUFFIX.length) : key;
+        if (filterDefs.some((f) => f.id === fieldId)) {
+          seenFieldIds.add(fieldId);
+          params.delete(key);
+        }
       }
 
       if (next.search) {
@@ -95,20 +131,13 @@ export function useDataTableUrlState(
         params.set("order", next.sorting[0].desc ? "desc" : "asc");
       }
 
-      for (const [id, value] of Object.entries(next.filters)) {
-        if (value === undefined || value === null || value === "") {
-          params.delete(id);
-          continue;
+      for (const condition of next.filterConditions) {
+        if (condition.values.length === 0) continue;
+        for (const value of condition.values) {
+          params.append(condition.fieldId, String(value));
         }
-        if (Array.isArray(value) && value.length === 0) {
-          params.delete(id);
-          continue;
-        }
-        // Replace any existing values for this key.
-        params.delete(id);
-        const values = Array.isArray(value) ? value : [String(value)];
-        for (const v of values) {
-          params.append(id, String(v));
+        if (condition.operator) {
+          params.set(`${condition.fieldId}${OP_SUFFIX}`, condition.operator);
         }
       }
 
@@ -122,12 +151,11 @@ export function useDataTableUrlState(
         router.push(url, options);
       }
     },
-    [pathname, router, initialFilters, searchParams],
+    [pathname, router, filterDefs, searchParams],
   );
 
   const setSearch = useCallback(
     (value: string) => {
-      // Transient search updates replace history to avoid excessive entries.
       commit({ ...state, search: value }, "replace");
     },
     [state, commit],
@@ -140,9 +168,9 @@ export function useDataTableUrlState(
     [state, commit],
   );
 
-  const setFilters = useCallback(
-    (next: Record<string, unknown>) => {
-      commit({ ...state, filters: next });
+  const setFilterConditions = useCallback(
+    (next: DataTableFilterCondition[]) => {
+      commit({ ...state, filterConditions: next });
     },
     [state, commit],
   );
@@ -150,9 +178,9 @@ export function useDataTableUrlState(
   return {
     search: state.search,
     sorting: state.sorting,
-    filters: state.filters,
+    filterConditions,
     setSearch,
     setSorting,
-    setFilters,
+    setFilterConditions,
   };
 }

@@ -62,7 +62,6 @@ export function InvitesTable() {
         fetchPage={fetchPage}
         getRowId={getInviteId}
         addUrl="/invites/add"
-        initialFilters={{ status: [] }}
         initialSorting={[{ id: "created_at", desc: true }]}
         filters={inviteFilters}
         pageSize={20}

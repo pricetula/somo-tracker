@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
 import type { DataTableBulkActionContext, DataTablePage } from "@/components/shared/data-table/types";
 import { subjectColumns, getSubjectId } from "../columns";
-import { subjectFilters } from "../filters";
 import { listSchoolSubjects } from "../api/subjects.api";
 import { subjectKeys } from "../api/subjects.keys";
 import type { SchoolSubjectWithLevel } from "../types/subjects";
@@ -61,9 +60,7 @@ export function SubjectsTable() {
         columns={subjectColumns}
         fetchPage={fetchPage}
         getRowId={getSubjectId}
-        initialFilters={{}}
         initialSorting={[{ id: "code", desc: false }]}
-        filters={subjectFilters}
         pageSize={20}
         enableVirtualization
         renderBulkActions={renderBulkActions}

@@ -19,7 +19,7 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     fetchPage,
     getRowId,
     pageSize = 50,
-    initialFilters = {},
+    initialFilterConditions = [],
     initialSorting = [],
     filters: filterConfig = [],
     enableRowSelection = false,
@@ -39,9 +39,21 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     setSearch,
     sorting,
     setSorting,
-    filters,
-    setFilters,
-  } = useDataTableUrlState(initialFilters, initialSorting, filterConfig);
+    filterConditions,
+    setFilterConditions,
+  } = useDataTableUrlState(initialFilterConditions, initialSorting, filterConfig);
+
+  // Convert DataTableFilterCondition[] to the Record<string, unknown> shape
+  // expected by fetchPage and the backend API.
+  const filters = useMemo(() => {
+    const result: Record<string, unknown> = {};
+    for (const condition of filterConditions) {
+      if (condition.values.length === 0) continue;
+      result[condition.fieldId] =
+        condition.values.length > 1 ? condition.values : condition.values[0];
+    }
+    return result;
+  }, [filterConditions]);
 
   const query = useInfiniteQuery<DataTablePage<T>, Error>({
     queryKey: [
@@ -266,8 +278,9 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     setSearch,
     sorting,
     setSorting,
+    filterConditions,
+    setFilterConditions,
     filters,
-    setFilters,
     pageSize,
     // Selection
     selectedIds,

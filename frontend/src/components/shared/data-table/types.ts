@@ -40,47 +40,37 @@ export interface DataTableFilterOption {
   label: string;
   value: string;
   disabled?: boolean;
+  /**
+   * Optional avatar URL for people values (e.g. assignee, owner).
+   * When present, the filter value renders with an avatar instead of plain text.
+   */
+  avatarUrl?: string;
 }
 
-/**
- * Menu-driven filter config nodes. A filter of type "menu" renders a
- * DropdownMenu whose contents are described declaratively through this config,
- * supporting simple items, labelled groups and nested sub menus.
- */
-export interface DataTableFilterMenuItem {
-  type: "item";
-  label: string;
-  value: string;
-  disabled?: boolean;
+export interface DataTableFilterCondition {
+  fieldId: string;
+  operator: string;
+  values: string[];
 }
-
-export interface DataTableFilterMenuGroup {
-  type: "group";
-  label: string;
-  items: DataTableFilterMenuNode[];
-}
-
-export interface DataTableFilterMenuSubmenu {
-  type: "submenu";
-  label: string;
-  items: DataTableFilterMenuNode[];
-}
-
-export type DataTableFilterMenuNode =
-  | DataTableFilterMenuItem
-  | DataTableFilterMenuGroup
-  | DataTableFilterMenuSubmenu;
 
 export interface DataTableFilter {
   id: string;
   label: string;
-  type: "select" | "multi-select" | "menu";
-  options?: DataTableFilterOption[];
-  menu?: DataTableFilterMenuNode[];
-  searchable?: boolean;
-  placeholder?: string;
-  group?: string;
-  defaultValue?: string | string[];
+  options: DataTableFilterOption[];
+  defaultValue?: string;
+  /**
+   * "select" (single value) or "multi-select" (checkboxes). Defaults to "select".
+   */
+  type?: "select" | "multi-select";
+  /**
+   * Available operators for this filter, e.g. ["is", "is not", "includes"].
+   * Defaults to ["is"].
+   */
+  operators?: string[];
+  /**
+   * When true, filter values render with avatars (people fields like assignee).
+   */
+  people?: boolean;
 }
 
 export interface DataTableProps<T extends RowData> {
@@ -102,7 +92,7 @@ export interface DataTableProps<T extends RowData> {
 
   pageSize?: number;
 
-  initialFilters?: Record<string, unknown>;
+  initialFilterConditions?: DataTableFilterCondition[];
 
   initialSorting?: SortingState;
 
@@ -122,7 +112,7 @@ export interface DataTableProps<T extends RowData> {
 
   /**
    * Optional URL for an "Add" action. When provided, a link button (+) is
-   * rendered in the toolbar that navigates to this URL on click.
+   rendered in the toolbar that navigates to this URL on click.
    */
   addUrl?: string;
 

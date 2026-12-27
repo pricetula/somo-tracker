@@ -43,8 +43,8 @@ const mockUrlState = {
   setSearch: vi.fn(),
   sorting: [],
   setSorting: vi.fn(),
-  filters: {},
-  setFilters: vi.fn(),
+  filterConditions: [],
+  setFilterConditions: vi.fn(),
 };
 
 const mockQueryClient = {
@@ -105,7 +105,7 @@ describe("useDataTable", () => {
     mockOnDelete.mockReset();
     mockUrlState.setSearch.mockClear();
     mockUrlState.setSorting.mockClear();
-    mockUrlState.setFilters.mockClear();
+    mockUrlState.setFilterConditions.mockClear();
     mockQueryClient.cancelQueries.mockClear();
     mockQueryClient.getQueryData.mockClear();
     mockQueryClient.setQueryData.mockClear();

@@ -4,9 +4,8 @@ export const inviteFilters: DataTableFilter[] = [
   {
     id: "status",
     label: "Status",
-    type: "multi-select",
-    placeholder: "All statuses",
     options: [
+      { label: "All", value: "" },
       { label: "Pending", value: "pending" },
       { label: "Accepted", value: "accepted" },
       { label: "Rescinded", value: "rescinded" },

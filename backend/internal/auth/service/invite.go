@@ -33,11 +33,11 @@ type InviteEmailSender interface {
 
 // InviteService handles school invite business logic.
 type InviteService struct {
-	store            store.StoreInterface
-	cfg              *config.Config
-	log              *logger.Logger
-	getSchoolStatus  GetSchoolStatusFunc
-	redisClient      *redis.Client
+	store             store.StoreInterface
+	cfg               *config.Config
+	log               *logger.Logger
+	getSchoolStatus   GetSchoolStatusFunc
+	redisClient       *redis.Client
 	inviteEmailSender InviteEmailSender
 }
 
@@ -66,14 +66,18 @@ func (s *InviteService) WithInviteEmailSender(sender InviteEmailSender) *InviteS
 
 // CreateInviteRequest is the input for creating a school invite.
 type CreateInviteRequest struct {
-	Email string `json:"email" validate:"required,email,max=254"`
-	Role  string `json:"role" validate:"required,oneof=guardian teacher admin owner"`
+	Email     string `json:"email" validate:"required,email,max=254"`
+	FirstName string `json:"first_name" validate:"omitempty,max=255"`
+	LastName  string `json:"last_name"  validate:"omitempty,max=255"`
+	Role      string `json:"role" validate:"required,oneof=guardian teacher admin owner"`
 }
 
 // CreateInviteResponse is the response for creating a school invite.
 type CreateInviteResponse struct {
 	ID        string    `json:"id"`
 	Email     string    `json:"email"`
+	FirstName string    `json:"first_name"`
+	LastName  string    `json:"last_name"`
 	Role      string    `json:"role"`
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expires_at"`
@@ -94,31 +98,34 @@ type AcceptInviteResponse struct {
 
 // ListInvitesRequest is the input for listing school invites.
 type ListInvitesRequest struct {
-	Limit   int    `validate:"min=1,max=1000"`
-	Cursor  string `validate:"omitempty"` // base64-encoded cursor: created_at|id
-	Search  string `validate:"omitempty,max=254"`
-	Status  string `validate:"omitempty,oneof=pending accepted rescinded expired"`
-	Sort    string `validate:"omitempty,oneof=created_at"`
-	Order   string `validate:"omitempty,oneof=asc desc"`
+	Limit  int    `validate:"min=1,max=1000"`
+	Cursor string `validate:"omitempty"` // base64-encoded cursor: created_at|id
+	Search string `validate:"omitempty,max=254"`
+	Status string `validate:"omitempty,oneof=pending accepted rescinded expired"`
+	Sort   string `validate:"omitempty,oneof=created_at"`
+	Order  string `validate:"omitempty,oneof=asc desc"`
 }
 
 // ListInvitesResponse is the response for listing school invites.
 type ListInvitesResponse struct {
-	Data      []ListInviteItem `json:"data"`
-	NextCursor string          `json:"next_cursor"`
-	HasMore   bool            `json:"has_more"`
+	Data       []ListInviteItem `json:"data"`
+	NextCursor string           `json:"next_cursor"`
+	HasMore    bool             `json:"has_more"`
 }
 
 // ListInviteItem is a single invite record in the list response.
 type ListInviteItem struct {
-	ID           string     `json:"id"`
-	Email        string     `json:"email"`
-	Role         string     `json:"role"`
-	Status       string     `json:"status"`
-	InvitedBy    string     `json:"invited_by"`
-	ExpiresAt    *time.Time `json:"expires_at"`
-	AcceptedAt   *time.Time `json:"accepted_at"`
-	CreatedAt    time.Time  `json:"created_at"`
+	ID            string     `json:"id"`
+	Email         string     `json:"email"`
+	FirstName     string     `json:"first_name"`
+	LastName      string     `json:"last_name"`
+	Role          string     `json:"role"`
+	Status        string     `json:"status"`
+	InvitedBy     string     `json:"invited_by"`
+	InvitedByName string     `json:"invited_by_name"`
+	ExpiresAt     *time.Time `json:"expires_at"`
+	AcceptedAt    *time.Time `json:"accepted_at"`
+	CreatedAt     time.Time  `json:"created_at"`
 }
 
 // CreateInvite creates a pending school invite scoped to the given school.
@@ -166,6 +173,10 @@ func (s *InviteService) CreateInvite(ctx context.Context, inviterID, schoolID uu
 		}
 	}
 
+	// Normalize optional name details
+	firstName := strings.TrimSpace(req.FirstName)
+	lastName := strings.TrimSpace(req.LastName)
+
 	// Generate a secure random token
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
@@ -175,7 +186,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, inviterID, schoolID uu
 
 	expiresAt := time.Now().Add(InviteTTL)
 
-	invite, err := s.store.CreateSchoolInvite(ctx, inviter.OrganizationID, schoolID, inviterID, normalizedEmail, requestedRole.String(), token, expiresAt)
+	invite, err := s.store.CreateSchoolInvite(ctx, inviter.OrganizationID, schoolID, inviterID, normalizedEmail, firstName, lastName, requestedRole.String(), token, expiresAt)
 	if err != nil {
 		return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "create invite", err)
 	}
@@ -193,6 +204,8 @@ func (s *InviteService) CreateInvite(ctx context.Context, inviterID, schoolID uu
 	return &CreateInviteResponse{
 		ID:        invite.ID.String(),
 		Email:     invite.Email,
+		FirstName: invite.FirstName.String,
+		LastName:  invite.LastName.String,
 		Role:      invite.Role,
 		Token:     invite.Token,
 		ExpiresAt: invite.ExpiresAt,
@@ -280,14 +293,17 @@ func (s *InviteService) ListInvites(ctx context.Context, schoolID uuid.UUID, req
 			acceptedAt = &t
 		}
 		items[i] = ListInviteItem{
-			ID:         inv.ID.String(),
-			Email:      inv.Email,
-			Role:       inv.Role,
-			Status:     string(inv.Status),
-			InvitedBy:  inv.InvitedBy.String(),
-			ExpiresAt:  &inv.ExpiresAt,
-			AcceptedAt: acceptedAt,
-			CreatedAt:  inv.CreatedAt,
+			ID:            inv.ID.String(),
+			Email:         inv.Email,
+			FirstName:     inv.FirstName.String,
+			LastName:      inv.LastName.String,
+			Role:          inv.Role,
+			Status:        string(inv.Status),
+			InvitedBy:     inv.InvitedBy.String(),
+			InvitedByName: inv.InvitedByName.String,
+			ExpiresAt:     &inv.ExpiresAt,
+			AcceptedAt:    acceptedAt,
+			CreatedAt:     inv.CreatedAt,
 		}
 	}
 
@@ -320,12 +336,14 @@ type ResendInviteRequest struct {
 
 // ResendInviteResponse is the response for re-sending a school invite.
 type ResendInviteResponse struct {
-	ID         string     `json:"id"`
-	Email      string     `json:"email"`
-	Role       string     `json:"role"`
-	Status     string     `json:"status"`
-	Token      string     `json:"token"`
-	ExpiresAt  *time.Time `json:"expires_at"`
+	ID        string     `json:"id"`
+	Email     string     `json:"email"`
+	FirstName string     `json:"first_name"`
+	LastName  string     `json:"last_name"`
+	Role      string     `json:"role"`
+	Status    string     `json:"status"`
+	Token     string     `json:"token"`
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
 // ResendInvite regenerates the token, resets expires_at, sets status to
@@ -399,6 +417,8 @@ func (s *InviteService) ResendInvite(ctx context.Context, inviterID, inviteID uu
 	return &ResendInviteResponse{
 		ID:        updatedInvite.ID.String(),
 		Email:     updatedInvite.Email,
+		FirstName: updatedInvite.FirstName.String,
+		LastName:  updatedInvite.LastName.String,
 		Role:      updatedInvite.Role,
 		Status:    string(updatedInvite.Status),
 		Token:     updatedInvite.Token,
@@ -477,6 +497,17 @@ func (s *InviteService) AcceptInvite(ctx context.Context, userID uuid.UUID, req 
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
 		return nil, apperr.New(apperr.INVALID_REQUEST, "invite was already accepted")
+	}
+
+	// If the invite carried name details, persist the invitee's display name
+	// on the users table so their name is set when they accept the invitation.
+	if invite.FirstName.Valid || invite.LastName.Valid {
+		name := strings.TrimSpace(strings.Join([]string{invite.FirstName.String, invite.LastName.String}, " "))
+		if name != "" {
+			if err := txStore.UpdateUser(ctx, userID, name); err != nil {
+				return nil, apperr.Wrap(apperr.INTERNAL_ERROR, "set user name", err)
+			}
+		}
 	}
 
 	if tx != nil {

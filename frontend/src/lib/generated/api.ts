@@ -6782,13 +6782,17 @@ export interface components {
         };
         "handler.CreateInviteRequest": {
             email: string;
+            first_name?: string;
+            last_name?: string;
             /** @enum {string} */
             role: "guardian" | "teacher" | "admin" | "owner";
         };
         "handler.CreateInviteResponse": {
             email?: string;
             expires_at?: string;
+            first_name?: string;
             id?: string;
+            last_name?: string;
             role?: string;
             status?: string;
             token?: string;
@@ -7192,8 +7196,11 @@ export interface components {
             created_at?: string;
             email?: string;
             expires_at?: string;
+            first_name?: string;
             id?: string;
             invited_by?: string;
+            invited_by_name?: string;
+            last_name?: string;
             role?: string;
             status?: string;
         };
@@ -7242,7 +7249,9 @@ export interface components {
         "service.ResendInviteResponse": {
             email?: string;
             expires_at?: string;
+            first_name?: string;
             id?: string;
+            last_name?: string;
             role?: string;
             status?: string;
             token?: string;

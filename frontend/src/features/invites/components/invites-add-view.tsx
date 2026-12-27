@@ -78,6 +78,36 @@ export default function InvitesAddView({
         </div>
 
         <div className="space-y-2">
+          <Label htmlFor="invite_first_name">First name</Label>
+          <Input
+            id="invite_first_name"
+            placeholder="Jane"
+            {...form.register("first_name")}
+            disabled={createInvite.isPending}
+          />
+          {form.formState.errors.first_name && (
+            <p className="text-sm text-destructive">
+              {form.formState.errors.first_name.message}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="invite_last_name">Last name</Label>
+          <Input
+            id="invite_last_name"
+            placeholder="Teacher"
+            {...form.register("last_name")}
+            disabled={createInvite.isPending}
+          />
+          {form.formState.errors.last_name && (
+            <p className="text-sm text-destructive">
+              {form.formState.errors.last_name.message}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
           <Label htmlFor="invite_role">Role</Label>
           <select
             id="invite_role"

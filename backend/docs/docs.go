@@ -5570,6 +5570,14 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 254
                 },
+                "first_name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "last_name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
                 "role": {
                     "type": "string",
                     "enum": [
@@ -5590,7 +5598,13 @@ const docTemplate = `{
                 "expires_at": {
                     "type": "string"
                 },
+                "first_name": {
+                    "type": "string"
+                },
                 "id": {
+                    "type": "string"
+                },
+                "last_name": {
                     "type": "string"
                 },
                 "role": {
@@ -6926,10 +6940,19 @@ const docTemplate = `{
                 "expires_at": {
                     "type": "string"
                 },
+                "first_name": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
                 "invited_by": {
+                    "type": "string"
+                },
+                "invited_by_name": {
+                    "type": "string"
+                },
+                "last_name": {
                     "type": "string"
                 },
                 "role": {
@@ -7086,7 +7109,13 @@ const docTemplate = `{
                 "expires_at": {
                     "type": "string"
                 },
+                "first_name": {
+                    "type": "string"
+                },
                 "id": {
+                    "type": "string"
+                },
+                "last_name": {
                     "type": "string"
                 },
                 "role": {

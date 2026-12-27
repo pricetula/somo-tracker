@@ -9,7 +9,7 @@ export PATH := $(PATH):$(shell go env GOPATH)/bin:/opt/homebrew/bin
 	test test-backend test-frontend test-marketing test-coverage test-integration \
 	generate generate-sqlc generate-swag generate-frontend-types \
 	compliance lint vet fmt typecheck typecheck-marketing \
-	docker-build docker-up docker-down docker-logs docker-ps \
+	docker-build docker-up docker-down docker-logs docker-ps docker-prune \
 	db-migrate-up db-migrate-down db-migrate-create db-seed \
 	clean clean-all
 
@@ -49,11 +49,12 @@ help:
 	@echo "  make typecheck     - Run TypeScript typecheck (frontend)"
 	@echo ""
 	@echo "Docker:"
-	@echo "  make docker-build  - Build docker images"
-	@echo "  make docker-up     - Start docker stack (detached)"
-	@echo "  make docker-down   - Stop docker stack (with volumes)"
-	@echo "  make docker-logs   - Follow docker logs"
-	@echo "  make docker-ps     - Show docker containers"
+	@echo "  make docker-build   - Build docker images"
+	@echo "  make docker-up      - Start docker stack (detached)"
+	@echo "  make docker-down    - Stop docker stack (with volumes)"
+	@echo "  make docker-prune   - Prune all Docker artifacts (images, cache, volumes, networks)"
+	@echo "  make docker-logs    - Follow docker logs"
+	@echo "  make docker-ps      - Show docker containers"
 	@echo ""
 	@echo "Database:"
 	@echo "  make db-migrate-up      - Run migrations up"
@@ -62,8 +63,8 @@ help:
 	@echo "  make db-seed            - Seed development data"
 	@echo ""
 	@echo "Clean:"
-	@echo "  make clean      - Clean build artifacts"
-	@echo "  make clean-all  - Clean everything including node_modules, docker volumes"
+	@echo "  make clean      - Clean build artifacts + stop containers"
+	@echo "  make clean-all  - Clean everything: build artifacts, node_modules, Docker images, build cache, volumes"
 
 # =============================================================================
 # Development
@@ -280,11 +281,17 @@ db-seed:
 # =============================================================================
 
 clean:
-	rm -rf backend/bin backend/coverage.out backend/coverage.html
-	rm -rf frontend/.next
-	docker compose down
+	rm -rf backend/bin backend/tmp backend/coverage.out backend/coverage.html
+	rm -rf frontend/.next frontend/node_modules
+	docker compose down --remove-orphans 2>/dev/null || true
 
-clean-all: clean
-	rm -rf frontend/node_modules
-	docker compose down -v
-	docker system prune -f
+docker-prune:
+	docker compose down -v --remove-orphans 2>/dev/null || true
+	docker builder prune -af
+	docker container prune -f
+	docker image prune -af
+	docker network prune -f
+	docker system prune -f --volumes
+
+clean-all: clean docker-prune
+	rm -rf backend/bin backend/tmp frontend/.next frontend/node_modules

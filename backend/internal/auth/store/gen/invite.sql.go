@@ -24,37 +24,59 @@ func (q *Queries) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Res
 }
 
 const createSchoolInvite = `-- name: CreateSchoolInvite :one
-INSERT INTO school_invites (organization_id, school_id, email, invited_by, role, token, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+INSERT INTO school_invites (organization_id, school_id, email, first_name, last_name, invited_by, role, token, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, organization_id, school_id, email, first_name, last_name, invited_by, role, token, status, expires_at, accepted_at, created_at
 `
 
 type CreateSchoolInviteParams struct {
 	OrganizationID uuid.UUID
 	SchoolID       uuid.UUID
 	Email          string
+	FirstName      sql.NullString
+	LastName       sql.NullString
 	InvitedBy      uuid.UUID
 	Role           string
 	Token          string
 	ExpiresAt      time.Time
 }
 
-func (q *Queries) CreateSchoolInvite(ctx context.Context, arg CreateSchoolInviteParams) (SchoolInvite, error) {
+type CreateSchoolInviteRow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	SchoolID       uuid.UUID
+	Email          string
+	FirstName      sql.NullString
+	LastName       sql.NullString
+	InvitedBy      uuid.UUID
+	Role           string
+	Token          string
+	Status         InviteStatus
+	ExpiresAt      time.Time
+	AcceptedAt     sql.NullTime
+	CreatedAt      time.Time
+}
+
+func (q *Queries) CreateSchoolInvite(ctx context.Context, arg CreateSchoolInviteParams) (CreateSchoolInviteRow, error) {
 	row := q.db.QueryRowContext(ctx, createSchoolInvite,
 		arg.OrganizationID,
 		arg.SchoolID,
 		arg.Email,
+		arg.FirstName,
+		arg.LastName,
 		arg.InvitedBy,
 		arg.Role,
 		arg.Token,
 		arg.ExpiresAt,
 	)
-	var i SchoolInvite
+	var i CreateSchoolInviteRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrganizationID,
 		&i.SchoolID,
 		&i.Email,
+		&i.FirstName,
+		&i.LastName,
 		&i.InvitedBy,
 		&i.Role,
 		&i.Token,
@@ -97,19 +119,37 @@ func (q *Queries) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) 
 }
 
 const getSchoolInviteByID = `-- name: GetSchoolInviteByID :one
-SELECT id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+SELECT id, organization_id, school_id, email, first_name, last_name, invited_by, role, token, status, expires_at, accepted_at, created_at
 FROM school_invites
 WHERE id = $1
 `
 
-func (q *Queries) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (SchoolInvite, error) {
+type GetSchoolInviteByIDRow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	SchoolID       uuid.UUID
+	Email          string
+	FirstName      sql.NullString
+	LastName       sql.NullString
+	InvitedBy      uuid.UUID
+	Role           string
+	Token          string
+	Status         InviteStatus
+	ExpiresAt      time.Time
+	AcceptedAt     sql.NullTime
+	CreatedAt      time.Time
+}
+
+func (q *Queries) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (GetSchoolInviteByIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getSchoolInviteByID, id)
-	var i SchoolInvite
+	var i GetSchoolInviteByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrganizationID,
 		&i.SchoolID,
 		&i.Email,
+		&i.FirstName,
+		&i.LastName,
 		&i.InvitedBy,
 		&i.Role,
 		&i.Token,
@@ -122,19 +162,37 @@ func (q *Queries) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (School
 }
 
 const getSchoolInviteByToken = `-- name: GetSchoolInviteByToken :one
-SELECT id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+SELECT id, organization_id, school_id, email, first_name, last_name, invited_by, role, token, status, expires_at, accepted_at, created_at
 FROM school_invites
 WHERE token = $1 AND status = 'pending'
 `
 
-func (q *Queries) GetSchoolInviteByToken(ctx context.Context, token string) (SchoolInvite, error) {
+type GetSchoolInviteByTokenRow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	SchoolID       uuid.UUID
+	Email          string
+	FirstName      sql.NullString
+	LastName       sql.NullString
+	InvitedBy      uuid.UUID
+	Role           string
+	Token          string
+	Status         InviteStatus
+	ExpiresAt      time.Time
+	AcceptedAt     sql.NullTime
+	CreatedAt      time.Time
+}
+
+func (q *Queries) GetSchoolInviteByToken(ctx context.Context, token string) (GetSchoolInviteByTokenRow, error) {
 	row := q.db.QueryRowContext(ctx, getSchoolInviteByToken, token)
-	var i SchoolInvite
+	var i GetSchoolInviteByTokenRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrganizationID,
 		&i.SchoolID,
 		&i.Email,
+		&i.FirstName,
+		&i.LastName,
 		&i.InvitedBy,
 		&i.Role,
 		&i.Token,
@@ -147,13 +205,17 @@ func (q *Queries) GetSchoolInviteByToken(ctx context.Context, token string) (Sch
 }
 
 const listSchoolInvites = `-- name: ListSchoolInvites :many
-SELECT id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
-FROM school_invites
-WHERE school_id = $1
-  AND ($2::text = '' OR status = $2::invite_status)
-  AND ($3::text = '' OR email ILIKE '%' || $3::text || '%')
-  AND ($4::timestamptz = '0001-01-01T00:00:00Z' OR (created_at, id) < ($4::timestamptz, $5::uuid))
-ORDER BY created_at DESC, id DESC
+SELECT
+    i.id, i.organization_id, i.school_id, i.email, i.first_name, i.last_name,
+    i.invited_by, i.role, i.token, i.status, i.expires_at, i.accepted_at, i.created_at,
+    u.name AS invited_by_name
+FROM school_invites i
+LEFT JOIN users u ON u.id = i.invited_by
+WHERE i.school_id = $1
+  AND ($2::text = '' OR i.status = $2::invite_status)
+  AND ($3::text = '' OR i.email ILIKE '%' || $3::text || '%')
+  AND ($4::timestamptz = '0001-01-01T00:00:00Z' OR (i.created_at, i.id) < ($4::timestamptz, $5::uuid))
+ORDER BY i.created_at DESC, i.id DESC
 LIMIT $6
 `
 
@@ -166,7 +228,24 @@ type ListSchoolInvitesParams struct {
 	Limit    int32
 }
 
-func (q *Queries) ListSchoolInvites(ctx context.Context, arg ListSchoolInvitesParams) ([]SchoolInvite, error) {
+type ListSchoolInvitesRow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	SchoolID       uuid.UUID
+	Email          string
+	FirstName      sql.NullString
+	LastName       sql.NullString
+	InvitedBy      uuid.UUID
+	Role           string
+	Token          string
+	Status         InviteStatus
+	ExpiresAt      time.Time
+	AcceptedAt     sql.NullTime
+	CreatedAt      time.Time
+	InvitedByName  sql.NullString
+}
+
+func (q *Queries) ListSchoolInvites(ctx context.Context, arg ListSchoolInvitesParams) ([]ListSchoolInvitesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSchoolInvites,
 		arg.SchoolID,
 		arg.Column2,
@@ -179,14 +258,16 @@ func (q *Queries) ListSchoolInvites(ctx context.Context, arg ListSchoolInvitesPa
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SchoolInvite
+	var items []ListSchoolInvitesRow
 	for rows.Next() {
-		var i SchoolInvite
+		var i ListSchoolInvitesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.OrganizationID,
 			&i.SchoolID,
 			&i.Email,
+			&i.FirstName,
+			&i.LastName,
 			&i.InvitedBy,
 			&i.Role,
 			&i.Token,
@@ -194,6 +275,7 @@ func (q *Queries) ListSchoolInvites(ctx context.Context, arg ListSchoolInvitesPa
 			&i.ExpiresAt,
 			&i.AcceptedAt,
 			&i.CreatedAt,
+			&i.InvitedByName,
 		); err != nil {
 			return nil, err
 		}
@@ -223,7 +305,7 @@ const resendSchoolInvite = `-- name: ResendSchoolInvite :one
 UPDATE school_invites
 SET token = $2, expires_at = $3, status = 'pending'
 WHERE id = $1 AND status IN ('pending', 'expired')
-RETURNING id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+RETURNING id, organization_id, school_id, email, first_name, last_name, invited_by, role, token, status, expires_at, accepted_at, created_at
 `
 
 type ResendSchoolInviteParams struct {
@@ -232,14 +314,32 @@ type ResendSchoolInviteParams struct {
 	ExpiresAt time.Time
 }
 
-func (q *Queries) ResendSchoolInvite(ctx context.Context, arg ResendSchoolInviteParams) (SchoolInvite, error) {
+type ResendSchoolInviteRow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	SchoolID       uuid.UUID
+	Email          string
+	FirstName      sql.NullString
+	LastName       sql.NullString
+	InvitedBy      uuid.UUID
+	Role           string
+	Token          string
+	Status         InviteStatus
+	ExpiresAt      time.Time
+	AcceptedAt     sql.NullTime
+	CreatedAt      time.Time
+}
+
+func (q *Queries) ResendSchoolInvite(ctx context.Context, arg ResendSchoolInviteParams) (ResendSchoolInviteRow, error) {
 	row := q.db.QueryRowContext(ctx, resendSchoolInvite, arg.ID, arg.Token, arg.ExpiresAt)
-	var i SchoolInvite
+	var i ResendSchoolInviteRow
 	err := row.Scan(
 		&i.ID,
 		&i.OrganizationID,
 		&i.SchoolID,
 		&i.Email,
+		&i.FirstName,
+		&i.LastName,
 		&i.InvitedBy,
 		&i.Role,
 		&i.Token,

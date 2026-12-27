@@ -228,8 +228,8 @@ func (m *mockStore) CreateAccountRecoveryAuditLog(ctx context.Context, userID, a
 	return args.Error(0)
 }
 
-func (m *mockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
-	args := m.Called(ctx, orgID, schoolID, invitedBy, email, role, token, expiresAt)
+func (m *mockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, firstName, lastName, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, orgID, schoolID, invitedBy, email, firstName, lastName, role, token, expiresAt)
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
 }
 
@@ -258,12 +258,12 @@ func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.R
 	return args.Get(0).(sql.Result), args.Error(1)
 }
 
-func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.ListSchoolInvitesRow, error) {
 	args := m.Called(ctx, schoolID, status, search, cursorCreatedAt, cursorID, limit)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).([]storegen.SchoolInvite), args.Error(1)
+	return args.Get(0).([]storegen.ListSchoolInvitesRow), args.Error(1)
 }
 
 func (m *mockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
@@ -280,14 +280,6 @@ func (m *mockStore) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, 
 		return storegen.SchoolInvite{}, args.Error(1)
 	}
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
-}
-
-func (m *mockStore) ListUsers(ctx context.Context, params store.ListUsersParams) ([]storegen.User, string, error) {
-	args := m.Called(ctx, params)
-	if args.Get(0) == nil {
-		return nil, "", args.Error(1)
-	}
-	return args.Get(0).([]storegen.User), args.Get(1).(string), args.Error(2)
 }
 
 // mockSchoolsSvc implements schoolsSvc.ServiceInterface for service tests.
@@ -1065,5 +1057,3 @@ func TestOnboard_StoreError(t *testing.T) {
 
 	store.AssertExpectations(t)
 }
-
-

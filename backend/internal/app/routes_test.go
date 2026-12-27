@@ -12,8 +12,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	assessmentsHdl "somotracker/internal/assessments/handler"
+	assessmentsSvc "somotracker/internal/assessments/service"
+	attendanceHdl "somotracker/internal/attendance/handler"
+	attendanceSvc "somotracker/internal/attendance/service"
 	authHandler "somotracker/internal/auth/handler"
+	classesHdl "somotracker/internal/classes/handler"
+	classesSvc "somotracker/internal/classes/service"
 	countriesHdl "somotracker/internal/countries/handler"
+	guardiansHdl "somotracker/internal/guardians/handler"
+	guardiansSvc "somotracker/internal/guardians/service"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/health"
 	"somotracker/internal/platform/httpserver"
@@ -21,9 +29,20 @@ import (
 	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/versioning"
 	schoolsHdl "somotracker/internal/schools/handler"
+	subjectsHdl "somotracker/internal/subjects/handler"
+	studentsHdl "somotracker/internal/students/handler"
+	studentsSvc "somotracker/internal/students/service"
 	systemsHdl "somotracker/internal/systems/handler"
+	teachersHdl "somotracker/internal/teachers/handler"
+	teachersSvc "somotracker/internal/teachers/service"
 	termsHdl "somotracker/internal/terms/handler"
 	termsSvc "somotracker/internal/terms/service"
+	timetableHdl "somotracker/internal/timetable/handler"
+	timetableSvc "somotracker/internal/timetable/service"
+	adminsHdl "somotracker/internal/admins/handler"
+	adminsSvc "somotracker/internal/admins/service"
+	ownersHdl "somotracker/internal/owners/handler"
+	ownersSvc "somotracker/internal/owners/service"
 	yearsHdl "somotracker/internal/years/handler"
 	yearsSvc "somotracker/internal/years/service"
 )
@@ -117,12 +136,35 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 	termsHdlInst := termsHdl.New(termsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
 	yearsSvcInst := yearsSvc.New(nil, cfg, log)
 	yearsHdlInst := yearsHdl.New(yearsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	studentsSvcInst := studentsSvc.New(nil, cfg, log)
+	studentsHdlInst := studentsHdl.New(studentsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	classesSvcInst := classesSvc.New(nil, cfg, log)
+	classesHdlInst := classesHdl.New(classesSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	teachersSvcInst := teachersSvc.New(nil, cfg, log)
+	teachersHdlInst := teachersHdl.New(teachersSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	guardiansSvcInst := guardiansSvc.New(nil, cfg, log)
+	guardiansHdlInst := guardiansHdl.New(guardiansSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	adminsSvcInst := adminsSvc.New(nil, cfg, log)
+	adminsHdlInst := adminsHdl.New(adminsSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	ownersSvcInst := ownersSvc.New(nil, cfg, log)
+	ownersHdlInst := ownersHdl.New(ownersSvcInst, nil, cfg, log, rbac.MiddlewareConfig{})
+	subjectsHdlInst := subjectsHdl.New(nil, nil, cfg, log, rbac.MiddlewareConfig{})
+	timetableSvcInst := timetableSvc.New(nil, cfg, log)
+	timetableHdlInst := timetableHdl.New(timetableSvcInst, cfg, log, rbac.MiddlewareConfig{})
+	assessmentsSvcInst := assessmentsSvc.New(nil, cfg, log)
+	assessmentsHdlInst := assessmentsHdl.New(assessmentsSvcInst, cfg, log, rbac.MiddlewareConfig{})
+	attendanceSvcInst := attendanceSvc.New(nil, cfg, log)
+	attendanceHdlInst := attendanceHdl.New(attendanceSvcInst, cfg, log, rbac.MiddlewareConfig{})
 	healthHdl := health.New(nil, nil)
 
 	app := httpserver.New(cfg, log).App()
 	(&App{
 		cfg:                  cfg,
 		log:                  log,
+		assessmentsSvc:       assessmentsSvcInst,
+		assessmentsHdl:       assessmentsHdlInst,
+		attendanceSvc:        attendanceSvcInst,
+		attendanceHdl:        attendanceHdlInst,
 		authHdl:              authHdl,
 		inviteHdl:            inviteHdl,
 		countriesHdl:         countriesHdlInst,
@@ -130,6 +172,20 @@ func registeredRoutes(t *testing.T) map[string]struct{} {
 		systemsHdl:           systemsHdlInst,
 		termsHdl:             termsHdlInst,
 		yearsHdl:             yearsHdlInst,
+		studentsSvc:          studentsSvcInst,
+		studentsHdl:          studentsHdlInst,
+		classesSvc:           classesSvcInst,
+		classesHdl:           classesHdlInst,
+		teachersSvc:          teachersSvcInst,
+		teachersHdl:          teachersHdlInst,
+		guardiansSvc:         guardiansSvcInst,
+		guardiansHdl:         guardiansHdlInst,
+		adminsSvc:            adminsSvcInst,
+		adminsHdl:            adminsHdlInst,
+		ownersSvc:            ownersSvcInst,
+		ownersHdl:            ownersHdlInst,
+	subjectsHdl:          subjectsHdlInst,
+	timetableHdl:         timetableHdlInst,
 		healthHdl:            healthHdl,
 		versioningMiddleware: versioning.NewDeprecationMiddleware(versioning.NewRegistry()),
 	}).registerRoutes(app)

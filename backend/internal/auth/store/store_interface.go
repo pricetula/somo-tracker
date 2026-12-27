@@ -56,10 +56,6 @@ type StoreInterface interface {
 	// GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
 	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error)
 
-	// ListUsers returns a page of users with optional search, status, and role filters.
-	// The second return value is the next cursor for pagination (empty if no more pages).
-	ListUsers(ctx context.Context, params ListUsersParams) ([]storegen.User, string, error)
-
 	// FindExpiredTempSessions returns organizations that were JIT-provisioned
 	// (name like 'org-%') with an expired temporary session and no completed
 	// onboarding (no user_school membership).
@@ -72,7 +68,9 @@ type StoreInterface interface {
 	CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error
 
 	// School invite management
-	CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
+	// firstName and lastName are the invitee's optional name details, applied
+	// to the users table when the invite is accepted.
+	CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, firstName, lastName, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error)
 	GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error)
 	// GetPendingSchoolInviteByEmail retrieves a pending school invite by email address.
 	GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error)
@@ -83,7 +81,7 @@ type StoreInterface interface {
 	AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error)
 	// ListSchoolInvites returns a page of invites for a school with cursor-based
 	// pagination. limit+1 rows are fetched so the caller can detect has_more.
-	ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error)
+	ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.ListSchoolInvitesRow, error)
 	// ExpireSchoolInvites transitions pending invites whose expires_at has passed
 	// to 'expired' status. Returns the IDs of expired invites.
 	ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error)

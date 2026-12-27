@@ -29,6 +29,34 @@ definitions:
     required:
     - token
     type: object
+  handler.BulkDeleteRequest:
+    properties:
+      student_ids:
+        items:
+          type: string
+        maxItems: 100
+        minItems: 1
+        type: array
+    required:
+    - student_ids
+    type: object
+  handler.BulkEnrollRequest:
+    properties:
+      academic_year_id:
+        type: string
+      class_id:
+        type: string
+      student_ids:
+        items:
+          type: string
+        maxItems: 100
+        minItems: 1
+        type: array
+    required:
+    - academic_year_id
+    - class_id
+    - student_ids
+    type: object
   handler.ChallengeRequest:
     properties:
       action:
@@ -70,9 +98,15 @@ definitions:
       email:
         maxLength: 254
         type: string
+      first_name:
+        maxLength: 255
+        type: string
+      last_name:
+        maxLength: 255
+        type: string
       role:
         enum:
-        - viewer
+        - guardian
         - teacher
         - admin
         - owner
@@ -87,7 +121,11 @@ definitions:
         type: string
       expires_at:
         type: string
+      first_name:
+        type: string
       id:
+        type: string
+      last_name:
         type: string
       role:
         type: string
@@ -95,6 +133,22 @@ definitions:
         type: string
       token:
         type: string
+    type: object
+  handler.CreateStudentRequest:
+    properties:
+      admission_number:
+        maxLength: 50
+        minLength: 1
+        type: string
+      date_of_birth:
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+    required:
+    - admission_number
+    - full_name
     type: object
   handler.OnboardRequest:
     properties:
@@ -178,6 +232,29 @@ definitions:
       ok:
         type: boolean
     type: object
+  handler.SchoolSubjectWithLevelResponse:
+    properties:
+      code:
+        type: string
+      created_at:
+        type: string
+      education_level_id:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_compulsory:
+        type: boolean
+      level_name:
+        type: string
+      level_sort_order:
+        type: integer
+      name:
+        type: string
+      school_id:
+        type: string
+    type: object
   handler.SessionResponse:
     properties:
       active_school_id:
@@ -191,33 +268,38 @@ definitions:
       session_type:
         type: string
     type: object
-  handler.UserListItem:
+  handler.SystemSubjectListResponse:
     properties:
+      subjects:
+        items:
+          $ref: '#/definitions/handler.SystemSubjectResponse'
+        type: array
+    type: object
+  handler.SystemSubjectResponse:
+    properties:
+      code:
+        type: string
       created_at:
         type: string
-      email:
-        type: string
-      email_verified:
-        type: boolean
       id:
         type: string
+      is_compulsory_default:
+        type: boolean
+      level_name:
+        type: string
+      level_sort_order:
+        type: integer
       name:
         type: string
-      status:
-        type: string
     type: object
-  handler.UserListResponse:
+  handler.UpdateStudentRequest:
     properties:
-      has_more:
-        type: boolean
-      next_cursor:
+      date_of_birth:
         type: string
-      ok:
-        type: boolean
-      users:
-        items:
-          $ref: '#/definitions/handler.UserListItem'
-        type: array
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
     type: object
   handler.UserResponse:
     properties:
@@ -296,6 +378,190 @@ definitions:
       school_id:
         type: string
     type: object
+  service.AdminListResponse:
+    properties:
+      admins:
+        items:
+          $ref: '#/definitions/service.AdminResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  service.AdminResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      email_verified:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      role:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.AssessmentListResponse:
+    properties:
+      assessments:
+        items:
+          $ref: '#/definitions/service.AssessmentResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  service.AssessmentResponse:
+    properties:
+      academic_term_id:
+        type: string
+      assessment_type_id:
+        type: string
+      class_id:
+        type: string
+      created_at:
+        type: string
+      created_by_teacher_id:
+        type: string
+      date_assessed:
+        type: string
+      id:
+        type: string
+      max_score:
+        type: string
+      school_id:
+        type: string
+      subject_id:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.AssessmentResultListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      results:
+        items:
+          $ref: '#/definitions/service.AssessmentResultResponse'
+        type: array
+    type: object
+  service.AssessmentResultResponse:
+    properties:
+      assessment_id:
+        type: string
+      entered_at:
+        type: string
+      entered_by_teacher_id:
+        type: string
+      grade:
+        type: string
+      id:
+        type: string
+      school_id:
+        type: string
+      score:
+        type: string
+      student_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.AttendanceListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      records:
+        items:
+          $ref: '#/definitions/service.AttendanceResponse'
+        type: array
+    type: object
+  service.AttendanceResponse:
+    properties:
+      academic_year_id:
+        type: string
+      attendance_date:
+        type: string
+      class_id:
+        type: string
+      id:
+        type: string
+      recorded_at:
+        type: string
+      recorded_by_teacher_id:
+        type: string
+      school_id:
+        type: string
+      status:
+        type: string
+      student_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.BulkDeleteResponse:
+    properties:
+      deleted_ids:
+        items:
+          type: string
+        type: array
+      failed:
+        items:
+          $ref: '#/definitions/service.BulkOperationError'
+        type: array
+    type: object
+  service.BulkEnrollResponse:
+    properties:
+      enrolled_ids:
+        items:
+          type: string
+        type: array
+      failed:
+        items:
+          $ref: '#/definitions/service.BulkOperationError'
+        type: array
+    type: object
+  service.BulkOperationError:
+    properties:
+      code:
+        type: string
+      id:
+        type: string
+      message:
+        type: string
+    type: object
+  service.ClassResponse:
+    properties:
+      class_name:
+        type: string
+      created_at:
+        type: string
+      grade_year_id:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      school_id:
+        type: string
+      stream_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.CountryListResponse:
     properties:
       countries:
@@ -315,6 +581,195 @@ definitions:
         type: string
       updated_at:
         type: string
+    type: object
+  service.CreateAssessmentRequest:
+    properties:
+      academic_term_id:
+        type: string
+      assessment_type_id:
+        type: string
+      class_id:
+        type: string
+      date_assessed:
+        type: string
+      max_score:
+        type: string
+      subject_id:
+        type: string
+      title:
+        maxLength: 255
+        minLength: 1
+        type: string
+    required:
+    - academic_term_id
+    - assessment_type_id
+    - class_id
+    - date_assessed
+    - max_score
+    - subject_id
+    - title
+    type: object
+  service.CreateClassRequest:
+    properties:
+      class_name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      grade_year_id:
+        type: string
+      stream_id:
+        type: string
+    required:
+    - class_name
+    - grade_year_id
+    - stream_id
+    type: object
+  service.CreateGradeYearRequest:
+    properties:
+      education_level_id:
+        type: string
+      grade_name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      grade_number:
+        minimum: 1
+        type: integer
+    required:
+    - education_level_id
+    - grade_name
+    - grade_number
+    type: object
+  service.CreateGuardianRequest:
+    properties:
+      address:
+        maxLength: 500
+        type: string
+      email:
+        maxLength: 254
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+      is_emergency_contact:
+        type: boolean
+      phone:
+        maxLength: 50
+        minLength: 1
+        type: string
+      relationship:
+        maxLength: 100
+        minLength: 1
+        type: string
+    required:
+    - full_name
+    - phone
+    - relationship
+    type: object
+  service.CreatePeriodRequest:
+    properties:
+      end_time:
+        type: string
+      is_active:
+        type: boolean
+      is_break:
+        type: boolean
+      name:
+        maxLength: 64
+        type: string
+      sort_order:
+        minimum: 0
+        type: integer
+      start_time:
+        type: string
+    required:
+    - end_time
+    - name
+    - start_time
+    type: object
+  service.CreateRoomRequest:
+    properties:
+      capacity:
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+      name:
+        maxLength: 128
+        type: string
+      room_type:
+        maxLength: 64
+        type: string
+    required:
+    - name
+    type: object
+  service.CreateStreamRequest:
+    properties:
+      name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      sort_order:
+        minimum: 0
+        type: integer
+    required:
+    - name
+    type: object
+  service.CreateStudentGuardianRequest:
+    properties:
+      guardian_id:
+        type: string
+      is_primary:
+        type: boolean
+      student_id:
+        type: string
+    required:
+    - guardian_id
+    - student_id
+    type: object
+  service.CreateTeacherRequest:
+    properties:
+      employee_number:
+        maxLength: 50
+        minLength: 1
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+    required:
+    - employee_number
+    - full_name
+    type: object
+  service.CreateTimetableEntryRequest:
+    properties:
+      academic_term_id:
+        type: string
+      class_id:
+        type: string
+      day_of_week:
+        maximum: 7
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+      period_id:
+        type: string
+      room_id:
+        type: string
+      subject_id:
+        type: string
+      teacher_id:
+        type: string
+    required:
+    - academic_term_id
+    - class_id
+    - day_of_week
+    - period_id
+    - room_id
+    - subject_id
+    - teacher_id
     type: object
   service.EducationSystemGradingBandResponse:
     properties:
@@ -422,6 +877,38 @@ definitions:
       name:
         type: string
     type: object
+  service.EnterResultRequest:
+    properties:
+      assessment_id:
+        type: string
+      score:
+        type: string
+      student_id:
+        type: string
+    required:
+    - assessment_id
+    - score
+    - student_id
+    type: object
+  service.GradeYearResponse:
+    properties:
+      created_at:
+        type: string
+      education_level_id:
+        type: string
+      grade_name:
+        type: string
+      grade_number:
+        type: integer
+      id:
+        type: string
+      is_active:
+        type: boolean
+      school_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.GradingBandInput:
     properties:
       grade:
@@ -496,6 +983,40 @@ definitions:
       updated_at:
         type: string
     type: object
+  service.GuardianListResponse:
+    properties:
+      guardians:
+        items:
+          $ref: '#/definitions/service.GuardianResponse'
+        type: array
+      limit:
+        type: integer
+      offset:
+        type: integer
+    type: object
+  service.GuardianResponse:
+    properties:
+      address:
+        type: string
+      created_at:
+        type: string
+      email:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      is_emergency_contact:
+        type: boolean
+      phone:
+        type: string
+      relationship:
+        type: string
+      school_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
   service.ListInviteItem:
     properties:
       accepted_at:
@@ -506,9 +1027,15 @@ definitions:
         type: string
       expires_at:
         type: string
+      first_name:
+        type: string
       id:
         type: string
       invited_by:
+        type: string
+      invited_by_name:
+        type: string
+      last_name:
         type: string
       role:
         type: string
@@ -526,19 +1053,129 @@ definitions:
       next_cursor:
         type: string
     type: object
+  service.OwnerListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      owners:
+        items:
+          $ref: '#/definitions/service.OwnerResponse'
+        type: array
+    type: object
+  service.OwnerResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      email_verified:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      role:
+        type: string
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.PeriodListResponse:
+    properties:
+      periods:
+        items:
+          $ref: '#/definitions/service.PeriodResponse'
+        type: array
+    type: object
+  service.PeriodResponse:
+    properties:
+      created_at:
+        type: string
+      end_time:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_break:
+        type: boolean
+      name:
+        type: string
+      school_id:
+        type: string
+      sort_order:
+        type: integer
+      start_time:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.RecordAttendanceRequest:
+    properties:
+      attendance_date:
+        type: string
+      class_id:
+        type: string
+      status:
+        enum:
+        - present
+        - absent
+        - late
+        - excused
+        type: string
+      student_id:
+        type: string
+    required:
+    - class_id
+    - status
+    - student_id
+    type: object
   service.ResendInviteResponse:
     properties:
       email:
         type: string
       expires_at:
         type: string
+      first_name:
+        type: string
       id:
+        type: string
+      last_name:
         type: string
       role:
         type: string
       status:
         type: string
       token:
+        type: string
+    type: object
+  service.RoomListResponse:
+    properties:
+      rooms:
+        items:
+          $ref: '#/definitions/service.RoomResponse'
+        type: array
+    type: object
+  service.RoomResponse:
+    properties:
+      capacity:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      room_type:
+        type: string
+      school_id:
+        type: string
+      updated_at:
         type: string
     type: object
   service.SchoolConfigResponse:
@@ -632,6 +1269,291 @@ definitions:
       school_id:
         type: string
     type: object
+  service.StreamResponse:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      school_id:
+        type: string
+      sort_order:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  service.StudentGuardianResponse:
+    properties:
+      created_at:
+        type: string
+      guardian_id:
+        type: string
+      id:
+        type: string
+      is_primary:
+        type: boolean
+      student_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.StudentListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      students:
+        items:
+          $ref: '#/definitions/service.StudentResponse'
+        type: array
+    type: object
+  service.StudentResponse:
+    properties:
+      admission_number:
+        type: string
+      created_at:
+        type: string
+      date_of_birth:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      school_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.TeacherListResponse:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      teachers:
+        items:
+          $ref: '#/definitions/service.TeacherResponse'
+        type: array
+    type: object
+  service.TeacherResponse:
+    properties:
+      created_at:
+        type: string
+      employee_number:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      school_id:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.TimetableEntryListResponse:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/service.TimetableEntryResponse'
+        type: array
+    type: object
+  service.TimetableEntryResponse:
+    properties:
+      academic_term_id:
+        type: string
+      class_id:
+        type: string
+      class_name:
+        description: Joined fields for display
+        type: string
+      created_at:
+        type: string
+      day_of_week:
+        type: integer
+      id:
+        type: string
+      is_active:
+        type: boolean
+      period_end:
+        type: string
+      period_id:
+        type: string
+      period_name:
+        type: string
+      period_order:
+        type: integer
+      period_start:
+        type: string
+      room_id:
+        type: string
+      room_name:
+        type: string
+      school_id:
+        type: string
+      subject_id:
+        type: string
+      subject_name:
+        type: string
+      teacher_id:
+        type: string
+      teacher_name:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  service.UpdateAssessmentRequest:
+    properties:
+      date_assessed:
+        type: string
+      max_score:
+        type: string
+      title:
+        maxLength: 255
+        minLength: 1
+        type: string
+    type: object
+  service.UpdateAttendanceRequest:
+    properties:
+      status:
+        enum:
+        - present
+        - absent
+        - late
+        - excused
+        type: string
+    required:
+    - status
+    type: object
+  service.UpdateClassRequest:
+    properties:
+      class_name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      grade_year_id:
+        type: string
+      is_active:
+        type: boolean
+      stream_id:
+        type: string
+    type: object
+  service.UpdateGradeYearRequest:
+    properties:
+      education_level_id:
+        type: string
+      grade_name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      grade_number:
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+    type: object
+  service.UpdateGuardianRequest:
+    properties:
+      address:
+        maxLength: 500
+        type: string
+      email:
+        maxLength: 254
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+      is_emergency_contact:
+        type: boolean
+      phone:
+        maxLength: 50
+        minLength: 1
+        type: string
+      relationship:
+        maxLength: 100
+        minLength: 1
+        type: string
+    type: object
+  service.UpdatePeriodRequest:
+    properties:
+      end_time:
+        type: string
+      is_active:
+        type: boolean
+      is_break:
+        type: boolean
+      name:
+        maxLength: 64
+        type: string
+      sort_order:
+        minimum: 0
+        type: integer
+      start_time:
+        type: string
+    type: object
+  service.UpdateRoomRequest:
+    properties:
+      capacity:
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+      name:
+        maxLength: 128
+        type: string
+      room_type:
+        maxLength: 64
+        type: string
+    type: object
+  service.UpdateStreamRequest:
+    properties:
+      is_active:
+        type: boolean
+      name:
+        maxLength: 100
+        minLength: 1
+        type: string
+      sort_order:
+        minimum: 0
+        type: integer
+    type: object
+  service.UpdateTeacherRequest:
+    properties:
+      employee_number:
+        maxLength: 50
+        minLength: 1
+        type: string
+      full_name:
+        maxLength: 255
+        minLength: 1
+        type: string
+    type: object
+  service.UpdateTimetableEntryRequest:
+    properties:
+      academic_term_id:
+        type: string
+      class_id:
+        type: string
+      day_of_week:
+        maximum: 7
+        minimum: 1
+        type: integer
+      is_active:
+        type: boolean
+      period_id:
+        type: string
+      room_id:
+        type: string
+      subject_id:
+        type: string
+      teacher_id:
+        type: string
+    type: object
 info:
   contact: {}
   description: Backend API for the Somo Tracker school management system.
@@ -723,6 +1645,554 @@ paths:
       summary: Update academic year
       tags:
       - academic-years
+  /api/v1/admins:
+    get:
+      description: Get a paginated list of admins for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AdminListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List admins
+      tags:
+      - admins
+  /api/v1/admins/{id}:
+    get:
+      description: Get a single admin by ID within the active school
+      parameters:
+      - description: Admin ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AdminResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get admin by ID
+      tags:
+      - admins
+  /api/v1/assessment-results:
+    get:
+      description: Get a paginated list of assessment results with optional filters
+      parameters:
+      - description: Filter by assessment ID
+        in: query
+        name: assessment_id
+        type: string
+      - description: Filter by student ID
+        in: query
+        name: student_id
+        type: string
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentResultListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List assessment results
+      tags:
+      - assessment-results
+    post:
+      consumes:
+      - application/json
+      description: Enter or update a student's score for an assessment; grade is auto-derived
+      parameters:
+      - description: Result entry request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.EnterResultRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentResultResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Enter assessment result
+      tags:
+      - assessment-results
+  /api/v1/assessments:
+    get:
+      description: Get a paginated list of assessments for the active school with
+        optional filters
+      parameters:
+      - description: Filter by class ID
+        in: query
+        name: class_id
+        type: string
+      - description: Filter by subject ID
+        in: query
+        name: subject_id
+        type: string
+      - description: Filter by assessment type ID
+        in: query
+        name: assessment_type_id
+        type: string
+      - description: Filter by academic term ID
+        in: query
+        name: academic_term_id
+        type: string
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List assessments
+      tags:
+      - assessments
+    post:
+      consumes:
+      - application/json
+      description: Create a new assessment for a class, subject, and term
+      parameters:
+      - description: Assessment request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateAssessmentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.AssessmentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create assessment
+      tags:
+      - assessments
+  /api/v1/assessments/{id}:
+    delete:
+      description: Delete an assessment if no results have been entered
+      parameters:
+      - description: Assessment ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete assessment
+      tags:
+      - assessments
+    get:
+      description: Get a single assessment by ID within the active school
+      parameters:
+      - description: Assessment ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get assessment by ID
+      tags:
+      - assessments
+    patch:
+      consumes:
+      - application/json
+      description: Update an assessment's title, max_score, or date_assessed
+      parameters:
+      - description: Assessment ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Assessment update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateAssessmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AssessmentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update assessment
+      tags:
+      - assessments
+  /api/v1/attendance:
+    get:
+      description: Get attendance records with optional filters
+      parameters:
+      - description: Filter by class ID
+        in: query
+        name: class_id
+        type: string
+      - description: Filter by student ID
+        in: query
+        name: student_id
+        type: string
+      - description: Filter by attendance date (YYYY-MM-DD)
+        in: query
+        name: attendance_date
+        type: string
+      - description: Filter by start date (YYYY-MM-DD)
+        in: query
+        name: start_date
+        type: string
+      - description: Filter by end date (YYYY-MM-DD)
+        in: query
+        name: end_date
+        type: string
+      - description: Filter by academic year ID
+        in: query
+        name: academic_year_id
+        type: string
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List attendance
+      tags:
+      - attendance
+    post:
+      consumes:
+      - application/json
+      description: Record or update attendance for a student on a given date
+      parameters:
+      - description: Attendance record request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.RecordAttendanceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Record attendance
+      tags:
+      - attendance
+  /api/v1/attendance/{date}:
+    get:
+      description: Get all attendance records for a given date
+      parameters:
+      - description: Attendance date (YYYY-MM-DD)
+        in: path
+        name: date
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get attendance by date
+      tags:
+      - attendance
+  /api/v1/attendance/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Update an attendance record's status
+      parameters:
+      - description: Attendance ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Attendance update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateAttendanceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update attendance
+      tags:
+      - attendance
+  /api/v1/attendance/student/{id}:
+    get:
+      description: Get attendance records for a student within a date range
+      parameters:
+      - description: Student ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Start date (YYYY-MM-DD)
+        in: query
+        name: start_date
+        type: string
+      - description: End date (YYYY-MM-DD)
+        in: query
+        name: end_date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.AttendanceListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get student attendance history
+      tags:
+      - attendance
   /api/v1/auth/challenge:
     post:
       consumes:
@@ -755,7 +2225,9 @@ paths:
       - auth
   /api/v1/auth/logout:
     post:
-      description: Log out and clear session cookies
+      description: |-
+        List users in the organization with optional search, status, and role filters.
+        Log out and clear session cookies
       produces:
       - application/json
       responses:
@@ -943,38 +2415,35 @@ paths:
       summary: Get session
       tags:
       - auth
-  /api/v1/auth/users:
+  /api/v1/classes:
     get:
-      description: List users in the organization with optional search, status, and
-        role filters.
+      description: Get a paginated list of classes for the active school
       parameters:
-      - description: Search by email or name
-        in: query
-        name: search
-        type: string
-      - description: Filter by user status (ACTIVE, SUSPENDED, REVOKED)
-        in: query
-        name: status
-        type: string
-      - description: Filter by school role (viewer, teacher, admin, owner)
-        in: query
-        name: role
-        type: string
-      - description: Pagination cursor (from next_cursor in previous response)
-        in: query
-        name: cursor
-        type: string
       - description: Page size (default 20, max 100)
         in: query
         name: limit
         type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      - description: Filter by grade year ID
+        in: query
+        name: grade_year_id
+        type: string
+      - description: Filter by stream ID
+        in: query
+        name: stream_id
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/handler.UserListResponse'
+            items:
+              $ref: '#/definitions/service.ClassResponse'
+            type: array
         "400":
           description: Bad Request
           schema:
@@ -987,9 +2456,119 @@ paths:
           description: Forbidden
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
-      summary: List users
+      summary: List classes
       tags:
-      - auth
+      - classes
+    post:
+      consumes:
+      - application/json
+      description: Create a new class within the active school
+      parameters:
+      - description: Class request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateClassRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.ClassResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create class
+      tags:
+      - classes
+  /api/v1/classes/{id}:
+    get:
+      description: Get a single class by ID within the active school
+      parameters:
+      - description: Class ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.ClassResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get class by ID
+      tags:
+      - classes
+    patch:
+      consumes:
+      - application/json
+      description: Update a class's details
+      parameters:
+      - description: Class ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Class update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateClassRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.ClassResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update class
+      tags:
+      - classes
   /api/v1/countries:
     get:
       description: Get all countries ordered by name
@@ -1012,6 +2591,400 @@ paths:
       summary: List countries
       tags:
       - countries
+  /api/v1/grade-years:
+    get:
+      description: Get a paginated list of grade years for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.GradeYearResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List grade years
+      tags:
+      - classes
+    post:
+      consumes:
+      - application/json
+      description: Create a new grade year within the active school
+      parameters:
+      - description: Grade year request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateGradeYearRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.GradeYearResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create grade year
+      tags:
+      - classes
+  /api/v1/grade-years/{id}:
+    get:
+      description: Get a single grade year by ID within the active school
+      parameters:
+      - description: Grade year ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GradeYearResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get grade year by ID
+      tags:
+      - classes
+    patch:
+      consumes:
+      - application/json
+      description: Update a grade year's details
+      parameters:
+      - description: Grade year ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Grade year update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateGradeYearRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GradeYearResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update grade year
+      tags:
+      - classes
+  /api/v1/guardians:
+    get:
+      description: Get a paginated list of guardians for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GuardianListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List guardians
+      tags:
+      - guardians
+    post:
+      consumes:
+      - application/json
+      description: Create a new guardian within the active school
+      parameters:
+      - description: Guardian request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateGuardianRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.GuardianResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create guardian
+      tags:
+      - guardians
+  /api/v1/guardians/{id}:
+    delete:
+      description: Soft-delete a guardian
+      parameters:
+      - description: Guardian ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete guardian
+      tags:
+      - guardians
+    get:
+      description: Get a single guardian by ID within the active school
+      parameters:
+      - description: Guardian ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GuardianResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get guardian by ID
+      tags:
+      - guardians
+    patch:
+      consumes:
+      - application/json
+      description: Update a guardian's contact information
+      parameters:
+      - description: Guardian ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Guardian update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateGuardianRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GuardianResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update guardian
+      tags:
+      - guardians
+  /api/v1/owners:
+    get:
+      description: Get a paginated list of owners for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.OwnerListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List owners
+      tags:
+      - owners
+  /api/v1/owners/{id}:
+    get:
+      description: Get a single owner by ID within the active school
+      parameters:
+      - description: Owner ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.OwnerResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get owner by ID
+      tags:
+      - owners
   /api/v1/school-invites:
     get:
       description: List pending invites for the active school with cursor-based pagination,
@@ -1205,6 +3178,138 @@ paths:
       summary: Accept school invite
       tags:
       - invites
+  /api/v1/school-subjects:
+    get:
+      description: Get all active subjects for the active school with education level
+        info
+      parameters:
+      - description: Filter by education level ID
+        in: query
+        name: education_level_id
+        type: string
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/handler.SchoolSubjectWithLevelResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List school subjects
+      tags:
+      - subjects
+    post:
+      consumes:
+      - application/json
+      description: Create/activate a subject for the active school
+      parameters:
+      - description: School subject
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.SchoolSubjectInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolSubjectResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create school subject
+      tags:
+      - subjects
+  /api/v1/school-subjects/{subjectId}:
+    get:
+      description: Get a school subject by ID with education level info
+      parameters:
+      - description: Subject ID
+        in: path
+        name: subjectId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SchoolSubjectWithLevelResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get school subject
+      tags:
+      - subjects
+    patch:
+      consumes:
+      - application/json
+      description: Update compulsory/active flags of a school subject
+      parameters:
+      - description: Subject ID
+        in: path
+        name: subjectId
+        required: true
+        type: string
+      - description: Subject flags
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update school subject flags
+      tags:
+      - subjects
   /api/v1/schools:
     get:
       description: Get all schools for the current user
@@ -1314,7 +3419,7 @@ paths:
       summary: Get school by ID
       tags:
       - schools
-    put:
+    patch:
       consumes:
       - application/json
       description: Update basic school information for a school
@@ -1354,6 +3459,34 @@ paths:
       tags:
       - schools
   /api/v1/schools/active:
+    get:
+      description: Get the active school from the current session
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get active school
+      tags:
+      - schools
     post:
       consumes:
       - application/json
@@ -1389,6 +3522,67 @@ paths:
       tags:
       - schools
   /api/v1/schools/grading-bands:
+    get:
+      description: Get grading bands for the active school's grading scale
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get grading bands
+      tags:
+      - schools
+    post:
+      consumes:
+      - application/json
+      description: Create a new grading band for the active school
+      parameters:
+      - description: Grading band
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.GradingBandInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GradingBandResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create grading band
+      tags:
+      - schools
     put:
       consumes:
       - application/json
@@ -1415,6 +3609,45 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update grading bands
+      tags:
+      - schools
+  /api/v1/schools/grading-bands/{bandId}:
+    patch:
+      consumes:
+      - application/json
+      description: Update a grading band by ID
+      parameters:
+      - description: Grading band ID
+        in: path
+        name: bandId
+        required: true
+        type: string
+      - description: Grading band
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.GradingBandInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.GradingBandResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update grading band
       tags:
       - schools
   /api/v1/schools/subjects:
@@ -1445,6 +3678,35 @@ paths:
       summary: Get school subjects
       tags:
       - schools
+    post:
+      consumes:
+      - application/json
+      description: Create a new subject for the active school
+      parameters:
+      - description: School subject
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.SchoolSubjectInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.SchoolSubjectResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create school subject
+      tags:
+      - schools
     put:
       consumes:
       - application/json
@@ -1471,6 +3733,540 @@ paths:
       summary: Upsert school subject
       tags:
       - schools
+  /api/v1/schools/subjects/{subjectId}:
+    patch:
+      consumes:
+      - application/json
+      description: Update compulsory/active flags of a school subject
+      parameters:
+      - description: Subject ID
+        in: path
+        name: subjectId
+        required: true
+        type: string
+      - description: Subject flags
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update school subject flags
+      tags:
+      - schools
+  /api/v1/streams:
+    get:
+      description: Get a paginated list of streams for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/service.StreamResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List streams
+      tags:
+      - classes
+    post:
+      consumes:
+      - application/json
+      description: Create a new stream within the active school
+      parameters:
+      - description: Stream request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateStreamRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.StreamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create stream
+      tags:
+      - classes
+  /api/v1/streams/{id}:
+    get:
+      description: Get a single stream by ID within the active school
+      parameters:
+      - description: Stream ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StreamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get stream by ID
+      tags:
+      - classes
+    patch:
+      consumes:
+      - application/json
+      description: Update a stream's details
+      parameters:
+      - description: Stream ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Stream update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateStreamRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StreamResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update stream
+      tags:
+      - classes
+  /api/v1/student-guardians:
+    post:
+      consumes:
+      - application/json
+      description: Link a student to a guardian
+      parameters:
+      - description: Student-guardian link request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateStudentGuardianRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.StudentGuardianResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Link student to guardian
+      tags:
+      - guardians
+  /api/v1/student-guardians/{id}:
+    delete:
+      description: Remove a student-guardian link
+      parameters:
+      - description: Student-guardian link ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Unlink student from guardian
+      tags:
+      - guardians
+  /api/v1/students:
+    get:
+      description: Get a paginated list of students for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StudentListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List students
+      tags:
+      - students
+    post:
+      consumes:
+      - application/json
+      description: Create a new student within the active school
+      parameters:
+      - description: Student request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.CreateStudentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.StudentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create student
+      tags:
+      - students
+  /api/v1/students/{id}:
+    delete:
+      description: Soft-delete a student and withdraw their active enrollments
+      parameters:
+      - description: Student ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete student
+      tags:
+      - students
+    get:
+      description: Get a single student by ID within the active school
+      parameters:
+      - description: Student ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StudentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get student by ID
+      tags:
+      - students
+    patch:
+      consumes:
+      - application/json
+      description: Update a student's full name and date of birth
+      parameters:
+      - description: Student ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Student update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.UpdateStudentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.StudentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update student
+      tags:
+      - students
+  /api/v1/students/bulk-delete:
+    post:
+      consumes:
+      - application/json
+      description: Soft-delete multiple students within the active school
+      parameters:
+      - description: Bulk delete request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.BulkDeleteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.BulkDeleteResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Bulk delete students
+      tags:
+      - students
+  /api/v1/students/enroll:
+    post:
+      consumes:
+      - application/json
+      description: Enroll multiple students in a class for an academic year
+      parameters:
+      - description: Bulk enroll request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.BulkEnrollRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.BulkEnrollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Bulk enroll students
+      tags:
+      - students
+  /api/v1/subjects:
+    get:
+      description: Get all system-level subjects from the catalog
+      parameters:
+      - description: Education system ID
+        in: query
+        name: education_system_id
+        required: true
+        type: string
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SystemSubjectListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List system subjects
+      tags:
+      - subjects
   /api/v1/systems:
     get:
       description: Get all education systems with country info
@@ -1521,6 +4317,185 @@ paths:
       summary: Get education system
       tags:
       - systems
+  /api/v1/teachers:
+    get:
+      description: Get a paginated list of teachers for the active school
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TeacherListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List teachers
+      tags:
+      - teachers
+    post:
+      consumes:
+      - application/json
+      description: Create a new teacher within the active school
+      parameters:
+      - description: Teacher request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateTeacherRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/service.TeacherResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create teacher
+      tags:
+      - teachers
+  /api/v1/teachers/{id}:
+    delete:
+      description: Soft-delete a teacher
+      parameters:
+      - description: Teacher ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete teacher
+      tags:
+      - teachers
+    get:
+      description: Get a single teacher by ID within the active school
+      parameters:
+      - description: Teacher ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TeacherResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get teacher by ID
+      tags:
+      - teachers
+    patch:
+      consumes:
+      - application/json
+      description: Update a teacher's employee number and full name
+      parameters:
+      - description: Teacher ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Teacher update request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateTeacherRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TeacherResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update teacher
+      tags:
+      - teachers
   /api/v1/terms:
     get:
       description: Get all academic terms for a school and year
@@ -1615,6 +4590,503 @@ paths:
       summary: Update academic term
       tags:
       - terms
+  /api/v1/timetable/classes/{classId}/weekly:
+    get:
+      description: Get all timetable entries for a class organized by day and period
+      parameters:
+      - description: Class ID
+        in: path
+        name: classId
+        required: true
+        type: string
+      - description: Academic Term ID
+        in: query
+        name: termId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get class weekly timetable
+      tags:
+      - timetable
+  /api/v1/timetable/entries:
+    get:
+      description: Get timetable entries for the active school with optional filters
+      parameters:
+      - description: Filter by academic term
+        in: query
+        name: academic_term_id
+        type: string
+      - description: Filter by class
+        in: query
+        name: class_id
+        type: string
+      - description: Filter by teacher
+        in: query
+        name: teacher_id
+        type: string
+      - description: Filter by day of week (1-7)
+        in: query
+        name: day_of_week
+        type: integer
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List timetable entries
+      tags:
+      - timetable
+    post:
+      consumes:
+      - application/json
+      description: Create a new timetable entry for the active school
+      parameters:
+      - description: Timetable Entry
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateTimetableEntryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create timetable entry
+      tags:
+      - timetable
+  /api/v1/timetable/entries/{entryId}:
+    delete:
+      description: Delete a timetable entry by ID
+      parameters:
+      - description: Entry ID
+        in: path
+        name: entryId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete timetable entry
+      tags:
+      - timetable
+    get:
+      description: Get a timetable entry by ID
+      parameters:
+      - description: Entry ID
+        in: path
+        name: entryId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get timetable entry
+      tags:
+      - timetable
+    patch:
+      consumes:
+      - application/json
+      description: Update a timetable entry by ID
+      parameters:
+      - description: Entry ID
+        in: path
+        name: entryId
+        required: true
+        type: string
+      - description: Timetable Entry
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateTimetableEntryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update timetable entry
+      tags:
+      - timetable
+  /api/v1/timetable/periods:
+    get:
+      description: Get all periods for the active school
+      parameters:
+      - description: Filter by active status
+        in: query
+        name: is_active
+        type: boolean
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.PeriodListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List periods
+      tags:
+      - timetable
+    post:
+      consumes:
+      - application/json
+      description: Create a new period for the active school
+      parameters:
+      - description: Period
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreatePeriodRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.PeriodResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create period
+      tags:
+      - timetable
+  /api/v1/timetable/periods/{periodId}:
+    delete:
+      description: Delete a period by ID
+      parameters:
+      - description: Period ID
+        in: path
+        name: periodId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete period
+      tags:
+      - timetable
+    patch:
+      consumes:
+      - application/json
+      description: Update a period by ID
+      parameters:
+      - description: Period ID
+        in: path
+        name: periodId
+        required: true
+        type: string
+      - description: Period
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdatePeriodRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.PeriodResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update period
+      tags:
+      - timetable
+  /api/v1/timetable/rooms:
+    get:
+      description: Get all rooms for the active school
+      parameters:
+      - description: Filter by active status
+        in: query
+        name: is_active
+        type: boolean
+      - description: Page size
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.RoomListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: List rooms
+      tags:
+      - timetable
+    post:
+      consumes:
+      - application/json
+      description: Create a new room for the active school
+      parameters:
+      - description: Room
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.CreateRoomRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.RoomResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Create room
+      tags:
+      - timetable
+  /api/v1/timetable/rooms/{roomId}:
+    delete:
+      description: Delete a room by ID
+      parameters:
+      - description: Room ID
+        in: path
+        name: roomId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Delete room
+      tags:
+      - timetable
+    patch:
+      consumes:
+      - application/json
+      description: Update a room by ID
+      parameters:
+      - description: Room ID
+        in: path
+        name: roomId
+        required: true
+        type: string
+      - description: Room
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/service.UpdateRoomRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.RoomResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Update room
+      tags:
+      - timetable
+  /api/v1/timetable/teachers/{teacherId}/weekly:
+    get:
+      description: Get all timetable entries for a teacher organized by day and period
+      parameters:
+      - description: Teacher ID
+        in: path
+        name: teacherId
+        required: true
+        type: string
+      - description: Academic Term ID
+        in: query
+        name: termId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.TimetableEntryListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get teacher weekly timetable
+      tags:
+      - timetable
   /healthz:
     get:
       description: Reports that the process is healthy. Performs no dependency checks.

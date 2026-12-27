@@ -1,52 +1,17 @@
-"use client";
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-
-import { InvitesAddView } from "@/features/invites";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+import { Suspense } from "react";
+import InvitesAddPageClient from "./invites-add-client";
 
 /**
- * Intercepted invitation form.
+ * Intercepted invitation form page.
  *
- * Navigating to /invites/add opens the invite form in a sheet overlay
- * instead of a full page, preserving the list page context behind it.
- * Exiting (cancel, submit, or close) returns to /invites.
+ * Wrapped in Suspense because useSearchParams() suspends during prerendering
+ * in Next.js 16. Without this boundary the build fails with:
+ * "useSearchParams() should be wrapped in a suspense boundary".
  */
 export default function InvitesAddPage() {
-  const router = useRouter();
-  const [open, setOpen] = useState(true);
-
-  const handleExit = () => {
-    setOpen(false);
-    router.push("/invites");
-  };
-
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) {
-          router.push("/invites");
-        }
-      }}
-    >
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>Invite member</SheetTitle>
-          <SheetDescription>
-            Invite a new member to join your school.
-          </SheetDescription>
-        </SheetHeader>
-        <InvitesAddView exitHref="/invites" onExit={handleExit} />
-      </SheetContent>
-    </Sheet>
+    <Suspense fallback={null}>
+      <InvitesAddPageClient />
+    </Suspense>
   );
 }

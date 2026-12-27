@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -340,86 +339,6 @@ func (s *Store) InvalidateChallengesByEmail(ctx context.Context, emailNormalized
 	return s.q.InvalidateChallengesByEmail(ctx, emailNormalized)
 }
 
-// ListUsersParams holds parameters for listing users with cursor-based pagination.
-type ListUsersParams struct {
-	Search  string
-	Status  string
-	Role    string
-	Cursor  string
-	Limit   int
-}
-
-// ListUsers returns a page of users with optional search, status, and role filters.
-// Users are ordered by created_at DESC, id DESC. The cursor is an opaque string
-// encoding the last seen created_at and id for keyset pagination.
-func (s *Store) ListUsers(ctx context.Context, params ListUsersParams) ([]storegen.User, string, error) {
-	// Decode cursor
-	var cursorTime time.Time
-	var cursorID uuid.UUID
-	if params.Cursor != "" {
-		parts := strings.Split(params.Cursor, "|")
-		if len(parts) == 2 {
-			var err error
-			cursorTime, err = time.Parse(time.RFC3339, parts[0])
-			if err != nil {
-				return nil, "", fmt.Errorf("parse cursor time: %w", err)
-			}
-			cursorID, err = uuid.Parse(parts[1])
-			if err != nil {
-				return nil, "", fmt.Errorf("parse cursor id: %w", err)
-			}
-		}
-	}
-
-	// For keyset pagination, we fetch limit+1 rows to detect has_more.
-	// Pass empty time / nil UUID for initial page (no cursor).
-	cursorTimeParam := cursorTime
-	cursorIDParam := cursorID
-	if params.Cursor == "" {
-		cursorTimeParam = time.Time{}
-		cursorIDParam = uuid.Nil
-	}
-
-	rows, err := s.q.ListUsers(ctx, storegen.ListUsersParams{
-		Column1: params.Search,   // email search
-		Column2: params.Search,   // name search (same search term)
-		Column3: storegen.UserStatus(params.Status),
-		Column4: params.Role,
-		Column5: cursorTimeParam,
-		Column6: cursorIDParam,
-		Limit:   int32(params.Limit + 1),
-	})
-	if err != nil {
-		return nil, "", fmt.Errorf("list users: %w", err)
-	}
-
-	var users []storegen.User
-	for _, r := range rows {
-		users = append(users, storegen.User{
-			ID:              r.ID,
-			OrganizationID:  r.OrganizationID,
-			Email:           r.Email,
-			NormalizedEmail: r.NormalizedEmail,
-			Name:            r.Name,
-			Status:          r.Status,
-			EmailVerifiedAt: r.EmailVerifiedAt,
-			CreatedAt:       r.CreatedAt,
-			UpdatedAt:       r.UpdatedAt,
-			DeletedAt:       r.DeletedAt,
-		})
-	}
-
-	// Determine next cursor
-	var nextCursor string
-	if len(users) > params.Limit {
-		users = users[:params.Limit]
-		last := users[len(users)-1]
-		nextCursor = last.CreatedAt.UTC().Format(time.RFC3339) + "|" + last.ID.String()
-	}
-
-	return users, nextCursor, nil
-}
-
 // GetUserByID retrieves a user by ID (for session revalidation).
 func (s *Store) GetUserByID(ctx context.Context, id uuid.UUID) (storegen.User, error) {
 	row := s.pool.StdlibDB.QueryRowContext(ctx,
@@ -563,28 +482,67 @@ func (s *Store) CleanupAbandonedOrg(ctx context.Context, orgID uuid.UUID) error 
 	return nil
 }
 
-// CreateSchoolInvite creates a pending school invite.
-func (s *Store) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
-	return s.q.CreateSchoolInvite(ctx, storegen.CreateSchoolInviteParams{
+// CreateSchoolInvite creates a pending school invite, optionally storing the
+// invitee's name details so they can be applied to the users table on accept.
+func (s *Store) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, firstName, lastName, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	row, err := s.q.CreateSchoolInvite(ctx, storegen.CreateSchoolInviteParams{
 		OrganizationID: orgID,
 		SchoolID:       schoolID,
 		Email:          email,
+		FirstName:      sql.NullString{String: firstName, Valid: firstName != ""},
+		LastName:       sql.NullString{String: lastName, Valid: lastName != ""},
 		InvitedBy:      invitedBy,
 		Role:           role,
 		Token:          token,
 		ExpiresAt:      expiresAt,
 	})
+	if err != nil {
+		return storegen.SchoolInvite{}, err
+	}
+	return storegen.SchoolInvite{
+		ID:             row.ID,
+		OrganizationID: row.OrganizationID,
+		SchoolID:       row.SchoolID,
+		Email:          row.Email,
+		FirstName:      row.FirstName,
+		LastName:       row.LastName,
+		InvitedBy:      row.InvitedBy,
+		Role:           row.Role,
+		Token:          row.Token,
+		Status:         row.Status,
+		ExpiresAt:      row.ExpiresAt,
+		AcceptedAt:     row.AcceptedAt,
+		CreatedAt:      row.CreatedAt,
+	}, nil
 }
 
 // GetSchoolInviteByToken retrieves a pending invite by its token.
 func (s *Store) GetSchoolInviteByToken(ctx context.Context, token string) (storegen.SchoolInvite, error) {
-	return s.q.GetSchoolInviteByToken(ctx, token)
+	row, err := s.q.GetSchoolInviteByToken(ctx, token)
+	if err != nil {
+		return storegen.SchoolInvite{}, err
+	}
+	return storegen.SchoolInvite{
+		ID:             row.ID,
+		OrganizationID: row.OrganizationID,
+		SchoolID:       row.SchoolID,
+		Email:          row.Email,
+		FirstName:      row.FirstName,
+		LastName:       row.LastName,
+		InvitedBy:      row.InvitedBy,
+		Role:           row.Role,
+		Token:          row.Token,
+		Status:         row.Status,
+		ExpiresAt:      row.ExpiresAt,
+		AcceptedAt:     row.AcceptedAt,
+		CreatedAt:      row.CreatedAt,
+	}, nil
 }
 
 // GetPendingSchoolInviteByEmail retrieves a pending school invite by email address.
 func (s *Store) GetPendingSchoolInviteByEmail(ctx context.Context, email string) (storegen.SchoolInvite, error) {
 	row := s.pool.StdlibDB.QueryRowContext(ctx, `
-		SELECT id, organization_id, school_id, email, invited_by, role, token, status, expires_at, accepted_at, created_at
+		SELECT id, organization_id, school_id, email, first_name, last_name, invited_by, role, token, status, expires_at, accepted_at, created_at
 		FROM school_invites
 		WHERE email = $1 AND status = 'pending'
 		LIMIT 1
@@ -595,6 +553,8 @@ func (s *Store) GetPendingSchoolInviteByEmail(ctx context.Context, email string)
 		&i.OrganizationID,
 		&i.SchoolID,
 		&i.Email,
+		&i.FirstName,
+		&i.LastName,
 		&i.InvitedBy,
 		&i.Role,
 		&i.Token,
@@ -608,7 +568,25 @@ func (s *Store) GetPendingSchoolInviteByEmail(ctx context.Context, email string)
 
 // GetSchoolInviteByID retrieves an invite by its ID.
 func (s *Store) GetSchoolInviteByID(ctx context.Context, id uuid.UUID) (storegen.SchoolInvite, error) {
-	return s.q.GetSchoolInviteByID(ctx, id)
+	row, err := s.q.GetSchoolInviteByID(ctx, id)
+	if err != nil {
+		return storegen.SchoolInvite{}, err
+	}
+	return storegen.SchoolInvite{
+		ID:             row.ID,
+		OrganizationID: row.OrganizationID,
+		SchoolID:       row.SchoolID,
+		Email:          row.Email,
+		FirstName:      row.FirstName,
+		LastName:       row.LastName,
+		InvitedBy:      row.InvitedBy,
+		Role:           row.Role,
+		Token:          row.Token,
+		Status:         row.Status,
+		ExpiresAt:      row.ExpiresAt,
+		AcceptedAt:     row.AcceptedAt,
+		CreatedAt:      row.CreatedAt,
+	}, nil
 }
 
 // RescindSchoolInvite marks a pending invite as rescinded.
@@ -624,14 +602,14 @@ func (s *Store) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Resul
 
 // ListSchoolInvites returns a page of invites for a school with cursor-based
 // pagination. The caller fetches limit+1 rows to detect has_more.
-func (s *Store) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+func (s *Store) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.ListSchoolInvitesRow, error) {
 	return s.q.ListSchoolInvites(ctx, storegen.ListSchoolInvitesParams{
-		SchoolID:         schoolID,
-		Column2:          status,
-		Column3:          search,
-		Column4:          cursorCreatedAt,
-		Column5:          cursorID,
-		Limit:            limit,
+		SchoolID: schoolID,
+		Column2:  status,
+		Column3:  search,
+		Column4:  cursorCreatedAt,
+		Column5:  cursorID,
+		Limit:    limit,
 	})
 }
 
@@ -644,9 +622,27 @@ func (s *Store) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
 // ResendSchoolInvite regenerates the token, resets expires_at, and sets
 // status to 'pending' for a pending or expired invite. Returns the updated invite.
 func (s *Store) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
-	return s.q.ResendSchoolInvite(ctx, storegen.ResendSchoolInviteParams{
-		ID:         inviteID,
-		Token:      token,
-		ExpiresAt:  expiresAt,
+	row, err := s.q.ResendSchoolInvite(ctx, storegen.ResendSchoolInviteParams{
+		ID:        inviteID,
+		Token:     token,
+		ExpiresAt: expiresAt,
 	})
+	if err != nil {
+		return storegen.SchoolInvite{}, err
+	}
+	return storegen.SchoolInvite{
+		ID:             row.ID,
+		OrganizationID: row.OrganizationID,
+		SchoolID:       row.SchoolID,
+		Email:          row.Email,
+		FirstName:      row.FirstName,
+		LastName:       row.LastName,
+		InvitedBy:      row.InvitedBy,
+		Role:           row.Role,
+		Token:          row.Token,
+		Status:         row.Status,
+		ExpiresAt:      row.ExpiresAt,
+		AcceptedAt:     row.AcceptedAt,
+		CreatedAt:      row.CreatedAt,
+	}, nil
 }

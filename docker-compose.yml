@@ -9,6 +9,11 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U somotracker -d somotracker"]
       interval: 5s
@@ -20,9 +25,21 @@ services:
 
   redis:
     image: redis:7
-    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --auto-aof-rewrite-percentage 100
+      --auto-aof-rewrite-min-size 64mb
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
     volumes:
       - redisdata:/data
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -112,7 +129,7 @@ services:
       - "3030:3030"
     volumes:
       - ./backend:/app
-      - /app/bin
+      - backend-bin:/app/bin
       - ./backend/migrations:/app/migrations
     depends_on:
       postgres:
@@ -136,6 +153,11 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   frontend:
     build:
@@ -157,8 +179,13 @@ services:
       - "3000:3000"
     volumes:
       - ./frontend:/app
-      - /app/node_modules
-      - /app/.next
+      - ./frontend/node_modules:/app/node_modules
+      - ./frontend/.next:/app/.next
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       backend:
         condition: service_healthy
@@ -184,6 +211,11 @@ services:
     restart: unless-stopped
     mem_limit: 512m
     cpus: '0.5'
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   grafana:
     image: grafana/grafana:11.0.0
@@ -196,6 +228,11 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       prometheus:
         condition: service_started
@@ -206,3 +243,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  backend-bin:

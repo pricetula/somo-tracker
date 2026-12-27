@@ -5,7 +5,7 @@
 //
 // Role hierarchy (lowest to highest):
 //
-//	viewer  - read-only access to school data
+//	guardian  - read-only access to school data
 //	teacher - create assessments, enter results, mark attendance
 //	admin   - school management (users, subjects, grading, terms)
 //	owner   - full control over the school
@@ -27,8 +27,8 @@ import (
 type Role string
 
 const (
-	// RoleViewer can only read school data.
-	RoleViewer Role = "viewer"
+	// RoleGuardian can only read school data.
+	RoleGuardian Role = "guardian"
 	// RoleTeacher can create assessments, enter results, mark attendance.
 	RoleTeacher Role = "teacher"
 	// RoleAdmin can manage the school (users, subjects, grading, terms).
@@ -46,7 +46,7 @@ type UserSchool struct {
 
 // roleLevel maps each role to a numeric level for comparison.
 var roleLevel = map[Role]int{
-	RoleViewer:  0,
+	RoleGuardian:  0,
 	RoleTeacher: 1,
 	RoleAdmin:   2,
 	RoleOwner:   3,
@@ -76,7 +76,7 @@ func (r Role) String() string {
 
 // ValidRoles returns all valid role values.
 func ValidRoles() []Role {
-	return []Role{RoleViewer, RoleTeacher, RoleAdmin, RoleOwner}
+	return []Role{RoleGuardian, RoleTeacher, RoleAdmin, RoleOwner}
 }
 
 // IsValid returns true if the role is a known role.
@@ -168,9 +168,9 @@ func RequireTeacher(cfg MiddlewareConfig) fiber.Handler {
 	return RequireRole(RoleTeacher, cfg)
 }
 
-// RequireViewer returns middleware that requires at least the RoleViewer role.
-func RequireViewer(cfg MiddlewareConfig) fiber.Handler {
-	return RequireRole(RoleViewer, cfg)
+// RequireGuardian returns middleware that requires at least the RoleGuardian role.
+func RequireGuardian(cfg MiddlewareConfig) fiber.Handler {
+	return RequireRole(RoleGuardian, cfg)
 }
 
 // GetUserIDFromContext retrieves the userID from fiber context locals.

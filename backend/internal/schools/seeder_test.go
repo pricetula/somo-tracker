@@ -107,8 +107,24 @@ func (f *fakeStore) UpsertSchoolGradingBand(ctx context.Context, scaleID uuid.UU
 	f.upsertSchoolGradingBandCalls++
 	return nil, nil
 }
+func (f *fakeStore) GetSchoolGradingBandByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.SchoolGradingBand, error) {
+	return nil, sql.ErrNoRows
+}
+func (f *fakeStore) UpdateSchoolGradingBand(ctx context.Context, id, grade, scaleType string, rubricLevel sql.NullString, minScore, maxScore string, sortOrder int32, schoolID uuid.UUID) error {
+	return nil
+}
+func (f *fakeStore) UpdateSchoolSubjectFlags(ctx context.Context, id, schoolID uuid.UUID, isCompulsory, isActive bool) error {
+	return nil
+}
 func (f *fakeStore) ListSchoolSubjects(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.SchoolSubject, error) {
 	return nil, nil
+}
+
+func (f *fakeStore) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
+	return nil, nil
+}
+func (f *fakeStore) GetSchoolSubjectByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.SchoolSubject, error) {
+	return nil, sql.ErrNoRows
 }
 func (f *fakeStore) UpsertSchoolSubject(ctx context.Context, schoolID, educationLevelID uuid.UUID, code, name string, isCompulsory, isActive bool) (*storegen.SchoolSubject, error) {
 	f.mu.Lock()

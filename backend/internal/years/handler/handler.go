@@ -185,7 +185,7 @@ func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 
 // RegisterRoutes registers academic year routes under /api/v1.
 func (h *Handler) RegisterRoutes(router fiber.Router) {
-	router.Get("/academic-years", h.ListAcademicYears)
-	router.Post("/academic-years", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicYear)
-	router.Put("/academic-years/:yearId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicYear)
+	router.Get("/", h.ListAcademicYears)
+	router.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicYear)
+	router.Put("/:yearId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicYear)
 }

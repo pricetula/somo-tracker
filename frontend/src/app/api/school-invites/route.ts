@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   return apiRequest(
-    `/api/v1/school-invites${new URL(req.url).search}`,
+    "/api/v1/school-invites" + new URL(req.url).search,
     { method: "GET" },
     req,
   );

@@ -3,9 +3,12 @@ import type { DataTablePage } from "@/components/shared/data-table/types";
 type Invite = {
   id: string;
   email: string;
+  first_name: string;
+  last_name: string;
   role: string;
   status: string;
   invited_by: string;
+  invited_by_name: string;
   expires_at: string;
   accepted_at?: string;
   created_at: string;
@@ -15,7 +18,9 @@ export type { Invite };
 
 type CreateInviteInput = {
   email: string;
-  role: "viewer" | "teacher" | "admin" | "owner";
+  first_name?: string;
+  last_name?: string;
+  role: "guardian" | "teacher" | "admin" | "owner";
 };
 
 export type { CreateInviteInput };
@@ -40,6 +45,8 @@ export async function createInvite(input: CreateInviteInput): Promise<Invite> {
     credentials: "include",
     body: JSON.stringify({
       email: input.email,
+      first_name: input.first_name,
+      last_name: input.last_name,
       role: input.role,
     }),
   });
@@ -52,9 +59,12 @@ export async function createInvite(input: CreateInviteInput): Promise<Invite> {
   return {
     id: raw.id ?? "",
     email: raw.email ?? "",
+    first_name: raw.first_name ?? "",
+    last_name: raw.last_name ?? "",
     role: raw.role ?? "",
     status: raw.status ?? "",
     invited_by: raw.invited_by ?? "",
+    invited_by_name: raw.invited_by_name ?? "",
     expires_at: raw.expires_at ?? "",
     accepted_at: raw.accepted_at ?? undefined,
     created_at: raw.created_at ?? "",
@@ -128,9 +138,12 @@ export async function listInvites({
     data: (raw.data ?? []).map((i: Invite) => ({
       id: i.id,
       email: i.email,
+      first_name: i.first_name,
+      last_name: i.last_name,
       role: i.role,
       status: i.status,
       invited_by: i.invited_by,
+      invited_by_name: i.invited_by_name,
       expires_at: i.expires_at,
       accepted_at: i.accepted_at,
       created_at: i.created_at,

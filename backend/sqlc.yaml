@@ -47,3 +47,59 @@ sql:
       go:
         out: "internal/terms/store/gen"
         package: "store"
+
+  - engine: postgresql
+    queries: "internal/students/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/students/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/classes/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/classes/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/teachers/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/teachers/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/guardians/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/guardians/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/assessments/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/assessments/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/attendance/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/attendance/store/gen"
+        package: "store"
+
+  - engine: postgresql
+    queries: "internal/timetable/store/queries"
+    schema: "migrations"
+    gen:
+      go:
+        out: "internal/timetable/store/gen"
+        package: "store"

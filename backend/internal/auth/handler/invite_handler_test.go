@@ -19,10 +19,10 @@ import (
 	"somotracker/internal/auth/store"
 	storegen "somotracker/internal/auth/store/gen"
 	"somotracker/internal/platform/config"
+	"somotracker/internal/platform/httpserver"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/validation"
-	"somotracker/internal/platform/httpserver"
 )
 
 // inviteMockStore is a testify-based mock for StoreInterface used in invite handler tests.
@@ -48,8 +48,8 @@ func (m *inviteMockStore) GetUserByNormalizedEmail(ctx context.Context, email st
 	return args.Get(0).(storegen.User), args.Error(1)
 }
 
-func (m *inviteMockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
-	args := m.Called(ctx, orgID, schoolID, invitedBy, email, role, token, expiresAt)
+func (m *inviteMockStore) CreateSchoolInvite(ctx context.Context, orgID, schoolID, invitedBy uuid.UUID, email, firstName, lastName, role, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
+	args := m.Called(ctx, orgID, schoolID, invitedBy, email, firstName, lastName, role, token, expiresAt)
 	return args.Get(0).(storegen.SchoolInvite), args.Error(1)
 }
 
@@ -78,12 +78,12 @@ func (m *inviteMockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) 
 	return args.Get(0).(sql.Result), args.Error(1)
 }
 
-func (m *inviteMockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+func (m *inviteMockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.ListSchoolInvitesRow, error) {
 	args := m.Called(ctx, schoolID, status, search, cursorCreatedAt, cursorID, limit)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).([]storegen.SchoolInvite), args.Error(1)
+	return args.Get(0).([]storegen.ListSchoolInvitesRow), args.Error(1)
 }
 
 func (m *inviteMockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
@@ -105,14 +105,6 @@ func (m *inviteMockStore) ResendSchoolInvite(ctx context.Context, inviteID uuid.
 func (m *inviteMockStore) RescindSchoolInvite(ctx context.Context, id uuid.UUID) error {
 	args := m.Called(ctx, id)
 	return args.Error(0)
-}
-
-func (m *inviteMockStore) ListUsers(ctx context.Context, params store.ListUsersParams) ([]storegen.User, string, error) {
-	args := m.Called(ctx, params)
-	if args.Get(0) == nil {
-		return nil, "", args.Error(1)
-	}
-	return args.Get(0).([]storegen.User), args.Get(1).(string), args.Error(2)
 }
 
 func (m *inviteMockStore) BeginTx(ctx context.Context) (*sql.Tx, error) {
@@ -255,12 +247,12 @@ var _ interface {
 	GetUserByID(context.Context, uuid.UUID) (storegen.User, error)
 	GetUserSchoolByID(context.Context, uuid.UUID, uuid.UUID) (*storegen.UserSchool, error)
 	GetUserByNormalizedEmail(context.Context, string) (storegen.User, error)
-	CreateSchoolInvite(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, string, string, time.Time) (storegen.SchoolInvite, error)
+	CreateSchoolInvite(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, string, string, string, string, time.Time) (storegen.SchoolInvite, error)
 	GetSchoolInviteByToken(context.Context, string) (storegen.SchoolInvite, error)
 	GetSchoolInviteByID(context.Context, uuid.UUID) (storegen.SchoolInvite, error)
 	CreateUserSchool(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (storegen.UserSchool, error)
 	AcceptSchoolInvite(context.Context, uuid.UUID) (sql.Result, error)
-	ListSchoolInvites(context.Context, uuid.UUID, string, string, time.Time, uuid.UUID, int32) ([]storegen.SchoolInvite, error)
+	ListSchoolInvites(context.Context, uuid.UUID, string, string, time.Time, uuid.UUID, int32) ([]storegen.ListSchoolInvitesRow, error)
 	ExpireSchoolInvites(context.Context) ([]uuid.UUID, error)
 	ResendSchoolInvite(context.Context, uuid.UUID, string, time.Time) (storegen.SchoolInvite, error)
 	RescindSchoolInvite(context.Context, uuid.UUID) error
@@ -349,6 +341,8 @@ func TestInviteHandler_CreateInvite_Success(t *testing.T) {
 		OrganizationID: orgID,
 		SchoolID:       schoolID,
 		Email:          "teacher@example.com",
+		FirstName:      sql.NullString{String: "Jane", Valid: true},
+		LastName:       sql.NullString{String: "Teacher", Valid: true},
 		InvitedBy:      inviterID,
 		Role:           "teacher",
 		Token:          "invite-token-123",
@@ -360,13 +354,13 @@ func TestInviteHandler_CreateInvite_Success(t *testing.T) {
 	store.On("GetUserByID", ctx, inviterID).Return(inviter, nil).Once()
 	store.On("GetUserSchoolByID", ctx, inviterID, schoolID).Return(&inviterSchool, nil).Once()
 	store.On("GetUserByNormalizedEmail", ctx, "teacher@example.com").Return(storegen.User{}, sql.ErrNoRows).Once()
-	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", "teacher", mock.Anything, mock.Anything).
+	store.On("CreateSchoolInvite", ctx, orgID, schoolID, inviterID, "teacher@example.com", mock.Anything, mock.Anything, "teacher", mock.Anything, mock.Anything).
 		Return(createdInvite, nil).Once()
 
 	svc := service.NewInviteService(store, testHandlerConfig(), logger.Default())
 	app := setupInviteHandlerApp(t, svc, true)
 
-	body := `{"email":"teacher@example.com","role":"teacher"}`
+	body := `{"email":"teacher@example.com","first_name":"Jane","last_name":"Teacher","role":"teacher"}`
 	resp, err := postJSON(t, app, "/api/v1/school-invites", body)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -374,6 +368,8 @@ func TestInviteHandler_CreateInvite_Success(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, resp.StatusCode)
 	m := parseBody(t, resp)
 	assert.Equal(t, "teacher@example.com", m["email"])
+	assert.Equal(t, "Jane", m["first_name"])
+	assert.Equal(t, "Teacher", m["last_name"])
 	assert.Equal(t, "teacher", m["role"])
 	assert.Equal(t, "pending", m["status"])
 	assert.NotEmpty(t, m["token"])
@@ -460,11 +456,11 @@ func TestInviteHandler_RescindInvite_Success(t *testing.T) {
 	inviteID := uuid.New()
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
-		InvitedBy:  inviterID,
-		Email:      "someone@example.com",
-		Role:       "teacher",
-		Status:     "pending",
+		ID:        inviteID,
+		InvitedBy: inviterID,
+		Email:     "someone@example.com",
+		Role:      "teacher",
+		Status:    "pending",
 	}
 
 	store := &inviteMockStore{}
@@ -592,7 +588,7 @@ func TestInviteHandler_ListInvites_Success(t *testing.T) {
 	ctx := context.Background()
 	schoolID, _ := uuid.Parse("22222222-2222-2222-2222-222222222222")
 
-	invite := storegen.SchoolInvite{
+	invite := storegen.ListSchoolInvitesRow{
 		ID:         mustUUIDHandler(t),
 		SchoolID:   schoolID,
 		Email:      "teacher@example.com",
@@ -605,7 +601,7 @@ func TestInviteHandler_ListInvites_Success(t *testing.T) {
 
 	store := &inviteMockStore{}
 	store.On("ListSchoolInvites", ctx, schoolID, "", "", mock.Anything, mock.Anything, int32(21)).
-		Return([]storegen.SchoolInvite{invite}, nil).Once()
+		Return([]storegen.ListSchoolInvitesRow{invite}, nil).Once()
 
 	svc := service.NewInviteService(store, testHandlerConfig(), logger.Default())
 	app := setupInviteHandlerApp(t, svc, true)
@@ -695,14 +691,14 @@ func TestInviteHandler_ResendInvite_Success(t *testing.T) {
 	inviteID := mustUUIDHandler(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
+		ID:             inviteID,
 		OrganizationID: mustUUIDHandler(t),
-		SchoolID:   schoolID,
-		Email:      "teacher@example.com",
-		InvitedBy:  inviterID,
-		Role:       "teacher",
-		Status:     "pending",
-		ExpiresAt:  time.Now().Add(-time.Hour),
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(-time.Hour),
 	}
 
 	store := &inviteMockStore{}
@@ -711,11 +707,11 @@ func TestInviteHandler_ResendInvite_Success(t *testing.T) {
 		Return(&storegen.UserSchool{Role: "owner", Status: "ACTIVE"}, nil).Once()
 	store.On("ResendSchoolInvite", ctx, inviteID, mock.Anything, mock.Anything).
 		Return(storegen.SchoolInvite{
-			ID:         inviteID,
-			Email:      "teacher@example.com",
-			Role:       "teacher",
-			Status:     "pending",
-			ExpiresAt:  time.Now().Add(time.Hour * 24 * 7),
+			ID:        inviteID,
+			Email:     "teacher@example.com",
+			Role:      "teacher",
+			Status:    "pending",
+			ExpiresAt: time.Now().Add(time.Hour * 24 * 7),
 		}, nil).Once()
 	store.On("GetUserByID", ctx, inviterID).Return(storegen.User{ID: inviterID, Email: "owner@example.com"}, nil).Once()
 
@@ -782,4 +778,3 @@ func TestInviteHandler_ResendInvite_ServiceError(t *testing.T) {
 
 	assert.Equal(t, http.StatusInternalServerError, resp.StatusCode)
 }
-

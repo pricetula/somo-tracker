@@ -42,11 +42,41 @@ export interface DataTableFilterOption {
   disabled?: boolean;
 }
 
+/**
+ * Menu-driven filter config nodes. A filter of type "menu" renders a
+ * DropdownMenu whose contents are described declaratively through this config,
+ * supporting simple items, labelled groups and nested sub menus.
+ */
+export interface DataTableFilterMenuItem {
+  type: "item";
+  label: string;
+  value: string;
+  disabled?: boolean;
+}
+
+export interface DataTableFilterMenuGroup {
+  type: "group";
+  label: string;
+  items: DataTableFilterMenuNode[];
+}
+
+export interface DataTableFilterMenuSubmenu {
+  type: "submenu";
+  label: string;
+  items: DataTableFilterMenuNode[];
+}
+
+export type DataTableFilterMenuNode =
+  | DataTableFilterMenuItem
+  | DataTableFilterMenuGroup
+  | DataTableFilterMenuSubmenu;
+
 export interface DataTableFilter {
   id: string;
   label: string;
-  type: "select" | "multi-select";
-  options: DataTableFilterOption[];
+  type: "select" | "multi-select" | "menu";
+  options?: DataTableFilterOption[];
+  menu?: DataTableFilterMenuNode[];
   searchable?: boolean;
   placeholder?: string;
   group?: string;

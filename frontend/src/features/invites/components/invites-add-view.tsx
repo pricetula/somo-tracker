@@ -15,6 +15,7 @@ import { useToast } from "@/components/ui/use-toast";
 type InvitesAddViewProps = {
   exitHref: string;
   onExit?: () => void;
+  defaultRole?: InviteCreateFormValues["role"];
 };
 
 /**
@@ -24,6 +25,7 @@ type InvitesAddViewProps = {
 export default function InvitesAddView({
   exitHref,
   onExit,
+  defaultRole,
 }: Readonly<InvitesAddViewProps>) {
   const router = useRouter();
   const createInvite = useCreateInvite();
@@ -41,7 +43,7 @@ export default function InvitesAddView({
     resolver: zodResolver(inviteCreateSchema),
     defaultValues: {
       email: "",
-      role: "teacher",
+      role: defaultRole ?? "teacher",
     },
     mode: "onChange",
   });
@@ -76,6 +78,36 @@ export default function InvitesAddView({
         </div>
 
         <div className="space-y-2">
+          <Label htmlFor="invite_first_name">First name</Label>
+          <Input
+            id="invite_first_name"
+            placeholder="Jane"
+            {...form.register("first_name")}
+            disabled={createInvite.isPending}
+          />
+          {form.formState.errors.first_name && (
+            <p className="text-sm text-destructive">
+              {form.formState.errors.first_name.message}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="invite_last_name">Last name</Label>
+          <Input
+            id="invite_last_name"
+            placeholder="Teacher"
+            {...form.register("last_name")}
+            disabled={createInvite.isPending}
+          />
+          {form.formState.errors.last_name && (
+            <p className="text-sm text-destructive">
+              {form.formState.errors.last_name.message}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
           <Label htmlFor="invite_role">Role</Label>
           <select
             id="invite_role"
@@ -86,7 +118,7 @@ export default function InvitesAddView({
             {...form.register("role")}
             disabled={createInvite.isPending}
           >
-            <option value="viewer">Viewer</option>
+            <option value="guardian">Guardian</option>
             <option value="teacher">Teacher</option>
             <option value="admin">Admin</option>
             <option value="owner">Owner</option>

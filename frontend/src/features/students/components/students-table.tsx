@@ -7,6 +7,7 @@ import type { DataTableBulkActionContext } from "@/components/shared/data-table/
 import { studentsColumns, getStudentId } from "../columns";
 import { studentFilters } from "../filters";
 import { listStudents, deleteStudents } from "../api/students.api";
+import { studentKeys } from "../api/students.keys";
 import type { Student } from "../api/students.api";
 
 export function StudentsTable() {
@@ -60,10 +61,11 @@ export function StudentsTable() {
     <div className="w-full">
       <DataTable<Student>
         id="student-table"
-        queryKey={["students"]}
+        queryKey={studentKeys.list()}
         columns={studentsColumns}
         fetchPage={fetchPage}
         getRowId={getStudentId}
+        addUrl="/students/add"
         initialFilters={{ status: [] }}
         initialSorting={[{ id: "created_at", desc: true }]}
         filters={studentFilters}

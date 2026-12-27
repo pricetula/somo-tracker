@@ -76,6 +76,6 @@ func (h *Handler) GetEducationSystem(c fiber.Ctx) error {
 
 // RegisterRoutes registers system routes under /api/v1.
 func (h *Handler) RegisterRoutes(router fiber.Router) {
-	router.Get("/systems", h.ListEducationSystems)
-	router.Get("/systems/:id", h.GetEducationSystem)
+	router.Get("/", h.ListEducationSystems)
+	router.Get("/:id", h.GetEducationSystem)
 }

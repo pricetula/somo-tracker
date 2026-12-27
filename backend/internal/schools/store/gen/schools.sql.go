@@ -165,6 +165,38 @@ func (q *Queries) GetSchoolByID(ctx context.Context, id uuid.UUID) (GetSchoolByI
 	return i, err
 }
 
+const getSchoolGradingBandByID = `-- name: GetSchoolGradingBandByID :one
+SELECT sgb.id, sgb.school_grading_scale_id, sgb.grade, sgb.scale_type,
+       sgb.rubric_level, sgb.min_score, sgb.max_score, sgb.sort_order,
+       sgb.created_at, sgb.updated_at
+FROM school_grading_bands sgb
+JOIN school_grading_scales sgs ON sgs.id = sgb.school_grading_scale_id
+WHERE sgb.id = $1 AND sgs.school_id = $2
+`
+
+type GetSchoolGradingBandByIDParams struct {
+	ID       uuid.UUID
+	SchoolID uuid.UUID
+}
+
+func (q *Queries) GetSchoolGradingBandByID(ctx context.Context, arg GetSchoolGradingBandByIDParams) (SchoolGradingBand, error) {
+	row := q.db.QueryRowContext(ctx, getSchoolGradingBandByID, arg.ID, arg.SchoolID)
+	var i SchoolGradingBand
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolGradingScaleID,
+		&i.Grade,
+		&i.ScaleType,
+		&i.RubricLevel,
+		&i.MinScore,
+		&i.MaxScore,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSchoolGradingScale = `-- name: GetSchoolGradingScale :one
 SELECT sgs.id, sgs.school_id, sgs.education_system_id, sgs.name,
        sgs.is_default, sgs.is_active, sgs.created_at, sgs.updated_at
@@ -185,6 +217,34 @@ func (q *Queries) GetSchoolGradingScale(ctx context.Context, schoolID uuid.UUID)
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getSchoolSubjectByID = `-- name: GetSchoolSubjectByID :one
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at
+FROM school_subjects ss
+WHERE ss.id = $1 AND ss.school_id = $2
+`
+
+type GetSchoolSubjectByIDParams struct {
+	ID       uuid.UUID
+	SchoolID uuid.UUID
+}
+
+func (q *Queries) GetSchoolSubjectByID(ctx context.Context, arg GetSchoolSubjectByIDParams) (SchoolSubject, error) {
+	row := q.db.QueryRowContext(ctx, getSchoolSubjectByID, arg.ID, arg.SchoolID)
+	var i SchoolSubject
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.EducationLevelID,
+		&i.Code,
+		&i.Name,
+		&i.IsCompulsory,
+		&i.IsActive,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -293,6 +353,79 @@ func (q *Queries) ListSchoolSubjects(ctx context.Context, arg ListSchoolSubjects
 			&i.IsCompulsory,
 			&i.IsActive,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSchoolSubjectsWithLevel = `-- name: ListSchoolSubjectsWithLevel :many
+SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
+       ss.is_compulsory, ss.is_active, ss.created_at,
+       el.id AS education_level_id__1, el.name AS level_name, el.sort_order
+FROM school_subjects ss
+JOIN education_levels el ON el.id = ss.education_level_id
+WHERE ss.school_id = $1 AND ss.is_active = TRUE
+  AND ($2::uuid IS NULL OR ss.education_level_id = $2)
+ORDER BY el.sort_order, ss.code
+LIMIT $3 OFFSET $4
+`
+
+type ListSchoolSubjectsWithLevelParams struct {
+	SchoolID uuid.UUID
+	Column2  uuid.UUID
+	Limit    int32
+	Offset   int32
+}
+
+type ListSchoolSubjectsWithLevelRow struct {
+	ID                uuid.UUID
+	SchoolID          uuid.UUID
+	EducationLevelID  uuid.UUID
+	Code              string
+	Name              string
+	IsCompulsory      bool
+	IsActive          bool
+	CreatedAt         time.Time
+	EducationLevelID1 uuid.UUID
+	LevelName         string
+	SortOrder         int32
+}
+
+func (q *Queries) ListSchoolSubjectsWithLevel(ctx context.Context, arg ListSchoolSubjectsWithLevelParams) ([]ListSchoolSubjectsWithLevelRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSchoolSubjectsWithLevel,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSchoolSubjectsWithLevelRow
+	for rows.Next() {
+		var i ListSchoolSubjectsWithLevelRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.EducationLevelID,
+			&i.Code,
+			&i.Name,
+			&i.IsCompulsory,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.EducationLevelID1,
+			&i.LevelName,
+			&i.SortOrder,
 		); err != nil {
 			return nil, err
 		}
@@ -419,6 +552,72 @@ func (q *Queries) UpdateSchool(ctx context.Context, arg UpdateSchoolParams) erro
 		arg.Name,
 		arg.SchoolType,
 		arg.LanguageOfInstruction,
+	)
+	return err
+}
+
+const updateSchoolGradingBand = `-- name: UpdateSchoolGradingBand :exec
+UPDATE school_grading_bands sgb
+SET grade = $2,
+    scale_type = $3,
+    rubric_level = $4,
+    min_score = $5,
+    max_score = $6,
+    sort_order = $7,
+    updated_at = NOW()
+FROM school_grading_scales sgs
+WHERE sgb.id = $1
+  AND sgb.school_grading_scale_id = sgs.id
+  AND sgs.school_id = $8
+  AND sgs.is_active = TRUE
+`
+
+type UpdateSchoolGradingBandParams struct {
+	ID          uuid.UUID
+	Grade       string
+	ScaleType   string
+	RubricLevel sql.NullString
+	MinScore    string
+	MaxScore    string
+	SortOrder   int32
+	SchoolID    uuid.UUID
+}
+
+func (q *Queries) UpdateSchoolGradingBand(ctx context.Context, arg UpdateSchoolGradingBandParams) error {
+	_, err := q.db.ExecContext(ctx, updateSchoolGradingBand,
+		arg.ID,
+		arg.Grade,
+		arg.ScaleType,
+		arg.RubricLevel,
+		arg.MinScore,
+		arg.MaxScore,
+		arg.SortOrder,
+		arg.SchoolID,
+	)
+	return err
+}
+
+const updateSchoolSubjectFlags = `-- name: UpdateSchoolSubjectFlags :exec
+UPDATE school_subjects
+SET is_compulsory = $2,
+    is_active = $3,
+    updated_at = NOW()
+WHERE id = $1 AND school_id = $4
+`
+
+type UpdateSchoolSubjectFlagsParams struct {
+	ID           uuid.UUID
+	IsCompulsory bool
+	IsActive     bool
+	SchoolID     uuid.UUID
+}
+
+func (q *Queries) UpdateSchoolSubjectFlags(ctx context.Context, arg UpdateSchoolSubjectFlagsParams) error {
+	_, err := q.db.ExecContext(ctx, updateSchoolSubjectFlags,
+		arg.ID,
+		arg.IsCompulsory,
+		arg.IsActive,
+		arg.SchoolID,
 	)
 	return err
 }

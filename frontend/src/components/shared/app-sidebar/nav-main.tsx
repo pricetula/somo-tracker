@@ -1,6 +1,7 @@
 "use client"
 
 import { usePathname } from "next/navigation"
+import { useState, useMemo, useCallback } from "react"
 import Link from "next/link"
 import { ChevronRightIcon } from "lucide-react"
 
@@ -34,13 +35,31 @@ type NavGroup = {
 export function NavMain({ groups }: { groups: NavGroup[] }) {
   const pathname = usePathname()
 
-  const isActive = (href: string) => {
+  const isActive = useCallback((href: string) => {
     if (href === "/") return pathname === "/"
     return pathname === href || pathname.startsWith(`${href}/`)
-  }
+  }, [pathname])
 
-  const isGroupActive = (links: NavLink[]) =>
-    links.some((link) => isActive(link.href))
+  const isGroupActive = useCallback(
+    (links: NavLink[]) => links.some((link) => isActive(link.href)),
+    [isActive]
+  )
+
+  // Derive the auto-open group from pathname (no effect needed)
+  const autoOpenGroup = useMemo((): string | null => {
+    for (const group of groups) {
+      if (group.links.length > 1 && isGroupActive(group.links)) {
+        return group.title
+      }
+    }
+    return null
+  }, [groups, isGroupActive])
+
+  // Track user-initiated open group (null = use auto)
+  const [userOpenGroup, setUserOpenGroup] = useState<string | null>(null)
+
+  // Effective open group: user choice takes precedence, fallback to auto
+  const openGroup = userOpenGroup ?? autoOpenGroup
 
   return (
     <>
@@ -73,7 +92,8 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
           <SidebarGroup key={group.title}>
             <SidebarMenu>
               <Collapsible
-                defaultOpen={active}
+                open={openGroup === group.title}
+                onOpenChange={(open) => setUserOpenGroup(open ? group.title : null)}
                 className="group/collapsible"
                 render={<SidebarMenuItem />}
               >

@@ -10,23 +10,19 @@ export function InvitesAcceptPageClient() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const acceptInvite = useAcceptInvite();
-  const [isAccepting, setIsAccepting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const token = searchParams.get("token");
 
   useEffect(() => {
-    if (!token || isAccepting || acceptInvite.isPending) {
+    if (!token || acceptInvite.isPending) {
       return;
     }
 
-    setIsAccepting(true);
     acceptInvite
       .mutateAsync({ token })
       .then((data) => {
         toast({ title: "Invite accepted", description: "You have joined the school." });
-        setIsAccepting(false);
-        // Redirect to the school dashboard using the school_id from the response
         if (data.school_id) {
           router.push(`/schools/${data.school_id}`);
         } else {
@@ -34,10 +30,9 @@ export function InvitesAcceptPageClient() {
         }
       })
       .catch((err) => {
-        setIsAccepting(false);
         setError(err instanceof Error ? err.message : "Failed to accept invite");
       });
-  }, [token, isAccepting, acceptInvite.isPending, acceptInvite.mutateAsync, router, toast]);
+  }, [token, acceptInvite, acceptInvite.isPending, acceptInvite.mutateAsync, router, toast]);
 
   if (!token) {
     return (
@@ -48,7 +43,7 @@ export function InvitesAcceptPageClient() {
     );
   }
 
-  if (isAccepting || acceptInvite.isPending) {
+  if (acceptInvite.isPending) {
     return (
       <div className="flex h-[400px] items-center justify-center">
         <div className="space-y-2">

@@ -14,14 +14,30 @@ import (
 	"github.com/google/uuid"
 	"github.com/pressly/goose/v3"
 
-	"somotracker/internal/auth/handler"
+	assessmentsHdl "somotracker/internal/assessments/handler"
+	assessmentsSvc "somotracker/internal/assessments/service"
+	assessmentsStore "somotracker/internal/assessments/store"
+	assessmentsStoreGen "somotracker/internal/assessments/store/gen"
+	attendanceHdl "somotracker/internal/attendance/handler"
+	attendanceSvc "somotracker/internal/attendance/service"
+	attendanceStore "somotracker/internal/attendance/store"
+	attendanceStoreGen "somotracker/internal/attendance/store/gen"
+	authHandlerPkg "somotracker/internal/auth/handler"
 	"somotracker/internal/auth/service"
 	"somotracker/internal/auth/store"
 	authStoreGen "somotracker/internal/auth/store/gen"
+	classesHdl "somotracker/internal/classes/handler"
+	classesSvc "somotracker/internal/classes/service"
+	classesStore "somotracker/internal/classes/store"
+	classesStoreGen "somotracker/internal/classes/store/gen"
 	countriesHdl "somotracker/internal/countries/handler"
 	countriesSvc "somotracker/internal/countries/service"
 	countriesStore "somotracker/internal/countries/store"
 	countriesStoreGen "somotracker/internal/countries/store/gen"
+	guardiansHdl "somotracker/internal/guardians/handler"
+	guardiansSvc "somotracker/internal/guardians/service"
+	guardiansStore "somotracker/internal/guardians/store"
+	guardiansStoreGen "somotracker/internal/guardians/store/gen"
 	"somotracker/internal/platform/backup"
 	"somotracker/internal/platform/brevo"
 	"somotracker/internal/platform/cleanup"
@@ -43,14 +59,33 @@ import (
 	schoolsSvc "somotracker/internal/schools/service"
 	schoolsStore "somotracker/internal/schools/store"
 	schoolsStoreGen "somotracker/internal/schools/store/gen"
+	studentsHdl "somotracker/internal/students/handler"
+	studentsSvc "somotracker/internal/students/service"
+	studentsStore "somotracker/internal/students/store"
+	studentsStoreGen "somotracker/internal/students/store/gen"
 	systemsHdl "somotracker/internal/systems/handler"
 	systemsSvc "somotracker/internal/systems/service"
 	systemsStore "somotracker/internal/systems/store"
 	systemsStoreGen "somotracker/internal/systems/store/gen"
+	teachersHdl "somotracker/internal/teachers/handler"
+	teachersSvc "somotracker/internal/teachers/service"
+	teachersStore "somotracker/internal/teachers/store"
+	teachersStoreGen "somotracker/internal/teachers/store/gen"
 	termsHdl "somotracker/internal/terms/handler"
 	termsSvc "somotracker/internal/terms/service"
 	termsStore "somotracker/internal/terms/store"
 	termsStoreGen "somotracker/internal/terms/store/gen"
+	subjectsHdl "somotracker/internal/subjects/handler"
+	timetableHdl "somotracker/internal/timetable/handler"
+	timetableSvc "somotracker/internal/timetable/service"
+	adminsHdl "somotracker/internal/admins/handler"
+	adminsSvc "somotracker/internal/admins/service"
+	adminsStore "somotracker/internal/admins/store"
+	ownersHdl "somotracker/internal/owners/handler"
+	ownersSvc "somotracker/internal/owners/service"
+	ownersStore "somotracker/internal/owners/store"
+	timetableStore "somotracker/internal/timetable/store"
+	timetableStoreGen "somotracker/internal/timetable/store/gen"
 	yearsHdl "somotracker/internal/years/handler"
 	yearsSvc "somotracker/internal/years/service"
 	yearsStore "somotracker/internal/years/store"
@@ -64,10 +99,14 @@ type App struct {
 	redis                *redis.Client
 	server               *httpserver.Server
 	log                  *logger.Logger
+	assessmentsSvc       *assessmentsSvc.Service
+	assessmentsHdl       *assessmentsHdl.Handler
+	attendanceSvc        *attendanceSvc.Service
+	attendanceHdl        *attendanceHdl.Handler
 	authSvc              *service.Service
-	authHdl              *handler.Handler
+	authHdl              *authHandlerPkg.Handler
 	inviteSvc            *service.InviteService
-	inviteHdl            *handler.InviteHandler
+	inviteHdl            *authHandlerPkg.InviteHandler
 	countriesSvc         *countriesSvc.Service
 	countriesHdl         *countriesHdl.Handler
 	schoolsSvc           *schoolsSvc.Service
@@ -78,6 +117,20 @@ type App struct {
 	termsHdl             *termsHdl.Handler
 	yearsSvc             *yearsSvc.Service
 	yearsHdl             *yearsHdl.Handler
+	studentsSvc          *studentsSvc.Service
+	studentsHdl          *studentsHdl.Handler
+	classesSvc           *classesSvc.Service
+	classesHdl           *classesHdl.Handler
+	teachersSvc          *teachersSvc.Service
+	teachersHdl          *teachersHdl.Handler
+	guardiansSvc         *guardiansSvc.Service
+	guardiansHdl         *guardiansHdl.Handler
+	adminsSvc            *adminsSvc.Service
+	adminsHdl            *adminsHdl.Handler
+	ownersSvc            *ownersSvc.Service
+	ownersHdl            *ownersHdl.Handler
+	subjectsHdl          *subjectsHdl.Handler
+	timetableHdl         *timetableHdl.Handler
 	globalRateLimiter    *ratelimit.GlobalLimiter
 	sessionResolver      *middleware.SessionResolver
 	outboxWorker         *outbox.Worker
@@ -112,6 +165,140 @@ type rbacAuthStore struct {
 }
 
 func (s *rbacAuthStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacStudentStore adapts studentsStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacStudentStore struct {
+	store studentsStore.StoreInterface
+}
+
+func (s *rbacStudentStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacClassStore adapts classesStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacClassStore struct {
+	store classesStore.StoreInterface
+}
+
+func (s *rbacClassStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacTeacherStore adapts teachersStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacTeacherStore struct {
+	store teachersStore.StoreInterface
+}
+
+func (s *rbacTeacherStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacGuardianStore adapts guardiansStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacGuardianStore struct {
+	store guardiansStore.StoreInterface
+}
+
+func (s *rbacGuardianStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacAdminStore adapts adminsStore.StoreInterface to rbac.UserSchoolStore.
+type rbacAdminStore struct {
+	store adminsStore.StoreInterface
+}
+
+func (s *rbacAdminStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacOwnerStore adapts ownersStore.StoreInterface to rbac.UserSchoolStore.
+type rbacOwnerStore struct {
+	store ownersStore.StoreInterface
+}
+
+func (s *rbacOwnerStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacAssessmentStore adapts assessmentsStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacAssessmentStore struct {
+	store assessmentsStore.StoreInterface
+}
+
+func (s *rbacAssessmentStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
+	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &rbac.UserSchool{
+		Role:   us.Role,
+		Status: us.Status,
+	}, nil
+}
+
+// rbacAttendanceStore adapts attendanceStore.StoreInterface to rbac.UserSchoolStore
+// by converting between gen types and rbac types.
+type rbacAttendanceStore struct {
+	store attendanceStore.StoreInterface
+}
+
+func (s *rbacAttendanceStore) GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*rbac.UserSchool, error) {
 	us, err := s.store.GetUserSchoolByID(ctx, userID, schoolID)
 	if err != nil {
 		return nil, err
@@ -166,6 +353,12 @@ func New(cfg *config.Config) (*App, error) {
 	schoolsQueries := schoolsStoreGen.New(dbPool.StdlibDB)
 	termsQueries := termsStoreGen.New(dbPool.StdlibDB)
 	yearsQueries := yearsStoreGen.New(dbPool.StdlibDB)
+	studentsQueries := studentsStoreGen.New(dbPool.StdlibDB)
+	classesQueries := classesStoreGen.New(dbPool.StdlibDB)
+	teachersQueries := teachersStoreGen.New(dbPool.StdlibDB)
+	guardiansQueries := guardiansStoreGen.New(dbPool.StdlibDB)
+	assessmentsQueries := assessmentsStoreGen.New(dbPool.StdlibDB)
+	attendanceQueries := attendanceStoreGen.New(dbPool.StdlibDB)
 
 	// Auth store
 	authStore := store.New(authQueries, dbPool)
@@ -200,6 +393,37 @@ func New(cfg *config.Config) (*App, error) {
 	schoolsStoreInst := schoolsStore.New(schoolsQueries, dbPool)
 	schoolsSvcInst := schoolsSvc.New(schoolsStoreInst, cfg, log)
 
+	// Students store, service, handler
+	studentsStoreInst := studentsStore.New(studentsQueries, dbPool)
+	studentsSvcInst := studentsSvc.New(studentsStoreInst, cfg, log)
+	// Classes store, service, handler
+	classesStoreInst := classesStore.New(classesQueries, dbPool)
+	classesSvcInst := classesSvc.New(classesStoreInst, cfg, log)
+
+	// Teachers store, service, handler
+	teachersStoreInst := teachersStore.New(teachersQueries, dbPool)
+	teachersSvcInst := teachersSvc.New(teachersStoreInst, cfg, log)
+
+	// Guardians store, service, handler
+	guardiansStoreInst := guardiansStore.New(guardiansQueries, dbPool)
+	guardiansSvcInst := guardiansSvc.New(guardiansStoreInst, cfg, log)
+
+	// Admins store, service, handler
+	adminsStoreInst := adminsStore.New(dbPool)
+	adminsSvcInst := adminsSvc.New(adminsStoreInst, cfg, log)
+
+	// Owners store, service, handler
+	ownersStoreInst := ownersStore.New(dbPool)
+	ownersSvcInst := ownersSvc.New(ownersStoreInst, cfg, log)
+
+	// Assessments store, service, handler
+	assessmentsStoreInst := assessmentsStore.New(assessmentsQueries, dbPool)
+	assessmentsSvcInst := assessmentsSvc.New(assessmentsStoreInst, cfg, log)
+
+	// Attendance store, service, handler
+	attendanceStoreInst := attendanceStore.New(attendanceQueries, dbPool)
+	attendanceSvcInst := attendanceSvc.New(attendanceStoreInst, cfg, log)
+
 	// CurriculumReader adapter bridges systems service -> schools.CurriculumReader.
 	curriculumReader := schools.NewSystemsCurriculumReader(systemsSvcInst)
 
@@ -226,7 +450,7 @@ func New(cfg *config.Config) (*App, error) {
 	authSvc.WithRedis(redisClient.Client)
 
 	// Auth handler
-	authHdl := handler.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
+	authHdl := authHandlerPkg.New(authSvc, cfg, log, rateLimiter, keyBuilder, redisClient, rbac.MiddlewareConfig{
 		Store: &rbacAuthStore{store: authStore},
 		Log:   log,
 	})
@@ -239,7 +463,7 @@ func New(cfg *config.Config) (*App, error) {
 		}).
 		WithRedis(redisClient.Client).
 		WithInviteEmailSender(codeSender)
-	inviteHdl := handler.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
+	inviteHdl := authHandlerPkg.NewInviteHandler(inviteSvc, cfg, log, rbac.MiddlewareConfig{
 		Store: &rbacAuthStore{store: authStore},
 		Log:   log,
 	}, sessionResolver)
@@ -270,6 +494,69 @@ func New(cfg *config.Config) (*App, error) {
 		Log:   log,
 	})
 
+	// Students handler
+	studentsHdlInst := studentsHdl.New(studentsSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacStudentStore{store: studentsStoreInst},
+		Log:   log,
+	})
+
+	// Classes handler
+	classesHdlInst := classesHdl.New(classesSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacClassStore{store: classesStoreInst},
+		Log:   log,
+	})
+
+	// Teachers handler
+	teachersHdlInst := teachersHdl.New(teachersSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacTeacherStore{store: teachersStoreInst},
+		Log:   log,
+	})
+
+	// Guardians handler
+	guardiansHdlInst := guardiansHdl.New(guardiansSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacGuardianStore{store: guardiansStoreInst},
+		Log:   log,
+	})
+
+	// Admins handler
+	adminsHdlInst := adminsHdl.New(adminsSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacAdminStore{store: adminsStoreInst},
+		Log:   log,
+	})
+
+	// Owners handler
+	ownersHdlInst := ownersHdl.New(ownersSvcInst, authStore, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacOwnerStore{store: ownersStoreInst},
+		Log:   log,
+	})
+
+	// Subjects handler (for school subjects and system subjects catalog)
+	subjectsHdlInst := subjectsHdl.New(schoolsSvcInst, systemsQueries, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacSchoolStore{store: schoolsStoreInst},
+		Log:   log,
+	})
+
+	// Timetable handler
+	timetableQueries := timetableStoreGen.New(dbPool.StdlibDB)
+	timetableStoreInst := timetableStore.New(timetableQueries, dbPool)
+	timetableSvcInst := timetableSvc.New(timetableStoreInst, cfg, log)
+	timetableHdlInst := timetableHdl.New(timetableSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacSchoolStore{store: schoolsStoreInst},
+		Log:   log,
+	})
+
+	// Assessments handler
+	assessmentsHdlInst := assessmentsHdl.New(assessmentsSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacAssessmentStore{store: assessmentsStoreInst},
+		Log:   log,
+	})
+
+	// Attendance handler
+	attendanceHdlInst := attendanceHdl.New(attendanceSvcInst, cfg, log, rbac.MiddlewareConfig{
+		Store: &rbacAttendanceStore{store: attendanceStoreInst},
+		Log:   log,
+	})
+
 	// Global rate limiter (for all /api/v1/* routes)
 	globalRateLimiter := ratelimit.NewGlobalLimiter(rateLimiter, keyBuilder, cfg)
 
@@ -282,6 +569,10 @@ func New(cfg *config.Config) (*App, error) {
 		redis:                redisClient,
 		server:               server,
 		log:                  log,
+		assessmentsSvc:       assessmentsSvcInst,
+		assessmentsHdl:       assessmentsHdlInst,
+		attendanceSvc:        attendanceSvcInst,
+		attendanceHdl:        attendanceHdlInst,
 		authSvc:              authSvc,
 		authHdl:              authHdl,
 		inviteSvc:            inviteSvc,
@@ -296,6 +587,20 @@ func New(cfg *config.Config) (*App, error) {
 		termsHdl:             termsHdlInst,
 		yearsSvc:             yearsSvcInst,
 		yearsHdl:             yearsHdlInst,
+		studentsSvc:          studentsSvcInst,
+		studentsHdl:          studentsHdlInst,
+		classesSvc:           classesSvcInst,
+		classesHdl:           classesHdlInst,
+		teachersSvc:          teachersSvcInst,
+		teachersHdl:          teachersHdlInst,
+		guardiansSvc:         guardiansSvcInst,
+		guardiansHdl:         guardiansHdlInst,
+		adminsSvc:            adminsSvcInst,
+		adminsHdl:            adminsHdlInst,
+		ownersSvc:            ownersSvcInst,
+		ownersHdl:            ownersHdlInst,
+	subjectsHdl:          subjectsHdlInst,
+	timetableHdl:         timetableHdlInst,
 		globalRateLimiter:    globalRateLimiter,
 		sessionResolver:      sessionResolver,
 		outboxWorker:         outboxWorker,
@@ -454,11 +759,53 @@ func (a *App) registerRoutes(app *fiber.App) {
 	a.inviteHdl.RegisterRoutes(invites)
 
 	// Education routes (flat resource paths under /api/v1)
-	a.countriesHdl.RegisterRoutes(api)
-	a.schoolsHdl.RegisterRoutes(api)
-	a.systemsHdl.RegisterRoutes(api)
-	a.termsHdl.RegisterRoutes(api)
-	a.yearsHdl.RegisterRoutes(api)
+	countries := api.Group("/countries")
+	a.countriesHdl.RegisterRoutes(countries)
+	schools := api.Group("/schools")
+	a.schoolsHdl.RegisterRoutes(schools)
+	systems := api.Group("/systems")
+	a.systemsHdl.RegisterRoutes(systems)
+	terms := api.Group("/terms")
+	a.termsHdl.RegisterRoutes(terms)
+	years := api.Group("/academic-years")
+	a.yearsHdl.RegisterRoutes(years)
+
+	// Student routes (flat resource paths under /api/v1/students).
+	students := api.Group("/students")
+	a.studentsHdl.RegisterRoutes(students)
+
+	// Class routes (flat resource paths under /api/v1/grade-years, /api/v1/streams, /api/v1/classes).
+	a.classesHdl.RegisterRoutes(api)
+
+	// Teacher routes (flat resource paths under /api/v1/teachers).
+	teachers := api.Group("/teachers")
+	a.teachersHdl.RegisterRoutes(teachers)
+
+	// Guardian routes (flat resource paths under /api/v1/guardians).
+	a.guardiansHdl.RegisterRoutes(api)
+
+	// Admin routes (flat resource paths under /api/v1/admins).
+	admins := api.Group("/admins")
+	a.adminsHdl.RegisterRoutes(admins)
+
+	// Owner routes (flat resource paths under /api/v1/owners).
+	owners := api.Group("/owners")
+	a.ownersHdl.RegisterRoutes(owners)
+
+	// Subjects routes (flat resource paths under /api/v1/subjects, /api/v1/school-subjects).
+	a.subjectsHdl.RegisterRoutes(api)
+
+	// Timetable routes (flat resource paths under /api/v1/timetable).
+	a.timetableHdl.RegisterRoutes(api)
+
+	// Assessment routes (flat resource paths under /api/v1/assessments, /api/v1/assessment-results).
+	assessments := api.Group("/assessments")
+	results := api.Group("/assessment-results")
+	a.assessmentsHdl.RegisterRoutes(assessments, results)
+
+	// Attendance routes (flat resource paths under /api/v1/attendance).
+	attendance := api.Group("/attendance")
+	a.attendanceHdl.RegisterRoutes(attendance)
 
 	// Health, readiness, and metrics endpoints (exempt from auth).
 	a.healthHdl.RegisterRoutes(app)

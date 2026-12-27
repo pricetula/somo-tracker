@@ -24,13 +24,17 @@ SET status = 'accepted', accepted_at = NOW()
 WHERE id = $1 AND status = 'pending';
 
 -- name: ListSchoolInvites :many
-SELECT id, organization_id, school_id, email, first_name, last_name, invited_by, role, token, status, expires_at, accepted_at, created_at
-FROM school_invites
-WHERE school_id = $1
-  AND ($2::text = '' OR status = $2::invite_status)
-  AND ($3::text = '' OR email ILIKE '%' || $3::text || '%')
-  AND ($4::timestamptz = '0001-01-01T00:00:00Z' OR (created_at, id) < ($4::timestamptz, $5::uuid))
-ORDER BY created_at DESC, id DESC
+SELECT
+    i.id, i.organization_id, i.school_id, i.email, i.first_name, i.last_name,
+    i.invited_by, i.role, i.token, i.status, i.expires_at, i.accepted_at, i.created_at,
+    u.name AS invited_by_name
+FROM school_invites i
+LEFT JOIN users u ON u.id = i.invited_by
+WHERE i.school_id = $1
+  AND ($2::text = '' OR i.status = $2::invite_status)
+  AND ($3::text = '' OR i.email ILIKE '%' || $3::text || '%')
+  AND ($4::timestamptz = '0001-01-01T00:00:00Z' OR (i.created_at, i.id) < ($4::timestamptz, $5::uuid))
+ORDER BY i.created_at DESC, i.id DESC
 LIMIT $6;
 
 -- name: ExpireSchoolInvites :many

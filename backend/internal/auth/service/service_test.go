@@ -258,12 +258,12 @@ func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.R
 	return args.Get(0).(sql.Result), args.Error(1)
 }
 
-func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.ListSchoolInvitesRow, error) {
 	args := m.Called(ctx, schoolID, status, search, cursorCreatedAt, cursorID, limit)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).([]storegen.SchoolInvite), args.Error(1)
+	return args.Get(0).([]storegen.ListSchoolInvitesRow), args.Error(1)
 }
 
 func (m *mockStore) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
@@ -1057,5 +1057,3 @@ func TestOnboard_StoreError(t *testing.T) {
 
 	store.AssertExpectations(t)
 }
-
-

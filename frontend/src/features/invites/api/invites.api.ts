@@ -8,6 +8,7 @@ type Invite = {
   role: string;
   status: string;
   invited_by: string;
+  invited_by_name: string;
   expires_at: string;
   accepted_at?: string;
   created_at: string;
@@ -63,6 +64,7 @@ export async function createInvite(input: CreateInviteInput): Promise<Invite> {
     role: raw.role ?? "",
     status: raw.status ?? "",
     invited_by: raw.invited_by ?? "",
+    invited_by_name: raw.invited_by_name ?? "",
     expires_at: raw.expires_at ?? "",
     accepted_at: raw.accepted_at ?? undefined,
     created_at: raw.created_at ?? "",
@@ -141,6 +143,7 @@ export async function listInvites({
       role: i.role,
       status: i.status,
       invited_by: i.invited_by,
+      invited_by_name: i.invited_by_name,
       expires_at: i.expires_at,
       accepted_at: i.accepted_at,
       created_at: i.created_at,

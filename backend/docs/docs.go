@@ -6949,6 +6949,9 @@ const docTemplate = `{
                 "invited_by": {
                     "type": "string"
                 },
+                "invited_by_name": {
+                    "type": "string"
+                },
                 "last_name": {
                     "type": "string"
                 },

@@ -42,7 +42,7 @@ func TestInviteService_CreateInvite_OwnerInvitesAdmin(t *testing.T) {
 	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
 	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
 	createdInvite := storegen.SchoolInvite{
-		ID:         inviteID,
+		ID:             inviteID,
 		OrganizationID: orgID,
 		SchoolID:       schoolID,
 		Email:          "teacher@example.com",
@@ -299,11 +299,11 @@ func TestInviteService_AcceptInvite_Expired(t *testing.T) {
 	userID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         mustUUID(t),
-		Email:      "user@example.com",
-		Role:       "teacher",
-		Status:     "pending",
-		ExpiresAt:  time.Now().Add(-time.Hour), // expired
+		ID:        mustUUID(t),
+		Email:     "user@example.com",
+		Role:      "teacher",
+		Status:    "pending",
+		ExpiresAt: time.Now().Add(-time.Hour), // expired
 	}
 
 	store := &mockStore{}
@@ -322,11 +322,11 @@ func TestInviteService_AcceptInvite_EmailMismatch_Forbidden(t *testing.T) {
 	userID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         mustUUID(t),
-		Email:      "invited@example.com",
-		Role:       "teacher",
-		Status:     "pending",
-		ExpiresAt:  time.Now().Add(time.Hour),
+		ID:        mustUUID(t),
+		Email:     "invited@example.com",
+		Role:      "teacher",
+		Status:    "pending",
+		ExpiresAt: time.Now().Add(time.Hour),
 	}
 	user := storegen.User{ID: userID, Email: "different@example.com"}
 
@@ -468,12 +468,12 @@ func TestInviteService_RescindInvite_InviterRescindsOwn(t *testing.T) {
 	schoolID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
-		SchoolID:   schoolID,
-		InvitedBy:  inviterID,
-		Email:      "someone@example.com",
-		Role:       "teacher",
-		Status:     "pending",
+		ID:        inviteID,
+		SchoolID:  schoolID,
+		InvitedBy: inviterID,
+		Email:     "someone@example.com",
+		Role:      "teacher",
+		Status:    "pending",
 	}
 
 	store := &mockStore{}
@@ -495,12 +495,12 @@ func TestInviteService_RescindInvite_OwnerRescindsOthers(t *testing.T) {
 	schoolID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
-		SchoolID:   schoolID,
-		InvitedBy:  otherInviterID,
-		Email:      "someone@example.com",
-		Role:       "teacher",
-		Status:     "pending",
+		ID:        inviteID,
+		SchoolID:  schoolID,
+		InvitedBy: otherInviterID,
+		Email:     "someone@example.com",
+		Role:      "teacher",
+		Status:    "pending",
 	}
 	ownerMembership := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
 
@@ -524,12 +524,12 @@ func TestInviteService_RescindInvite_NonOwnerNonInviter_Forbidden(t *testing.T) 
 	schoolID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
-		SchoolID:   schoolID,
-		InvitedBy:  otherInviterID,
-		Email:      "someone@example.com",
-		Role:       "teacher",
-		Status:     "pending",
+		ID:        inviteID,
+		SchoolID:  schoolID,
+		InvitedBy: otherInviterID,
+		Email:     "someone@example.com",
+		Role:      "teacher",
+		Status:    "pending",
 	}
 	guardianMembership := storegen.UserSchool{Role: "guardian", Status: "ACTIVE"}
 
@@ -551,11 +551,11 @@ func TestInviteService_RescindInvite_AlreadyAccepted(t *testing.T) {
 	inviteID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
-		InvitedBy:  inviterID,
-		Email:      "someone@example.com",
-		Role:       "teacher",
-		Status:     "accepted",
+		ID:        inviteID,
+		InvitedBy: inviterID,
+		Email:     "someone@example.com",
+		Role:      "teacher",
+		Status:    "accepted",
 	}
 
 	store := &mockStore{}
@@ -659,11 +659,11 @@ func TestInviteService_AcceptInvite_GetUserByIDError(t *testing.T) {
 	userID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         mustUUID(t),
-		Email:      "user@example.com",
-		Role:       "teacher",
-		Status:     "pending",
-		ExpiresAt:  time.Now().Add(time.Hour),
+		ID:        mustUUID(t),
+		Email:     "user@example.com",
+		Role:      "teacher",
+		Status:    "pending",
+		ExpiresAt: time.Now().Add(time.Hour),
 	}
 
 	store := &mockStore{}
@@ -1002,7 +1002,7 @@ func TestInviteService_ListInvites_HappyPath(t *testing.T) {
 	ctx := context.Background()
 	schoolID := mustUUID(t)
 
-	invite1 := storegen.SchoolInvite{
+	invite1 := storegen.ListSchoolInvitesRow{
 		ID:         mustUUID(t),
 		SchoolID:   schoolID,
 		Email:      "teacher1@example.com",
@@ -1012,7 +1012,7 @@ func TestInviteService_ListInvites_HappyPath(t *testing.T) {
 		CreatedAt:  time.Now().Add(-time.Hour),
 		AcceptedAt: sql.NullTime{},
 	}
-	invite2 := storegen.SchoolInvite{
+	invite2 := storegen.ListSchoolInvitesRow{
 		ID:         mustUUID(t),
 		SchoolID:   schoolID,
 		Email:      "teacher2@example.com",
@@ -1025,7 +1025,7 @@ func TestInviteService_ListInvites_HappyPath(t *testing.T) {
 
 	store := &mockStore{}
 	store.On("ListSchoolInvites", ctx, schoolID, "", "", time.Time{}, uuid.Nil, int32(21)).
-		Return([]storegen.SchoolInvite{invite1, invite2}, nil).Once()
+		Return([]storegen.ListSchoolInvitesRow{invite1, invite2}, nil).Once()
 
 	svc := newTestInviteService(store)
 
@@ -1047,7 +1047,7 @@ func TestInviteService_ListInvites_WithCursor(t *testing.T) {
 	cursorCreatedAt := time.Now().Add(-24 * time.Hour)
 	cursorID := mustUUID(t)
 
-	invite := storegen.SchoolInvite{
+	invite := storegen.ListSchoolInvitesRow{
 		ID:         mustUUID(t),
 		SchoolID:   schoolID,
 		Email:      "teacher@example.com",
@@ -1060,7 +1060,7 @@ func TestInviteService_ListInvites_WithCursor(t *testing.T) {
 
 	store := &mockStore{}
 	store.On("ListSchoolInvites", ctx, schoolID, "", "", mock.Anything, cursorID, int32(11)).
-		Return([]storegen.SchoolInvite{invite}, nil).Once()
+		Return([]storegen.ListSchoolInvitesRow{invite}, nil).Once()
 
 	svc := newTestInviteService(store)
 
@@ -1083,12 +1083,12 @@ func TestInviteService_ListInvites_WithStatusFilter(t *testing.T) {
 
 	store := &mockStore{}
 	store.On("ListSchoolInvites", ctx, schoolID, "pending", "", time.Time{}, uuid.Nil, int32(51)).
-		Return([]storegen.SchoolInvite{}, nil).Once()
+		Return([]storegen.ListSchoolInvitesRow{}, nil).Once()
 
 	svc := newTestInviteService(store)
 
 	resp, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
-		Limit: 50,
+		Limit:  50,
 		Status: "pending",
 	})
 
@@ -1103,12 +1103,12 @@ func TestInviteService_ListInvites_WithSearch(t *testing.T) {
 
 	store := &mockStore{}
 	store.On("ListSchoolInvites", ctx, schoolID, "", "teacher@example.com", time.Time{}, uuid.Nil, int32(51)).
-		Return([]storegen.SchoolInvite{}, nil).Once()
+		Return([]storegen.ListSchoolInvitesRow{}, nil).Once()
 
 	svc := newTestInviteService(store)
 
 	resp, err := svc.ListInvites(ctx, schoolID, ListInvitesRequest{
-		Limit: 50,
+		Limit:  50,
 		Search: "teacher@example.com",
 	})
 
@@ -1120,9 +1120,9 @@ func TestInviteService_ListInvites_HasMore(t *testing.T) {
 	ctx := context.Background()
 	schoolID := mustUUID(t)
 
-	invites := make([]storegen.SchoolInvite, 21)
+	invites := make([]storegen.ListSchoolInvitesRow, 21)
 	for i := range invites {
-		invites[i] = storegen.SchoolInvite{
+		invites[i] = storegen.ListSchoolInvitesRow{
 			ID:         mustUUID(t),
 			SchoolID:   schoolID,
 			Email:      fmt.Sprintf("teacher%d@example.com", i),
@@ -1250,7 +1250,7 @@ func TestInviteService_ListInvites_DefaultLimit(t *testing.T) {
 	store := &mockStore{}
 	// Limit 0 should default to 50, so the store is called with limit+1 = 51
 	store.On("ListSchoolInvites", ctx, schoolID, "", "", time.Time{}, uuid.Nil, int32(51)).
-		Return([]storegen.SchoolInvite{}, nil).Once()
+		Return([]storegen.ListSchoolInvitesRow{}, nil).Once()
 
 	svc := newTestInviteService(store)
 
@@ -1317,24 +1317,24 @@ func TestInviteService_ResendInvite_PendingInvite(t *testing.T) {
 	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
 	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
+		ID:             inviteID,
 		OrganizationID: orgID,
-		SchoolID:   schoolID,
-		Email:      "teacher@example.com",
-		InvitedBy:  inviterID,
-		Role:       "teacher",
-		Status:     "pending",
-		ExpiresAt:  time.Now().Add(-time.Hour), // expired
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(-time.Hour), // expired
 	}
 	updatedInvite := storegen.SchoolInvite{
-		ID:         inviteID,
+		ID:             inviteID,
 		OrganizationID: orgID,
-		SchoolID:   schoolID,
-		Email:      "teacher@example.com",
-		InvitedBy:  inviterID,
-		Role:       "teacher",
-		Status:     "pending",
-		ExpiresAt:  time.Now().Add(InviteTTL),
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(InviteTTL),
 	}
 
 	store := &mockStore{}
@@ -1365,24 +1365,24 @@ func TestInviteService_ResendInvite_ExpiredInvite(t *testing.T) {
 	inviter := storegen.User{ID: inviterID, OrganizationID: orgID, Email: "owner@example.com"}
 	inviterSchool := storegen.UserSchool{Role: "owner", Status: "ACTIVE"}
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
+		ID:             inviteID,
 		OrganizationID: orgID,
-		SchoolID:   schoolID,
-		Email:      "teacher@example.com",
-		InvitedBy:  inviterID,
-		Role:       "teacher",
-		Status:     "expired",
-		ExpiresAt:  time.Now().Add(-time.Hour),
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Status:         "expired",
+		ExpiresAt:      time.Now().Add(-time.Hour),
 	}
 	updatedInvite := storegen.SchoolInvite{
-		ID:         inviteID,
+		ID:             inviteID,
 		OrganizationID: orgID,
-		SchoolID:   schoolID,
-		Email:      "teacher@example.com",
-		InvitedBy:  inviterID,
-		Role:       "teacher",
-		Status:     "pending",
-		ExpiresAt:  time.Now().Add(InviteTTL),
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      inviterID,
+		Role:           "teacher",
+		Status:         "pending",
+		ExpiresAt:      time.Now().Add(InviteTTL),
 	}
 
 	store := &mockStore{}
@@ -1406,11 +1406,11 @@ func TestInviteService_ResendInvite_AcceptedInvite_Conflict(t *testing.T) {
 	inviteID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
-		Email:      "teacher@example.com",
-		Role:       "teacher",
-		Status:     "accepted",
-		ExpiresAt:  time.Now().Add(InviteTTL),
+		ID:        inviteID,
+		Email:     "teacher@example.com",
+		Role:      "teacher",
+		Status:    "accepted",
+		ExpiresAt: time.Now().Add(InviteTTL),
 	}
 
 	store := &mockStore{}
@@ -1430,11 +1430,11 @@ func TestInviteService_ResendInvite_RescindedInvite_Conflict(t *testing.T) {
 	inviteID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
-		Email:      "teacher@example.com",
-		Role:       "teacher",
-		Status:     "rescinded",
-		ExpiresAt:  time.Now().Add(InviteTTL),
+		ID:        inviteID,
+		Email:     "teacher@example.com",
+		Role:      "teacher",
+		Status:    "rescinded",
+		ExpiresAt: time.Now().Add(InviteTTL),
 	}
 
 	store := &mockStore{}
@@ -1466,7 +1466,7 @@ func TestInviteService_ResendInvite_NotFound(t *testing.T) {
 
 func TestInviteService_ResendInvite_NonInviterNonOwner_Forbidden(t *testing.T) {
 	ctx := context.Background()
-	inviterID := mustUUID(t)   // the person calling resend (non-owner, non-inviter)
+	inviterID := mustUUID(t) // the person calling resend (non-owner, non-inviter)
 	inviteID := mustUUID(t)
 	schoolID := mustUUID(t)
 	orgID := mustUUID(t)
@@ -1474,13 +1474,13 @@ func TestInviteService_ResendInvite_NonInviterNonOwner_Forbidden(t *testing.T) {
 	otherInviterID := mustUUID(t) // the original invite creator
 	inviterSchool := storegen.UserSchool{Role: "guardian", Status: "ACTIVE"}
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
+		ID:             inviteID,
 		OrganizationID: orgID,
-		SchoolID:   schoolID,
-		Email:      "teacher@example.com",
-		InvitedBy:  otherInviterID,
-		Role:       "teacher",
-		Status:     "pending",
+		SchoolID:       schoolID,
+		Email:          "teacher@example.com",
+		InvitedBy:      otherInviterID,
+		Role:           "teacher",
+		Status:         "pending",
 	}
 
 	store := &mockStore{}
@@ -1501,11 +1501,11 @@ func TestInviteService_ResendInvite_NotActiveMembership_Forbidden(t *testing.T) 
 	inviteID := mustUUID(t)
 
 	invite := storegen.SchoolInvite{
-		ID:         inviteID,
-		Email:      "teacher@example.com",
-		Role:       "teacher",
-		Status:     "pending",
-		InvitedBy:  inviterID,
+		ID:        inviteID,
+		Email:     "teacher@example.com",
+		Role:      "teacher",
+		Status:    "pending",
+		InvitedBy: inviterID,
 	}
 
 	store := &mockStore{}
@@ -1519,4 +1519,3 @@ func TestInviteService_ResendInvite_NotActiveMembership_Forbidden(t *testing.T) 
 	require.Error(t, err)
 	assert.Equal(t, apperr.FORBIDDEN, err.(*apperr.Error).Code)
 }
-

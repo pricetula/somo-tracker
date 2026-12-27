@@ -56,7 +56,7 @@ type StoreInterface interface {
 	// GetUserSchoolByID retrieves a user-school membership by IDs (for session revalidation).
 	GetUserSchoolByID(ctx context.Context, userID, schoolID uuid.UUID) (*storegen.UserSchool, error)
 
-// FindExpiredTempSessions returns organizations that were JIT-provisioned
+	// FindExpiredTempSessions returns organizations that were JIT-provisioned
 	// (name like 'org-%') with an expired temporary session and no completed
 	// onboarding (no user_school membership).
 	FindExpiredTempSessions(ctx context.Context) ([]AbandonedOrgInfo, error)
@@ -81,7 +81,7 @@ type StoreInterface interface {
 	AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Result, error)
 	// ListSchoolInvites returns a page of invites for a school with cursor-based
 	// pagination. limit+1 rows are fetched so the caller can detect has_more.
-	ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error)
+	ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.ListSchoolInvitesRow, error)
 	// ExpireSchoolInvites transitions pending invites whose expires_at has passed
 	// to 'expired' status. Returns the IDs of expired invites.
 	ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error)

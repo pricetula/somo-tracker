@@ -602,37 +602,15 @@ func (s *Store) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.Resul
 
 // ListSchoolInvites returns a page of invites for a school with cursor-based
 // pagination. The caller fetches limit+1 rows to detect has_more.
-func (s *Store) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
-	rows, err := s.q.ListSchoolInvites(ctx, storegen.ListSchoolInvitesParams{
-		SchoolID:         schoolID,
-		Column2:          status,
-		Column3:          search,
-		Column4:          cursorCreatedAt,
-		Column5:          cursorID,
-		Limit:            limit,
+func (s *Store) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.ListSchoolInvitesRow, error) {
+	return s.q.ListSchoolInvites(ctx, storegen.ListSchoolInvitesParams{
+		SchoolID: schoolID,
+		Column2:  status,
+		Column3:  search,
+		Column4:  cursorCreatedAt,
+		Column5:  cursorID,
+		Limit:    limit,
 	})
-	if err != nil {
-		return nil, err
-	}
-	invites := make([]storegen.SchoolInvite, len(rows))
-	for i, row := range rows {
-		invites[i] = storegen.SchoolInvite{
-			ID:             row.ID,
-			OrganizationID: row.OrganizationID,
-			SchoolID:       row.SchoolID,
-			Email:          row.Email,
-			FirstName:      row.FirstName,
-			LastName:       row.LastName,
-			InvitedBy:      row.InvitedBy,
-			Role:           row.Role,
-			Token:          row.Token,
-			Status:         row.Status,
-			ExpiresAt:      row.ExpiresAt,
-			AcceptedAt:     row.AcceptedAt,
-			CreatedAt:      row.CreatedAt,
-		}
-	}
-	return invites, nil
 }
 
 // ExpireSchoolInvites transitions pending invites whose expires_at has passed
@@ -645,9 +623,9 @@ func (s *Store) ExpireSchoolInvites(ctx context.Context) ([]uuid.UUID, error) {
 // status to 'pending' for a pending or expired invite. Returns the updated invite.
 func (s *Store) ResendSchoolInvite(ctx context.Context, inviteID uuid.UUID, token string, expiresAt time.Time) (storegen.SchoolInvite, error) {
 	row, err := s.q.ResendSchoolInvite(ctx, storegen.ResendSchoolInviteParams{
-		ID:         inviteID,
-		Token:      token,
-		ExpiresAt:  expiresAt,
+		ID:        inviteID,
+		Token:     token,
+		ExpiresAt: expiresAt,
 	})
 	if err != nil {
 		return storegen.SchoolInvite{}, err

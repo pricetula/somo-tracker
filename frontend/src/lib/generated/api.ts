@@ -7199,6 +7199,7 @@ export interface components {
             first_name?: string;
             id?: string;
             invited_by?: string;
+            invited_by_name?: string;
             last_name?: string;
             role?: string;
             status?: string;

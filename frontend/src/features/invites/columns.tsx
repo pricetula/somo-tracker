@@ -25,6 +25,12 @@ export const invitesColumns: ColumnDef<any, Invite, unknown>[] = [
     accessorKey: "invited_by",
     header: "Invited by",
     meta: { width: "200px" },
+    cell: ({ row }: { row: { original: Invite } }) => {
+      const invite = row.original;
+      return (
+        <span>{invite.invited_by_name || invite.invited_by}</span>
+      );
+    },
   },
   {
     id: "expires_at",

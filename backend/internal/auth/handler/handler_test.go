@@ -222,7 +222,7 @@ func (m *mockStore) AcceptSchoolInvite(ctx context.Context, id uuid.UUID) (sql.R
 	return mockResult{}, nil
 }
 
-func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.SchoolInvite, error) {
+func (m *mockStore) ListSchoolInvites(ctx context.Context, schoolID uuid.UUID, status, search string, cursorCreatedAt time.Time, cursorID uuid.UUID, limit int32) ([]storegen.ListSchoolInvitesRow, error) {
 	return nil, nil
 }
 

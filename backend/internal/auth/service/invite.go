@@ -33,11 +33,11 @@ type InviteEmailSender interface {
 
 // InviteService handles school invite business logic.
 type InviteService struct {
-	store            store.StoreInterface
-	cfg              *config.Config
-	log              *logger.Logger
-	getSchoolStatus  GetSchoolStatusFunc
-	redisClient      *redis.Client
+	store             store.StoreInterface
+	cfg               *config.Config
+	log               *logger.Logger
+	getSchoolStatus   GetSchoolStatusFunc
+	redisClient       *redis.Client
 	inviteEmailSender InviteEmailSender
 }
 
@@ -98,33 +98,34 @@ type AcceptInviteResponse struct {
 
 // ListInvitesRequest is the input for listing school invites.
 type ListInvitesRequest struct {
-	Limit   int    `validate:"min=1,max=1000"`
-	Cursor  string `validate:"omitempty"` // base64-encoded cursor: created_at|id
-	Search  string `validate:"omitempty,max=254"`
-	Status  string `validate:"omitempty,oneof=pending accepted rescinded expired"`
-	Sort    string `validate:"omitempty,oneof=created_at"`
-	Order   string `validate:"omitempty,oneof=asc desc"`
+	Limit  int    `validate:"min=1,max=1000"`
+	Cursor string `validate:"omitempty"` // base64-encoded cursor: created_at|id
+	Search string `validate:"omitempty,max=254"`
+	Status string `validate:"omitempty,oneof=pending accepted rescinded expired"`
+	Sort   string `validate:"omitempty,oneof=created_at"`
+	Order  string `validate:"omitempty,oneof=asc desc"`
 }
 
 // ListInvitesResponse is the response for listing school invites.
 type ListInvitesResponse struct {
-	Data      []ListInviteItem `json:"data"`
-	NextCursor string          `json:"next_cursor"`
-	HasMore   bool            `json:"has_more"`
+	Data       []ListInviteItem `json:"data"`
+	NextCursor string           `json:"next_cursor"`
+	HasMore    bool             `json:"has_more"`
 }
 
 // ListInviteItem is a single invite record in the list response.
 type ListInviteItem struct {
-	ID         string     `json:"id"`
-	Email      string     `json:"email"`
-	FirstName  string     `json:"first_name"`
-	LastName   string     `json:"last_name"`
-	Role       string     `json:"role"`
-	Status     string     `json:"status"`
-	InvitedBy  string     `json:"invited_by"`
-	ExpiresAt  *time.Time `json:"expires_at"`
-	AcceptedAt *time.Time `json:"accepted_at"`
-	CreatedAt  time.Time  `json:"created_at"`
+	ID            string     `json:"id"`
+	Email         string     `json:"email"`
+	FirstName     string     `json:"first_name"`
+	LastName      string     `json:"last_name"`
+	Role          string     `json:"role"`
+	Status        string     `json:"status"`
+	InvitedBy     string     `json:"invited_by"`
+	InvitedByName string     `json:"invited_by_name"`
+	ExpiresAt     *time.Time `json:"expires_at"`
+	AcceptedAt    *time.Time `json:"accepted_at"`
+	CreatedAt     time.Time  `json:"created_at"`
 }
 
 // CreateInvite creates a pending school invite scoped to the given school.
@@ -292,16 +293,17 @@ func (s *InviteService) ListInvites(ctx context.Context, schoolID uuid.UUID, req
 			acceptedAt = &t
 		}
 		items[i] = ListInviteItem{
-			ID:         inv.ID.String(),
-			Email:      inv.Email,
-			FirstName:  inv.FirstName.String,
-			LastName:   inv.LastName.String,
-			Role:       inv.Role,
-			Status:     string(inv.Status),
-			InvitedBy:  inv.InvitedBy.String(),
-			ExpiresAt:  &inv.ExpiresAt,
-			AcceptedAt: acceptedAt,
-			CreatedAt:  inv.CreatedAt,
+			ID:            inv.ID.String(),
+			Email:         inv.Email,
+			FirstName:     inv.FirstName.String,
+			LastName:      inv.LastName.String,
+			Role:          inv.Role,
+			Status:        string(inv.Status),
+			InvitedBy:     inv.InvitedBy.String(),
+			InvitedByName: inv.InvitedByName.String,
+			ExpiresAt:     &inv.ExpiresAt,
+			AcceptedAt:    acceptedAt,
+			CreatedAt:     inv.CreatedAt,
 		}
 	}
 
@@ -334,14 +336,14 @@ type ResendInviteRequest struct {
 
 // ResendInviteResponse is the response for re-sending a school invite.
 type ResendInviteResponse struct {
-	ID         string     `json:"id"`
-	Email      string     `json:"email"`
-	FirstName  string     `json:"first_name"`
-	LastName   string     `json:"last_name"`
-	Role       string     `json:"role"`
-	Status     string     `json:"status"`
-	Token      string     `json:"token"`
-	ExpiresAt  *time.Time `json:"expires_at"`
+	ID        string     `json:"id"`
+	Email     string     `json:"email"`
+	FirstName string     `json:"first_name"`
+	LastName  string     `json:"last_name"`
+	Role      string     `json:"role"`
+	Status    string     `json:"status"`
+	Token     string     `json:"token"`
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
 // ResendInvite regenerates the token, resets expires_at, sets status to

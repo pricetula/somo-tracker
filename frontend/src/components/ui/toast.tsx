@@ -5,7 +5,7 @@ import { Toast as ToastPrimitive } from "@base-ui/react/toast"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { X, CheckCircle, Info, AlertCircle, XCircle, Loader2 } from "lucide-react"
+import { XIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const toast = ToastPrimitive.createToastManager()
 
@@ -126,7 +126,7 @@ function ToastClose({
       {...props}
     >
       {children ?? (
-        <X aria-hidden="true" />
+        <XIcon aria-hidden="true" />
       )}
     </ToastPrimitive.Close>
   )
@@ -136,23 +136,33 @@ function ToastIcon({ type }: { type: string | undefined }) {
   let icon: React.ReactNode = null
 
   if (type === "success") {
-    icon = <CheckCircle aria-hidden="true" />
+    icon = (
+      <CircleCheckIcon aria-hidden="true" />
+    )
   }
 
   if (type === "info") {
-    icon = <Info aria-hidden="true" />
+    icon = (
+      <InfoIcon aria-hidden="true" />
+    )
   }
 
   if (type === "warning") {
-    icon = <AlertCircle aria-hidden="true" />
+    icon = (
+      <TriangleAlertIcon aria-hidden="true" />
+    )
   }
 
   if (type === "error") {
-    icon = <XCircle className="text-destructive" aria-hidden="true" />
+    icon = (
+      <OctagonXIcon className="text-destructive" aria-hidden="true" />
+    )
   }
 
   if (type === "loading") {
-    icon = <Loader2 className="animate-spin" aria-hidden="true" />
+    icon = (
+      <Loader2Icon className="animate-spin" aria-hidden="true" />
+    )
   }
 
   if (!icon) {

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	"somotracker/internal/platform/db"
@@ -31,7 +32,7 @@ func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
 }
 
 // ListStudents returns a page of students for a school, with optional search,
-// status filter, and sort parameters.
+// status filter, and sort parameters. Uses offset-based pagination.
 func (s *Store) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, statuses, sortBy, sortOrder string) ([]storegen.Student, error) {
 	return s.q.ListStudents(ctx, storegen.ListStudentsParams{
 		SchoolID: schoolID,
@@ -41,6 +42,20 @@ func (s *Store) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, off
 		Column5:  sortOrder,
 		Limit:    limit,
 		Offset:   offset,
+	})
+}
+
+// ListStudentsCursor returns a page of students using keyset (cursor-based)
+// pagination. The cursor encodes the last seen created_at and id from the
+// previous page. Only supports the default sort (created_at DESC, id DESC).
+func (s *Store) ListStudentsCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search, statuses string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Student, error) {
+	return s.q.ListStudentsCursor(ctx, storegen.ListStudentsCursorParams{
+		SchoolID:   schoolID,
+		Column2:    search,
+		Column3:    statuses,
+		Column4:    cursorCreatedAt,
+		Column5:    cursorID,
+		Limit:      limit,
 	})
 }
 

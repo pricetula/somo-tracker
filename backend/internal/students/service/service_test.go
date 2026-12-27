@@ -29,6 +29,11 @@ func (m *mockStore) ListStudents(ctx context.Context, schoolID uuid.UUID, limit,
 	return args.Get(0).([]storegen.Student), args.Error(1)
 }
 
+func (m *mockStore) ListStudentsCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search, statuses string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Student, error) {
+	args := m.Called(ctx, schoolID, limit, search, statuses, cursorCreatedAt, cursorID)
+	return args.Get(0).([]storegen.Student), args.Error(1)
+}
+
 func (m *mockStore) GetStudentByID(ctx context.Context, studentID, schoolID uuid.UUID) (*storegen.Student, error) {
 	args := m.Called(ctx, studentID, schoolID)
 	if args.Get(0) == nil {
@@ -231,7 +236,7 @@ func TestListStudents(t *testing.T) {
 			},
 		}, nil)
 
-		resp, err := svc.ListStudents(ctx, schoolID, 20, 0, "", "", "created_at", "desc")
+		resp, err := svc.ListStudents(ctx, schoolID, 20, 0, "", "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.NoError(t, err)
 		assert.Len(t, resp.Students, 1)

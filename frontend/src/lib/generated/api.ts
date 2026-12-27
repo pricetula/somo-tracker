@@ -4576,7 +4576,7 @@ export interface paths {
                 query?: {
                     /** @description Page size (default 20, max 100) */
                     limit?: number;
-                    /** @description Page offset */
+                    /** @description Page offset (used when no cursor) */
                     offset?: number;
                     /** @description Search by full name or admission number */
                     search?: string;
@@ -4586,6 +4586,8 @@ export interface paths {
                     order?: string;
                     /** @description Filter by status (repeat for multiple, e.g. ?status=active&status=inactive) */
                     status?: string;
+                    /** @description Cursor for keyset pagination (from next_cursor in previous response) */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;

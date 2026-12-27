@@ -35,10 +35,10 @@ describe("listStudents", () => {
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [url] = mockFetch.mock.calls[0];
-    expect(String(url)).toBe("/api/students?limit=50");
+    expect(String(url)).toBe("/api/students?limit=50&offset=0");
   });
 
-  it("passes offset, search, sorting and filters as query params", async () => {
+  it("passes cursor, search, sorting and filters as query params", async () => {
     await listStudents({
       cursor: "abc",
       limit: 20,
@@ -50,7 +50,7 @@ describe("listStudents", () => {
     const [url] = mockFetch.mock.calls[0];
     const u = new URL(String(url), "http://localhost");
     expect(u.searchParams.get("limit")).toBe("20");
-    expect(u.searchParams.get("offset")).toBe("abc");
+    expect(u.searchParams.get("cursor")).toBe("abc");
     expect(u.searchParams.get("search")).toBe("ashley");
     expect(u.searchParams.get("sort")).toBe("created_at");
     expect(u.searchParams.get("order")).toBe("desc");

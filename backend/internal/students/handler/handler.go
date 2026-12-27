@@ -2,6 +2,7 @@ package handler
 
 import (
 	"database/sql"
+	"encoding/base64"
 	"net/http"
 	"strings"
 	"time"
@@ -76,11 +77,12 @@ type UpdateStudentRequest struct {
 // @Tags         students
 // @Produce      json
 // @Param        limit query int false "Page size (default 20, max 100)"
-// @Param        offset query int false "Page offset"
+// @Param        offset query int false "Page offset (used when no cursor)"
 // @Param        search query string false "Search by full name or admission number"
 // @Param        sort query string false "Sort column (full_name, admission_number, created_at)"
 // @Param        order query string false "Sort direction (asc, desc)"
 // @Param        status query string false "Filter by status (repeat for multiple, e.g. ?status=active&status=inactive)"
+// @Param        cursor query string false "Cursor for keyset pagination (from next_cursor in previous response)"
 // @Success      200 {object} service.StudentListResponse
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      401 {object} apperr.ErrorResponse
@@ -132,12 +134,45 @@ func (h *Handler) ListStudents(c fiber.Ctx) error {
 		}
 	}
 
-	resp, err := h.svc.ListStudents(c.Context(), schoolID, page.Limit, page.Offset, search, statusParam, sortBy, sortOrder)
+	// Cursor for keyset pagination.
+	var cursorCreatedAt time.Time
+	var cursorID uuid.UUID
+	if cursorStr := c.Query("cursor"); cursorStr != "" {
+		var err error
+		cursorCreatedAt, cursorID, err = decodeCursor(cursorStr)
+		if err != nil {
+			return apperr.New(apperr.INVALID_REQUEST, "invalid cursor")
+		}
+	}
+
+	resp, err := h.svc.ListStudents(c.Context(), schoolID, page.Limit, page.Offset, search, statusParam, sortBy, sortOrder, cursorCreatedAt, cursorID)
 	if err != nil {
 		return err
 	}
 
 	return c.Status(http.StatusOK).JSON(resp)
+}
+
+// decodeCursor decodes a base64-encoded cursor string into created_at and id.
+// Format: base64("created_at_rfc3339|id").
+func decodeCursor(cursor string) (time.Time, uuid.UUID, error) {
+	raw, err := base64.StdEncoding.DecodeString(cursor)
+	if err != nil {
+		return time.Time{}, uuid.Nil, err
+	}
+	parts := strings.SplitN(string(raw), "|", 2)
+	if len(parts) != 2 {
+		return time.Time{}, uuid.Nil, apperr.New(apperr.INVALID_REQUEST, "invalid cursor format")
+	}
+	createdAt, err := time.Parse(time.RFC3339Nano, parts[0])
+	if err != nil {
+		return time.Time{}, uuid.Nil, err
+	}
+	id, err := uuid.Parse(parts[1])
+	if err != nil {
+		return time.Time{}, uuid.Nil, err
+	}
+	return createdAt, id, nil
 }
 
 // GetStudent returns a student by ID.

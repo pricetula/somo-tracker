@@ -3724,7 +3724,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Page offset",
+                        "description": "Page offset (used when no cursor)",
                         "name": "offset",
                         "in": "query"
                     },
@@ -3750,6 +3750,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Filter by status (repeat for multiple, e.g. ?status=active\u0026status=inactive)",
                         "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cursor for keyset pagination (from next_cursor in previous response)",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],

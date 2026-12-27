@@ -338,6 +338,68 @@ func (q *Queries) ListStudents(ctx context.Context, arg ListStudentsParams) ([]S
 	return items, nil
 }
 
+const listStudentsCursor = `-- name: ListStudentsCursor :many
+SELECT s.id, s.school_id, s.admission_number, s.full_name, s.date_of_birth,
+       s.created_at, s.updated_at, s.deleted_at, s.status
+FROM students s
+WHERE s.school_id = $1
+  AND s.deleted_at IS NULL
+  AND ($2::text = '' OR s.full_name ILIKE '%' || $2 || '%' OR s.admission_number ILIKE '%' || $2 || '%')
+  AND ($3::text = '' OR s.status = ANY(string_to_array($3, ',')))
+  AND (s.created_at, s.id) > ($4::timestamptz, $5::uuid)
+ORDER BY s.created_at DESC, s.id DESC
+LIMIT $6
+`
+
+type ListStudentsCursorParams struct {
+	SchoolID uuid.UUID
+	Column2  string
+	Column3  string
+	Column4  time.Time
+	Column5  uuid.UUID
+	Limit    int32
+}
+
+func (q *Queries) ListStudentsCursor(ctx context.Context, arg ListStudentsCursorParams) ([]Student, error) {
+	rows, err := q.db.QueryContext(ctx, listStudentsCursor,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Column5,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Student
+	for rows.Next() {
+		var i Student
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.AdmissionNumber,
+			&i.FullName,
+			&i.DateOfBirth,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const softDeleteStudent = `-- name: SoftDeleteStudent :exec
 UPDATE students
 SET deleted_at = NOW(), updated_at = NOW()

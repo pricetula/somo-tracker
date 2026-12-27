@@ -16,6 +16,18 @@ ORDER BY
   s.created_at DESC
 LIMIT $6 OFFSET $7;
 
+-- name: ListStudentsCursor :many
+SELECT s.id, s.school_id, s.admission_number, s.full_name, s.date_of_birth,
+       s.created_at, s.updated_at, s.deleted_at, s.status
+FROM students s
+WHERE s.school_id = $1
+  AND s.deleted_at IS NULL
+  AND ($2::text = '' OR s.full_name ILIKE '%' || $2 || '%' OR s.admission_number ILIKE '%' || $2 || '%')
+  AND ($3::text = '' OR s.status = ANY(string_to_array($3, ',')))
+  AND (s.created_at, s.id) > ($4::timestamptz, $5::uuid)
+ORDER BY s.created_at DESC, s.id DESC
+LIMIT $6;
+
 -- name: GetStudentByID :one
 SELECT s.id, s.school_id, s.admission_number, s.full_name, s.date_of_birth,
        s.created_at, s.updated_at, s.deleted_at, s.status

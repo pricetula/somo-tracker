@@ -33,15 +33,15 @@ export function SubjectsTable() {
   }) => {
     return (
       <>
-        <button className="text-sm text-muted-foreground hover:text-foreground" onClick={() => {}}>
+        <Button variant="ghost" size="sm" onClick={() => {}}>
           View
-        </button>
-        <button className="text-sm text-muted-foreground hover:text-foreground" onClick={() => {}}>
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => {}}>
           Edit
-        </button>
-        <button className="text-sm text-muted-foreground hover:text-foreground" onClick={() => {}}>
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => {}}>
           Toggle Active
-        </button>
+        </Button>
       </>
     );
   };

@@ -32,6 +32,7 @@ export function GuardiansTable() {
         columns={guardiansColumns}
         fetchPage={fetchPage}
         getRowId={getGuardianId}
+        addUrl="/invites/add?role=guardian"
         pageSize={20}
         enableVirtualization
         renderRowActions={renderRowActions}

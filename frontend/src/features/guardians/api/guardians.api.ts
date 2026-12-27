@@ -27,7 +27,7 @@ interface ListParams {
   limit: number;
   search?: string;
   sorting: { id: string; desc: boolean }[];
-  filters: Record<string, unknown>;
+  filters?: Record<string, unknown>;
 }
 
 export async function listGuardians({
@@ -35,7 +35,7 @@ export async function listGuardians({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListParams): Promise<{ data: Guardian[]; nextCursor: string | null; hasMore: boolean }> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));

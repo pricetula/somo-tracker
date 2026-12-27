@@ -1,7 +1,6 @@
 "use client";
 
 import { DataTable } from "@/components/shared/data-table";
-import type { DataTableBulkActionContext } from "@/components/shared/data-table/types";
 import { listAdmins } from "../api/admin.api";
 import { adminKeys } from "../api/admin.keys";
 import type { Admin } from "../api/admin.api";
@@ -11,10 +10,8 @@ export function AdminsTable() {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
-  }) => listAdmins(params);
+  }) => listAdmins({ ...params, filters: {} });
 
   const renderRowActions = (_context: {
     row: Admin;

@@ -1,7 +1,6 @@
 "use client";
 
 import { DataTable } from "@/components/shared/data-table";
-import type { DataTableBulkActionContext } from "@/components/shared/data-table/types";
 import { listTeachers } from "../api/teachers.api";
 import { teacherKeys } from "../api/teachers.keys";
 import type { Teacher } from "../api/teachers.api";
@@ -11,9 +10,7 @@ export function TeachersTable() {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
   }) => listTeachers(params);
 
   const renderRowActions = (_context: {

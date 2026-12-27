@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
-import type { DataTableBulkActionContext, DataTablePage } from "@/components/shared/data-table/types";
+import type { DataTablePage } from "@/components/shared/data-table/types";
 import { subjectColumns, getSubjectId } from "../columns";
 import { listSchoolSubjects } from "../api/subjects.api";
 import { subjectKeys } from "../api/subjects.keys";
@@ -12,9 +12,7 @@ export function SubjectsTable() {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
   }): Promise<DataTablePage<SchoolSubjectWithLevel>> => {
     return listSchoolSubjects(params);
   };
@@ -39,19 +37,6 @@ export function SubjectsTable() {
     );
   };
 
-  const renderBulkActions = (context: DataTableBulkActionContext) => {
-    return (
-      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-        <Button variant="outline" size="sm" onClick={context.clearSelection}>
-          Clear selection
-        </Button>
-        <Button variant="outline" size="sm" onClick={context.refresh}>
-          Refresh
-        </Button>
-      </div>
-    );
-  };
-
   return (
     <div className="w-full">
       <DataTable<SchoolSubjectWithLevel>
@@ -63,7 +48,6 @@ export function SubjectsTable() {
         initialSorting={[{ id: "code", desc: false }]}
         pageSize={20}
         enableVirtualization
-        renderBulkActions={renderBulkActions}
         renderRowActions={renderRowActions}
       />
     </div>

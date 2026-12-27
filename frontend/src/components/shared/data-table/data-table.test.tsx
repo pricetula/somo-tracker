@@ -43,8 +43,6 @@ const defaultTableApi = {
   error: null,
   hasMorePages: false,
   loadMore: vi.fn(),
-  search: '',
-  setSearch: vi.fn(),
   sorting: [],
   setSorting: vi.fn(),
   selectedIds: new Set<string>(),
@@ -73,7 +71,6 @@ const renderTable = (overrides: Partial<Parameters<typeof DataTable>[0]> = {}) =
   ;(useDataTable as ReturnType<typeof vi.fn>).mockReturnValue(defaultTableApi)
 
   const onDelete = vi.fn(async () => ({ deletedIds: [], failed: [] }))
-  const renderBulkActions = vi.fn(() => <div>bulk actions</div>)
 
   const utils = render(
     <DataTable<User>
@@ -83,13 +80,12 @@ const renderTable = (overrides: Partial<Parameters<typeof DataTable>[0]> = {}) =
       getRowId={(row) => row.id}
       queryKey={['users']}
       enableRowSelection
-      renderBulkActions={renderBulkActions}
       onDelete={onDelete}
       {...overrides}
     />,
   )
 
-  return { ...utils, onDelete, renderBulkActions }
+  return { ...utils, onDelete }
 }
 
 describe('DataTable', () => {
@@ -158,18 +154,6 @@ describe('DataTable', () => {
     expect(screen.getAllByText('Alice Johnson').length).toBeGreaterThan(0)
     expect(screen.getByText('Bob Smith')).toBeInTheDocument()
     expect(screen.getByText('Charlie Brown')).toBeInTheDocument()
-  })
-
-  it('calls setSearch when search input changes', () => {
-    vi.useFakeTimers()
-    renderTable()
-
-    const searchInput = screen.getByPlaceholderText('Search…')
-    fireEvent.input(searchInput, { target: { value: 'Alice' } })
-    vi.advanceTimersByTime(300)
-
-    expect(defaultTableApi.setSearch).toHaveBeenCalledWith('Alice')
-    vi.useRealTimers()
   })
 
   it('calls setSorting when column header is clicked', () => {
@@ -260,19 +244,9 @@ describe('DataTable', () => {
 
 describe('DataTableToolbar', () => {
   const renderToolbar = (overrides: Partial<Parameters<typeof DataTableToolbar>[0]> = {}) => {
-    const defaultProps = {
-      id: 'test-toolbar',
-      search: '',
-      setSearch: vi.fn(),
-    }
+    const defaultProps = {}
     return render(<DataTableToolbar {...defaultProps} {...overrides} />)
   }
-
-  it('renders search input', () => {
-    renderToolbar()
-
-    expect(screen.getByPlaceholderText('Search…')).toBeInTheDocument()
-  })
 
   it('renders Add link when addUrl is provided', () => {
     renderToolbar({ addUrl: '/students/add' })
@@ -286,22 +260,5 @@ describe('DataTableToolbar', () => {
     renderToolbar()
 
     expect(screen.queryByRole('link', { name: /^Add$/ })).not.toBeInTheDocument()
-  })
-
-  it('debounces search changes', () => {
-    vi.useFakeTimers()
-    const setSearch = vi.fn()
-    renderToolbar({ setSearch })
-
-    const searchInput = screen.getByPlaceholderText('Search…')
-    fireEvent.input(searchInput, { target: { value: 'Alice' } })
-
-    // Should not call setSearch immediately
-    expect(setSearch).not.toHaveBeenCalled()
-
-    vi.advanceTimersByTime(300)
-    expect(setSearch).toHaveBeenCalledWith('Alice')
-
-    vi.useRealTimers()
   })
 })

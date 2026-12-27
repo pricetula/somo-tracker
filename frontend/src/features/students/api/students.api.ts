@@ -17,7 +17,7 @@ interface ListStudentsParams {
   limit: number;
   search?: string;
   sorting: { id: string; desc: boolean }[];
-  filters: Record<string, unknown>;
+  filters?: Record<string, unknown>;
 }
 
 export async function listStudents({
@@ -25,7 +25,7 @@ export async function listStudents({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListStudentsParams): Promise<DataTablePage<Student>> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));

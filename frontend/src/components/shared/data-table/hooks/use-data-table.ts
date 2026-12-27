@@ -19,9 +19,7 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     fetchPage,
     getRowId,
     pageSize = 50,
-    initialFilterConditions = [],
     initialSorting = [],
-    filters: filterConfig = [],
     enableRowSelection = false,
     enableVirtualization = false,
     onDelete,
@@ -32,44 +30,16 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectAllMode, setSelectAllMode] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const isMountedRef = useRef(false);
 
-  const {
-    search,
-    setSearch,
-    sorting,
-    setSorting,
-    filterConditions,
-    setFilterConditions,
-  } = useDataTableUrlState(initialFilterConditions, initialSorting, filterConfig);
-
-  // Convert DataTableFilterCondition[] to the Record<string, unknown> shape
-  // expected by fetchPage and the backend API.
-  const filters = useMemo(() => {
-    const result: Record<string, unknown> = {};
-    for (const condition of filterConditions) {
-      if (condition.values.length === 0) continue;
-      result[condition.fieldId] =
-        condition.values.length > 1 ? condition.values : condition.values[0];
-    }
-    return result;
-  }, [filterConditions]);
+  const { sorting, setSorting } = useDataTableUrlState(initialSorting);
 
   const query = useInfiniteQuery<DataTablePage<T>, Error>({
-    queryKey: [
-      ...queryKey,
-      "list",
-      search,
-      JSON.stringify(sorting),
-      JSON.stringify(filters),
-    ],
+    queryKey: [...queryKey, "list", JSON.stringify(sorting)],
     queryFn: ({ pageParam = null }) =>
       fetchPage({
         cursor: pageParam as string | null,
         limit: pageSize,
-        search,
         sorting,
-        filters,
       }),
     getNextPageParam: (lastPage) =>
       lastPage.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined,
@@ -87,18 +57,6 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
   const isInitialLoading = query.isFetching && pages.length <= 1;
   const isLoadingMore = query.isFetching && pages.length > 1;
   const error = query.error;
-
-  // Clear selection when search or filters change (scope changes), but preserve
-  // it when only sorting changes.
-  const filtersKey = JSON.stringify(filters);
-  useEffect(() => {
-    if (!isMountedRef.current) {
-      isMountedRef.current = true;
-      return;
-    }
-    setSelectedIds(new Set());
-    setSelectAllMode(false);
-  }, [search, filtersKey]);
 
   const totalRowCount = allRows.length;
   const selectedCount = selectedIds.size;
@@ -274,13 +232,8 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     hasMorePages,
     loadMore,
     // URL state
-    search,
-    setSearch,
     sorting,
     setSorting,
-    filterConditions,
-    setFilterConditions,
-    filters,
     pageSize,
     // Selection
     selectedIds,
@@ -291,9 +244,7 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     toggleRowSelection,
     toggleSelectAll,
     // Virtualization
-    virtualizer,
     virtualRows,
-    scrollRef,
     enableVirtualization,
     // Deletion
     deleteMutation,

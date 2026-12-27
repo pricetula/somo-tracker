@@ -1,7 +1,6 @@
 "use client";
 
 import { DataTable } from "@/components/shared/data-table";
-import type { DataTableBulkActionContext } from "@/components/shared/data-table/types";
 import { listOwners } from "../api/owner.api";
 import { ownerKeys } from "../api/owner.keys";
 import type { Owner } from "../api/owner.api";
@@ -11,9 +10,7 @@ export function OwnersTable() {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
   }) => listOwners(params);
 
   const renderRowActions = (_context: {

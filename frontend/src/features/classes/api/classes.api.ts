@@ -37,7 +37,7 @@ interface ListParams {
   limit: number;
   search?: string;
   sorting: { id: string; desc: boolean }[];
-  filters: Record<string, unknown>;
+  filters?: Record<string, unknown>;
 }
 
 export async function listGradeYears({
@@ -45,7 +45,7 @@ export async function listGradeYears({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListParams): Promise<{ data: GradeYear[]; nextCursor: string | null; hasMore: boolean }> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
@@ -107,7 +107,7 @@ export async function listStreams({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListParams): Promise<{ data: Stream[]; nextCursor: string | null; hasMore: boolean }> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
@@ -167,7 +167,7 @@ export async function listClasses({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListParams): Promise<{ data: Class[]; nextCursor: string | null; hasMore: boolean }> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));

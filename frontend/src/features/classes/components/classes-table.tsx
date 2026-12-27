@@ -3,7 +3,6 @@
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
-import type { DataTableBulkActionContext } from "@/components/shared/data-table/types";
 import { listClasses } from "../api/classes.api";
 import { classKeys } from "../api/classes.keys";
 import type { Class } from "../api/classes.api";
@@ -12,9 +11,7 @@ export function ClassesTable() {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
   }) => listClasses(params);
 
   const renderRowActions = (_context: {

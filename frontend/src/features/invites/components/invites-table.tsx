@@ -3,9 +3,8 @@
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
-import type { DataTableBulkActionContext } from "@/components/shared/data-table/types";
+
 import { invitesColumns, getInviteId } from "../columns";
-import { inviteFilters } from "../filters";
 import { listInvites } from "../api/invites.api";
 import type { Invite } from "../api/invites.api";
 
@@ -13,10 +12,8 @@ export function InvitesTable() {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
-  }) => listInvites(params);
+  }) => listInvites({ ...params, filters: {} });
 
   const renderRowActions = (_context: {
     row: Invite;
@@ -31,28 +28,6 @@ export function InvitesTable() {
     );
   };
 
-  const renderBulkActions = (context: DataTableBulkActionContext) => {
-    return (
-      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-        <Button
-          variant="destructive"
-          size="sm"
-          onClick={() => {
-            // Handled by the shared delete flow
-          }}
-        >
-          Rescind {context.selectedCount}
-        </Button>
-        <Button variant="outline" size="sm" onClick={context.clearSelection}>
-          Clear selection
-        </Button>
-        <Button variant="outline" size="sm" onClick={context.refresh}>
-          Refresh
-        </Button>
-      </div>
-    );
-  };
-
   return (
     <div className="w-full">
       <DataTable<Invite>
@@ -63,11 +38,9 @@ export function InvitesTable() {
         getRowId={getInviteId}
         addUrl="/invites/add"
         initialSorting={[{ id: "created_at", desc: true }]}
-        filters={inviteFilters}
         pageSize={20}
         enableRowSelection
         enableVirtualization
-        renderBulkActions={renderBulkActions}
         renderRowActions={renderRowActions}
       />
     </div>

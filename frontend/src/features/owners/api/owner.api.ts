@@ -13,7 +13,7 @@ interface ListParams {
   limit: number;
   search?: string;
   sorting: { id: string; desc: boolean }[];
-  filters: Record<string, unknown>;
+  filters?: Record<string, unknown>;
 }
 
 export async function listOwners({
@@ -21,7 +21,7 @@ export async function listOwners({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListParams): Promise<{ data: Owner[]; nextCursor: string | null; hasMore: boolean }> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));

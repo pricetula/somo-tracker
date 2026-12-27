@@ -14,13 +14,6 @@ export interface DataTablePage<T> {
   hasMore: boolean;
 }
 
-export interface DataTableBulkActionContext {
-  selectedIds: string[];
-  selectedCount: number;
-  clearSelection: () => void;
-  refresh: () => void;
-}
-
 export interface DataTableRowActionContext<T> {
   row: T;
   rowId: string;
@@ -36,43 +29,6 @@ export interface BulkDeleteResult {
   }[];
 }
 
-export interface DataTableFilterOption {
-  label: string;
-  value: string;
-  disabled?: boolean;
-  /**
-   * Optional avatar URL for people values (e.g. assignee, owner).
-   * When present, the filter value renders with an avatar instead of plain text.
-   */
-  avatarUrl?: string;
-}
-
-export interface DataTableFilterCondition {
-  fieldId: string;
-  operator: string;
-  values: string[];
-}
-
-export interface DataTableFilter {
-  id: string;
-  label: string;
-  options: DataTableFilterOption[];
-  defaultValue?: string;
-  /**
-   * "select" (single value) or "multi-select" (checkboxes). Defaults to "select".
-   */
-  type?: "select" | "multi-select";
-  /**
-   * Available operators for this filter, e.g. ["is", "is not", "includes"].
-   * Defaults to ["is"].
-   */
-  operators?: string[];
-  /**
-   * When true, filter values render with avatars (people fields like assignee).
-   */
-  people?: boolean;
-}
-
 export interface DataTableProps<T extends RowData> {
   id: string;
 
@@ -83,22 +39,14 @@ export interface DataTableProps<T extends RowData> {
   fetchPage: (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: SortingState;
-    filters: Record<string, unknown>;
   }) => Promise<DataTablePage<T>>;
 
   getRowId: (row: T) => string;
 
   pageSize?: number;
 
-  initialFilterConditions?: DataTableFilterCondition[];
-
   initialSorting?: SortingState;
-
-  filters?: DataTableFilter[];
-
-  renderBulkActions?: (context: DataTableBulkActionContext) => React.ReactNode;
 
   renderRowActions?: (context: DataTableRowActionContext<T>) => React.ReactNode;
 

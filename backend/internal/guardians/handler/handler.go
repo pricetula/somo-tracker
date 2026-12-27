@@ -1,7 +1,10 @@
 package handler
 
 import (
+	"encoding/base64"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -60,7 +63,11 @@ func getActiveSchoolID(c fiber.Ctx) (uuid.UUID, error) {
 // @Tags         guardians
 // @Produce      json
 // @Param        limit query int false "Page size (default 20, max 100)"
-// @Param        offset query int false "Page offset"
+// @Param        offset query int false "Page offset (used when no cursor)"
+// @Param        search query string false "Search by full name, phone, or email"
+// @Param        sort query string false "Sort column (full_name, created_at)"
+// @Param        order query string false "Sort direction (asc, desc)"
+// @Param        cursor query string false "Cursor for keyset pagination (from next_cursor in previous response)"
 // @Success      200 {object} service.GuardianListResponse
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      401 {object} apperr.ErrorResponse
@@ -77,12 +84,57 @@ func (h *Handler) ListGuardians(c fiber.Ctx) error {
 		return err
 	}
 
-	resp, err := h.svc.ListGuardians(c.Context(), schoolID, page.Limit, page.Offset)
+	search := c.Query("search")
+
+	sortBy := c.Query("sort")
+	sortOrder := c.Query("order")
+	validSort := map[string]bool{"full_name": true, "created_at": true}
+	if !validSort[sortBy] {
+		sortBy = "created_at"
+		sortOrder = "desc"
+	}
+	if sortOrder != "asc" && sortOrder != "desc" {
+		sortOrder = "desc"
+	}
+
+	var cursorCreatedAt time.Time
+	var cursorID uuid.UUID
+	if cursorStr := c.Query("cursor"); cursorStr != "" {
+		var err error
+		cursorCreatedAt, cursorID, err = decodeCursor(cursorStr)
+		if err != nil {
+			return apperr.New(apperr.INVALID_REQUEST, "invalid cursor")
+		}
+	}
+
+	resp, err := h.svc.ListGuardians(c.Context(), schoolID, page.Limit, page.Offset, search, sortBy, sortOrder, cursorCreatedAt, cursorID)
 	if err != nil {
 		return err
 	}
 
 	return c.Status(http.StatusOK).JSON(resp)
+}
+
+// decodeCursor decodes a base64-encoded cursor string into created_at and id.
+// Format: base64("created_at_rfc3339|id").
+func decodeCursor(cursor string) (time.Time, uuid.UUID, error) {
+	raw, err := base64.StdEncoding.DecodeString(cursor)
+	if err != nil {
+		return time.Time{}, uuid.Nil, err
+	}
+	parts := strings.SplitN(string(raw), "|", 2)
+	if len(parts) != 2 {
+		return time.Time{}, uuid.Nil, apperr.New(apperr.INVALID_REQUEST, "invalid cursor format")
+	}
+	createdAt, err := time.Parse(time.RFC3339Nano, parts[0])
+	if err != nil {
+		return time.Time{}, uuid.Nil, err
+	}
+	id, err := uuid.Parse(parts[1])
+	if err != nil {
+		return time.Time{}, uuid.Nil, err
+	}
+	return createdAt, id, nil
 }
 
 // GetGuardian returns a guardian by ID.

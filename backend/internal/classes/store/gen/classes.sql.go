@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -220,19 +221,94 @@ const listClasses = `-- name: ListClasses :many
 SELECT c.id, c.school_id, c.grade_year_id, c.stream_id, c.class_name,
        c.is_active, c.created_at, c.updated_at
 FROM classes c
-WHERE c.school_id = $1 AND c.is_active = TRUE
-ORDER BY c.class_name
-LIMIT $2 OFFSET $3
+WHERE c.school_id = $1
+  AND c.is_active = TRUE
+  AND ($2::text = '' OR c.class_name ILIKE '%' || $2 || '%')
+ORDER BY
+  CASE WHEN $3 = 'class_name' AND $4 = 'asc' THEN c.class_name END ASC,
+  CASE WHEN $3 = 'class_name' AND $4 = 'desc' THEN c.class_name END DESC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'asc' THEN c.created_at END ASC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'desc' THEN c.created_at END DESC,
+  c.created_at DESC
+LIMIT $5 OFFSET $6
 `
 
 type ListClassesParams struct {
 	SchoolID uuid.UUID
+	Column2  string
+	Column3  interface{}
+	Column4  interface{}
 	Limit    int32
 	Offset   int32
 }
 
 func (q *Queries) ListClasses(ctx context.Context, arg ListClassesParams) ([]Class, error) {
-	rows, err := q.db.QueryContext(ctx, listClasses, arg.SchoolID, arg.Limit, arg.Offset)
+	rows, err := q.db.QueryContext(ctx, listClasses,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Class
+	for rows.Next() {
+		var i Class
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.GradeYearID,
+			&i.StreamID,
+			&i.ClassName,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listClassesCursor = `-- name: ListClassesCursor :many
+SELECT c.id, c.school_id, c.grade_year_id, c.stream_id, c.class_name,
+       c.is_active, c.created_at, c.updated_at
+FROM classes c
+WHERE c.school_id = $1
+  AND c.is_active = TRUE
+  AND ($2::text = '' OR c.class_name ILIKE '%' || $2 || '%')
+  AND (c.created_at, c.id) > ($3::timestamptz, $4::uuid)
+ORDER BY c.created_at DESC, c.id DESC
+LIMIT $5
+`
+
+type ListClassesCursorParams struct {
+	SchoolID uuid.UUID
+	Column2  string
+	Column3  time.Time
+	Column4  uuid.UUID
+	Limit    int32
+}
+
+func (q *Queries) ListClassesCursor(ctx context.Context, arg ListClassesCursorParams) ([]Class, error) {
+	rows, err := q.db.QueryContext(ctx, listClassesCursor,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+	)
 	if err != nil {
 		return nil, err
 	}

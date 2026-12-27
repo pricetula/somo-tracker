@@ -24,8 +24,13 @@ type mockStore struct {
 	mock.Mock
 }
 
-func (m *mockStore) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Guardian, error) {
-	args := m.Called(ctx, schoolID, limit, offset)
+func (m *mockStore) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Guardian, error) {
+	args := m.Called(ctx, schoolID, limit, offset, search, sortBy, sortOrder)
+	return args.Get(0).([]storegen.Guardian), args.Error(1)
+}
+
+func (m *mockStore) ListGuardiansCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Guardian, error) {
+	args := m.Called(ctx, schoolID, limit, search, cursorCreatedAt, cursorID)
 	return args.Get(0).([]storegen.Guardian), args.Error(1)
 }
 
@@ -212,7 +217,7 @@ func TestListGuardians(t *testing.T) {
 		schoolID := uuid.New()
 		ctx := context.Background()
 
-		ms.On("ListGuardians", mock.Anything, schoolID, int32(20), int32(0)).Return([]storegen.Guardian{
+		ms.On("ListGuardians", ctx, schoolID, int32(21), int32(0), "", "created_at", "desc", mock.Anything, mock.Anything).Return([]storegen.Guardian{
 			{
 				ID:                 uuid.New(),
 				SchoolID:           schoolID,
@@ -227,7 +232,7 @@ func TestListGuardians(t *testing.T) {
 			},
 		}, nil)
 
-		resp, err := svc.ListGuardians(ctx, schoolID, 20, 0)
+		resp, err := svc.ListGuardians(ctx, schoolID, int32(20), int32(0), "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.NoError(t, err)
 		assert.Len(t, resp.Guardians, 1)

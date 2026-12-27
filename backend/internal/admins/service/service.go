@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"time"
 
@@ -43,17 +44,39 @@ type AdminResponse struct {
 
 // AdminListResponse is the response for listing admins.
 type AdminListResponse struct {
-	Admins []AdminResponse `json:"admins"`
-	Limit  int32           `json:"limit"`
-	Offset int32           `json:"offset"`
+	Admins   []AdminResponse `json:"admins"`
+	Limit    int32           `json:"limit"`
+	Offset   int32           `json:"offset"`
+	NextCursor string         `json:"next_cursor,omitempty"`
+	HasMore   bool            `json:"has_more"`
 }
 
 // ListAdmins returns a page of admins for a school.
-func (s *Service) ListAdmins(ctx context.Context, schoolID uuid.UUID, limit, offset int32) (*AdminListResponse, error) {
-	rows, err := s.store.ListAdmins(ctx, schoolID, limit, offset)
+// Supports both cursor-based (keyset) and offset-based pagination.
+// Fetches limit+1 rows to determine hasMore; returns at most limit rows.
+func (s *Service) ListAdmins(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*AdminListResponse, error) {
+	var rows []store.Admin
+	var err error
+	var fetchLimit int32
+
+	useCursor := !cursorCreatedAt.IsZero() && cursorID != uuid.Nil &&
+		sortBy == "created_at" && sortOrder == "desc"
+
+	if useCursor {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListAdminsCursor(ctx, schoolID, fetchLimit, search, cursorCreatedAt, cursorID)
+	} else {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListAdmins(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder)
+	}
 	if err != nil {
 		s.log.Error(ctx, err, "list admins failed", "school_id", schoolID)
 		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to list admins")
+	}
+
+	hasMore := int32(len(rows)) > fetchLimit - 1
+	if hasMore {
+		rows = rows[:limit]
 	}
 
 	admins := make([]AdminResponse, 0, len(rows))
@@ -70,11 +93,30 @@ func (s *Service) ListAdmins(ctx context.Context, schoolID uuid.UUID, limit, off
 		})
 	}
 
+	nextCursor := ""
+	if hasMore && len(admins) > 0 {
+		last := admins[len(admins)-1]
+		lastID, perr := uuid.Parse(last.ID)
+		if perr != nil {
+			return nil, apperr.New(apperr.INTERNAL_ERROR, "invalid admin ID")
+		}
+		nextCursor = encodeCursor(last.CreatedAt, lastID)
+	}
+
 	return &AdminListResponse{
-		Admins: admins,
-		Limit:  limit,
-		Offset: offset,
+		Admins:   admins,
+		Limit:    limit,
+		Offset:   offset,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
 	}, nil
+}
+
+// encodeCursor creates a base64-encoded cursor string from the last row's
+// created_at and id. Format: base64("created_at_rfc3339|id").
+func encodeCursor(createdAt time.Time, id uuid.UUID) string {
+	payload := createdAt.Format(time.RFC3339Nano) + "|" + id.String()
+	return base64.StdEncoding.EncodeToString([]byte(payload))
 }
 
 // GetAdmin returns a single admin by ID within a school.

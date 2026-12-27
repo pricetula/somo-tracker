@@ -3,14 +3,16 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	storegen "somotracker/internal/teachers/store/gen"
+	"somotracker/internal/teachers/store"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
-	"somotracker/internal/teachers/store"
 )
 
 // Service handles teacher business logic.
@@ -41,9 +43,11 @@ type TeacherResponse struct {
 
 // TeacherListResponse is the response for listing teachers.
 type TeacherListResponse struct {
-	Teachers []TeacherResponse `json:"teachers"`
-	Limit    int32             `json:"limit"`
-	Offset   int32             `json:"offset"`
+	Teachers   []TeacherResponse `json:"teachers"`
+	Limit      int32             `json:"limit"`
+	Offset     int32             `json:"offset"`
+	NextCursor string            `json:"next_cursor,omitempty"`
+	HasMore    bool              `json:"has_more"`
 }
 
 // CreateTeacherRequest is the request body for POST /api/v1/teachers.
@@ -109,12 +113,32 @@ func (s *Service) GetTeacher(ctx context.Context, teacherID, schoolID uuid.UUID)
 	}, nil
 }
 
-// ListTeachers returns a page of teachers for a school.
-func (s *Service) ListTeachers(ctx context.Context, schoolID uuid.UUID, limit, offset int32) (*TeacherListResponse, error) {
-	rows, err := s.store.ListTeachers(ctx, schoolID, limit, offset)
+// ListTeachers returns a page of active teachers for a school.
+// Supports both cursor-based (keyset) and offset-based pagination.
+// Fetches limit+1 rows to determine hasMore; returns at most limit rows.
+func (s *Service) ListTeachers(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*TeacherListResponse, error) {
+	var rows []storegen.Teacher
+	var err error
+	var fetchLimit int32
+
+	useCursor := !cursorCreatedAt.IsZero() && cursorID != uuid.Nil &&
+		sortBy == "created_at" && sortOrder == "desc"
+
+	if useCursor {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListTeachersCursor(ctx, schoolID, fetchLimit, search, cursorCreatedAt, cursorID)
+	} else {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListTeachers(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder)
+	}
 	if err != nil {
 		s.log.Error(ctx, err, "list teachers failed", "school_id", schoolID)
 		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to list teachers")
+	}
+
+	hasMore := int32(len(rows)) > fetchLimit - 1
+	if hasMore {
+		rows = rows[:limit]
 	}
 
 	teachers := make([]TeacherResponse, 0, len(rows))
@@ -129,11 +153,30 @@ func (s *Service) ListTeachers(ctx context.Context, schoolID uuid.UUID, limit, o
 		})
 	}
 
+	nextCursor := ""
+	if hasMore && len(teachers) > 0 {
+		last := teachers[len(teachers)-1]
+		lastID, perr := uuid.Parse(last.ID)
+		if perr != nil {
+			return nil, apperr.New(apperr.INTERNAL_ERROR, "invalid teacher ID")
+		}
+		nextCursor = encodeCursor(last.CreatedAt, lastID)
+	}
+
 	return &TeacherListResponse{
-		Teachers: teachers,
-		Limit:    limit,
-		Offset:   offset,
+		Teachers:   teachers,
+		Limit:      limit,
+		Offset:     offset,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
 	}, nil
+}
+
+// encodeCursor creates a base64-encoded cursor string from the last row's
+// created_at and id. Format: base64("created_at_rfc3339|id").
+func encodeCursor(createdAt time.Time, id uuid.UUID) string {
+	payload := createdAt.Format(time.RFC3339Nano) + "|" + id.String()
+	return base64.StdEncoding.EncodeToString([]byte(payload))
 }
 
 // UpdateTeacher updates a teacher's employee number and full name.

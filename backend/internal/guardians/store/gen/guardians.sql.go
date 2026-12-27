@@ -217,18 +217,94 @@ SELECT id, school_id, full_name, phone, email, relationship, address,
        is_emergency_contact, created_at, updated_at, deleted_at
 FROM guardians
 WHERE school_id = $1 AND deleted_at IS NULL
-ORDER BY full_name
-LIMIT $2 OFFSET $3
+  AND ($2::text = '' OR full_name ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%')
+ORDER BY
+  CASE WHEN $3 = 'full_name' AND $4 = 'asc' THEN full_name END ASC,
+  CASE WHEN $3 = 'full_name' AND $4 = 'desc' THEN full_name END DESC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'asc' THEN created_at END ASC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'desc' THEN created_at END DESC,
+  created_at DESC
+LIMIT $5 OFFSET $6
 `
 
 type ListGuardiansParams struct {
 	SchoolID uuid.UUID
+	Column2  string
+	Column3  interface{}
+	Column4  interface{}
 	Limit    int32
 	Offset   int32
 }
 
 func (q *Queries) ListGuardians(ctx context.Context, arg ListGuardiansParams) ([]Guardian, error) {
-	rows, err := q.db.QueryContext(ctx, listGuardians, arg.SchoolID, arg.Limit, arg.Offset)
+	rows, err := q.db.QueryContext(ctx, listGuardians,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Guardian
+	for rows.Next() {
+		var i Guardian
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.FullName,
+			&i.Phone,
+			&i.Email,
+			&i.Relationship,
+			&i.Address,
+			&i.IsEmergencyContact,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGuardiansCursor = `-- name: ListGuardiansCursor :many
+SELECT id, school_id, full_name, phone, email, relationship, address,
+       is_emergency_contact, created_at, updated_at, deleted_at
+FROM guardians
+WHERE school_id = $1 AND deleted_at IS NULL
+  AND ($2::text = '' OR full_name ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%')
+  AND (created_at, id) > ($3::timestamptz, $4::uuid)
+ORDER BY created_at DESC, id DESC
+LIMIT $5
+`
+
+type ListGuardiansCursorParams struct {
+	SchoolID uuid.UUID
+	Column2  string
+	Column3  time.Time
+	Column4  uuid.UUID
+	Limit    int32
+}
+
+func (q *Queries) ListGuardiansCursor(ctx context.Context, arg ListGuardiansCursorParams) ([]Guardian, error) {
+	rows, err := q.db.QueryContext(ctx, listGuardiansCursor,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+	)
 	if err != nil {
 		return nil, err
 	}

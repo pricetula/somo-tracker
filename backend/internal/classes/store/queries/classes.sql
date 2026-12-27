@@ -55,9 +55,27 @@ WHERE id = $1 AND school_id = $5;
 SELECT c.id, c.school_id, c.grade_year_id, c.stream_id, c.class_name,
        c.is_active, c.created_at, c.updated_at
 FROM classes c
-WHERE c.school_id = $1 AND c.is_active = TRUE
-ORDER BY c.class_name
-LIMIT $2 OFFSET $3;
+WHERE c.school_id = $1
+  AND c.is_active = TRUE
+  AND ($2::text = '' OR c.class_name ILIKE '%' || $2 || '%')
+ORDER BY
+  CASE WHEN $3 = 'class_name' AND $4 = 'asc' THEN c.class_name END ASC,
+  CASE WHEN $3 = 'class_name' AND $4 = 'desc' THEN c.class_name END DESC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'asc' THEN c.created_at END ASC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'desc' THEN c.created_at END DESC,
+  c.created_at DESC
+LIMIT $5 OFFSET $6;
+
+-- name: ListClassesCursor :many
+SELECT c.id, c.school_id, c.grade_year_id, c.stream_id, c.class_name,
+       c.is_active, c.created_at, c.updated_at
+FROM classes c
+WHERE c.school_id = $1
+  AND c.is_active = TRUE
+  AND ($2::text = '' OR c.class_name ILIKE '%' || $2 || '%')
+  AND (c.created_at, c.id) > ($3::timestamptz, $4::uuid)
+ORDER BY c.created_at DESC, c.id DESC
+LIMIT $5;
 
 -- name: GetClassByID :one
 SELECT c.id, c.school_id, c.grade_year_id, c.stream_id, c.class_name,

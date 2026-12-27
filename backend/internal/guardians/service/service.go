@@ -3,10 +3,12 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	storegen "somotracker/internal/guardians/store/gen"
 	"somotracker/internal/guardians/store"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
@@ -45,9 +47,11 @@ type GuardianResponse struct {
 
 // GuardianListResponse is the response for listing guardians.
 type GuardianListResponse struct {
-	Guardians []GuardianResponse `json:"guardians"`
-	Limit     int32              `json:"limit"`
-	Offset    int32              `json:"offset"`
+	Guardians  []GuardianResponse `json:"guardians"`
+	Limit      int32              `json:"limit"`
+	Offset     int32              `json:"offset"`
+	NextCursor string             `json:"next_cursor,omitempty"`
+	HasMore    bool               `json:"has_more"`
 }
 
 // StudentGuardianResponse represents a student-guardian link in the API response.
@@ -146,12 +150,32 @@ func (s *Service) GetGuardian(ctx context.Context, guardianID, schoolID uuid.UUI
 	}, nil
 }
 
-// ListGuardians returns a page of guardians for a school.
-func (s *Service) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32) (*GuardianListResponse, error) {
-	rows, err := s.store.ListGuardians(ctx, schoolID, limit, offset)
+// ListGuardians returns a page of active guardians for a school.
+// Supports both cursor-based (keyset) and offset-based pagination.
+// Fetches limit+1 rows to determine hasMore; returns at most limit rows.
+func (s *Service) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*GuardianListResponse, error) {
+	var rows []storegen.Guardian
+	var err error
+	var fetchLimit int32
+
+	useCursor := !cursorCreatedAt.IsZero() && cursorID != uuid.Nil &&
+		sortBy == "created_at" && sortOrder == "desc"
+
+	if useCursor {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListGuardiansCursor(ctx, schoolID, fetchLimit, search, cursorCreatedAt, cursorID)
+	} else {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListGuardians(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder)
+	}
 	if err != nil {
 		s.log.Error(ctx, err, "list guardians failed", "school_id", schoolID)
 		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to list guardians")
+	}
+
+	hasMore := int32(len(rows)) > fetchLimit - 1
+	if hasMore {
+		rows = rows[:limit]
 	}
 
 	guardians := make([]GuardianResponse, 0, len(rows))
@@ -170,11 +194,30 @@ func (s *Service) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, 
 		})
 	}
 
+	nextCursor := ""
+	if hasMore && len(guardians) > 0 {
+		last := guardians[len(guardians)-1]
+		lastID, perr := uuid.Parse(last.ID)
+		if perr != nil {
+			return nil, apperr.New(apperr.INTERNAL_ERROR, "invalid guardian ID")
+		}
+		nextCursor = encodeCursor(last.CreatedAt, lastID)
+	}
+
 	return &GuardianListResponse{
-		Guardians: guardians,
-		Limit:     limit,
-		Offset:    offset,
+		Guardians:  guardians,
+		Limit:      limit,
+		Offset:     offset,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
 	}, nil
+}
+
+// encodeCursor creates a base64-encoded cursor string from the last row's
+// created_at and id. Format: base64("created_at_rfc3339|id").
+func encodeCursor(createdAt time.Time, id uuid.UUID) string {
+	payload := createdAt.Format(time.RFC3339Nano) + "|" + id.String()
+	return base64.StdEncoding.EncodeToString([]byte(payload))
 }
 
 // UpdateGuardian updates a guardian's contact information.

@@ -1,14 +1,36 @@
 -- name: ListStudents :many
 SELECT s.id, s.school_id, s.admission_number, s.full_name, s.date_of_birth,
-       s.created_at, s.updated_at, s.deleted_at
+       s.created_at, s.updated_at, s.deleted_at, s.status
 FROM students s
-WHERE s.school_id = $1 AND s.deleted_at IS NULL
-ORDER BY s.full_name
-LIMIT $2 OFFSET $3;
+WHERE s.school_id = $1
+  AND s.deleted_at IS NULL
+  AND ($2::text = '' OR s.full_name ILIKE '%' || $2 || '%' OR s.admission_number ILIKE '%' || $2 || '%')
+  AND ($3::text = '' OR s.status = ANY(string_to_array($3, ',')))
+ORDER BY
+  CASE WHEN $4 = 'full_name' AND $5 = 'asc' THEN s.full_name END ASC,
+  CASE WHEN $4 = 'full_name' AND $5 = 'desc' THEN s.full_name END DESC,
+  CASE WHEN $4 = 'admission_number' AND $5 = 'asc' THEN s.admission_number END ASC,
+  CASE WHEN $4 = 'admission_number' AND $5 = 'desc' THEN s.admission_number END DESC,
+  CASE WHEN $4 = 'created_at' AND $5 = 'asc' THEN s.created_at END ASC,
+  CASE WHEN $4 = 'created_at' AND $5 = 'desc' THEN s.created_at END DESC,
+  s.created_at DESC
+LIMIT $6 OFFSET $7;
+
+-- name: ListStudentsCursor :many
+SELECT s.id, s.school_id, s.admission_number, s.full_name, s.date_of_birth,
+       s.created_at, s.updated_at, s.deleted_at, s.status
+FROM students s
+WHERE s.school_id = $1
+  AND s.deleted_at IS NULL
+  AND ($2::text = '' OR s.full_name ILIKE '%' || $2 || '%' OR s.admission_number ILIKE '%' || $2 || '%')
+  AND ($3::text = '' OR s.status = ANY(string_to_array($3, ',')))
+  AND (s.created_at, s.id) < ($4::timestamptz, $5::uuid)
+ORDER BY s.created_at DESC, s.id DESC
+LIMIT $6;
 
 -- name: GetStudentByID :one
 SELECT s.id, s.school_id, s.admission_number, s.full_name, s.date_of_birth,
-       s.created_at, s.updated_at, s.deleted_at
+       s.created_at, s.updated_at, s.deleted_at, s.status
 FROM students s
 WHERE s.id = $1 AND s.school_id = $2 AND s.deleted_at IS NULL;
 
@@ -19,7 +41,7 @@ WHERE school_id = $1 AND admission_number = $2 AND deleted_at IS NULL;
 -- name: CreateStudent :one
 INSERT INTO students (school_id, admission_number, full_name, date_of_birth)
 VALUES ($1, $2, $3, $4)
-RETURNING id, school_id, admission_number, full_name, date_of_birth, created_at, updated_at, deleted_at;
+RETURNING id, school_id, admission_number, full_name, date_of_birth, created_at, updated_at, deleted_at, status;
 
 -- name: UpdateStudent :exec
 UPDATE students

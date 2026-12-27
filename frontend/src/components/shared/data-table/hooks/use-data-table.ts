@@ -21,6 +21,7 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     pageSize = 50,
     initialFilters = {},
     initialSorting = [],
+    filters: filterConfig = [],
     enableRowSelection = false,
     enableVirtualization = false,
     onDelete,
@@ -40,7 +41,7 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     setSorting,
     filters,
     setFilters,
-  } = useDataTableUrlState(initialFilters, initialSorting);
+  } = useDataTableUrlState(initialFilters, initialSorting, filterConfig);
 
   const query = useInfiniteQuery<DataTablePage<T>, Error>({
     queryKey: [

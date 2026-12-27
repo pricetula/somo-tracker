@@ -373,15 +373,30 @@ SELECT ss.id, ss.school_id, ss.education_level_id, ss.code, ss.name,
        el.id AS education_level_id__1, el.name AS level_name, el.sort_order
 FROM school_subjects ss
 JOIN education_levels el ON el.id = ss.education_level_id
-WHERE ss.school_id = $1 AND ss.is_active = TRUE
+WHERE ss.school_id = $1
   AND ($2::uuid IS NULL OR ss.education_level_id = $2)
-ORDER BY el.sort_order, ss.code
-LIMIT $3 OFFSET $4
+  AND ($3::text = '' OR ss.code ILIKE '%' || $3 || '%' OR ss.name ILIKE '%' || $3 || '%')
+  AND ($4 = '' OR ss.is_compulsory = ($4 = 'true'))
+  AND ($5 = '' OR ss.is_active = ($5 = 'true'))
+ORDER BY
+  CASE WHEN $6 = 'code' AND $7 = 'asc' THEN ss.code END ASC,
+  CASE WHEN $6 = 'code' AND $7 = 'desc' THEN ss.code END DESC,
+  CASE WHEN $6 = 'name' AND $7 = 'asc' THEN ss.name END ASC,
+  CASE WHEN $6 = 'name' AND $7 = 'desc' THEN ss.name END DESC,
+  CASE WHEN $6 = 'level_name' AND $7 = 'asc' THEN el.name END ASC,
+  CASE WHEN $6 = 'level_name' AND $7 = 'desc' THEN el.name END DESC,
+  el.sort_order ASC, ss.code ASC
+LIMIT $8 OFFSET $9
 `
 
 type ListSchoolSubjectsWithLevelParams struct {
 	SchoolID uuid.UUID
 	Column2  uuid.UUID
+	Column3  string
+	Column4  interface{}
+	Column5  interface{}
+	Column6  interface{}
+	Column7  interface{}
 	Limit    int32
 	Offset   int32
 }
@@ -404,6 +419,11 @@ func (q *Queries) ListSchoolSubjectsWithLevel(ctx context.Context, arg ListSchoo
 	rows, err := q.db.QueryContext(ctx, listSchoolSubjectsWithLevel,
 		arg.SchoolID,
 		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Column5,
+		arg.Column6,
+		arg.Column7,
 		arg.Limit,
 		arg.Offset,
 	)

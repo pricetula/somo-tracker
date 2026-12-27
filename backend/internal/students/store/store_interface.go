@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	storegen "somotracker/internal/students/store/gen"
@@ -10,7 +11,8 @@ import (
 
 // StoreInterface defines the methods the students service needs from the store.
 type StoreInterface interface {
-	ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Student, error)
+	ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, statuses, sortBy, sortOrder string) ([]storegen.Student, error)
+	ListStudentsCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search, statuses string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Student, error)
 	GetStudentByID(ctx context.Context, studentID, schoolID uuid.UUID) (*storegen.Student, error)
 	GetStudentByAdmissionNumber(ctx context.Context, schoolID uuid.UUID, admissionNumber string) (uuid.UUID, error)
 	CreateStudent(ctx context.Context, schoolID uuid.UUID, admissionNumber, fullName string, dateOfBirth sql.NullTime) (*storegen.Student, error)

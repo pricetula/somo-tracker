@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	storegen "somotracker/internal/guardians/store/gen"
@@ -10,7 +11,8 @@ import (
 
 // StoreInterface defines the methods the guardians service needs from the store.
 type StoreInterface interface {
-	ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Guardian, error)
+	ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Guardian, error)
+	ListGuardiansCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Guardian, error)
 	GetGuardianByID(ctx context.Context, guardianID, schoolID uuid.UUID) (*storegen.Guardian, error)
 	GetGuardianByPhone(ctx context.Context, schoolID uuid.UUID, phone string) (uuid.UUID, error)
 	CreateGuardian(ctx context.Context, schoolID uuid.UUID, fullName, phone, email, relationship, address string, isEmergencyContact bool) (*storegen.Guardian, error)

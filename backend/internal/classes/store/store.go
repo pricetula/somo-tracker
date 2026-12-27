@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	storegen "somotracker/internal/classes/store/gen"
@@ -122,12 +123,28 @@ func (s *Store) UpdateStream(ctx context.Context, streamID, schoolID uuid.UUID, 
 	})
 }
 
-// ListClasses returns a page of active classes for a school.
-func (s *Store) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Class, error) {
+// ListClasses returns a page of active classes for a school, with optional
+// search and sort parameters.
+func (s *Store) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Class, error) {
 	return s.q.ListClasses(ctx, storegen.ListClassesParams{
 		SchoolID: schoolID,
+		Column2:  search,
+		Column3:  sortBy,
+		Column4:  sortOrder,
 		Limit:    limit,
 		Offset:   offset,
+	})
+}
+
+// ListClassesCursor returns a page of active classes using keyset
+// pagination. Only supports the default sort (created_at DESC, id DESC).
+func (s *Store) ListClassesCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Class, error) {
+	return s.q.ListClassesCursor(ctx, storegen.ListClassesCursorParams{
+		SchoolID:   schoolID,
+		Column2:    search,
+		Column3:    cursorCreatedAt,
+		Column4:    cursorID,
+		Limit:      limit,
 	})
 }
 

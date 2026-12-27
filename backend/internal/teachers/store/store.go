@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	"somotracker/internal/platform/db"
@@ -30,12 +31,28 @@ func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
 	return s.pool.StdlibDB.BeginTx(ctx, nil)
 }
 
-// ListTeachers returns a page of active teachers for a school.
-func (s *Store) ListTeachers(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Teacher, error) {
+// ListTeachers returns a page of active teachers for a school, with optional
+// search and sort parameters.
+func (s *Store) ListTeachers(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Teacher, error) {
 	return s.q.ListTeachers(ctx, storegen.ListTeachersParams{
 		SchoolID: schoolID,
+		Column2:  search,
+		Column3:  sortBy,
+		Column4:  sortOrder,
 		Limit:    limit,
 		Offset:   offset,
+	})
+}
+
+// ListTeachersCursor returns a page of active teachers using keyset
+// pagination. Only supports the default sort (created_at DESC, id DESC).
+func (s *Store) ListTeachersCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Teacher, error) {
+	return s.q.ListTeachersCursor(ctx, storegen.ListTeachersCursorParams{
+		SchoolID:   schoolID,
+		Column2:    search,
+		Column3:    cursorCreatedAt,
+		Column4:    cursorID,
+		Limit:      limit,
 	})
 }
 

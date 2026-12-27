@@ -23,8 +23,16 @@ type mockStore struct {
 	mock.Mock
 }
 
-func (m *mockStore) ListAdmins(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]store.Admin, error) {
-	args := m.Called(ctx, schoolID, limit, offset)
+func (m *mockStore) ListAdmins(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]store.Admin, error) {
+	args := m.Called(ctx, schoolID, limit, offset, search, sortBy, sortOrder)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]store.Admin), args.Error(1)
+}
+
+func (m *mockStore) ListAdminsCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]store.Admin, error) {
+	args := m.Called(ctx, schoolID, limit, search, cursorCreatedAt, cursorID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
@@ -66,7 +74,7 @@ func TestListAdmins(t *testing.T) {
 		ctx := context.Background()
 
 		adminID := uuid.New()
-		ms.On("ListAdmins", mock.Anything, schoolID, int32(20), int32(0)).Return([]store.Admin{
+		ms.On("ListAdmins", ctx, schoolID, int32(21), int32(0), "", "created_at", "desc", mock.Anything, mock.Anything).Return([]store.Admin{
 			{
 				ID:               adminID.String(),
 				Email:            "admin@example.com",
@@ -80,7 +88,7 @@ func TestListAdmins(t *testing.T) {
 			},
 		}, nil)
 
-		resp, err := svc.ListAdmins(ctx, schoolID, 20, 0)
+		resp, err := svc.ListAdmins(ctx, schoolID, int32(20), int32(0), "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.NoError(t, err)
 		assert.Len(t, resp.Admins, 1)
@@ -98,9 +106,9 @@ func TestListAdmins(t *testing.T) {
 		schoolID := uuid.New()
 		ctx := context.Background()
 
-		ms.On("ListAdmins", mock.Anything, schoolID, int32(20), int32(0)).Return([]store.Admin{}, nil)
+		ms.On("ListAdmins", ctx, schoolID, int32(21), int32(0), "", "created_at", "desc", mock.Anything, mock.Anything).Return([]store.Admin{}, nil)
 
-		resp, err := svc.ListAdmins(ctx, schoolID, 20, 0)
+		resp, err := svc.ListAdmins(ctx, schoolID, int32(20), int32(0), "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.NoError(t, err)
 		assert.Empty(t, resp.Admins)
@@ -113,9 +121,9 @@ func TestListAdmins(t *testing.T) {
 		schoolID := uuid.New()
 		ctx := context.Background()
 
-		ms.On("ListAdmins", mock.Anything, schoolID, int32(20), int32(0)).Return(nil, errors.New("db error"))
+		ms.On("ListAdmins", ctx, schoolID, int32(21), int32(0), "", "created_at", "desc", mock.Anything, mock.Anything).Return(nil, errors.New("db error"))
 
-		_, err := svc.ListAdmins(ctx, schoolID, 20, 0)
+		_, err := svc.ListAdmins(ctx, schoolID, int32(20), int32(0), "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.Error(t, err)
 		assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)

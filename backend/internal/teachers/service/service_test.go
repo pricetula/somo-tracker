@@ -24,8 +24,13 @@ type mockStore struct {
 	mock.Mock
 }
 
-func (m *mockStore) ListTeachers(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Teacher, error) {
-	args := m.Called(ctx, schoolID, limit, offset)
+func (m *mockStore) ListTeachers(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Teacher, error) {
+	args := m.Called(ctx, schoolID, limit, offset, search, sortBy, sortOrder)
+	return args.Get(0).([]storegen.Teacher), args.Error(1)
+}
+
+func (m *mockStore) ListTeachersCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Teacher, error) {
+	args := m.Called(ctx, schoolID, limit, search, cursorCreatedAt, cursorID)
 	return args.Get(0).([]storegen.Teacher), args.Error(1)
 }
 
@@ -181,7 +186,7 @@ func TestListTeachers(t *testing.T) {
 		schoolID := uuid.New()
 		ctx := context.Background()
 
-		ms.On("ListTeachers", mock.Anything, schoolID, int32(20), int32(0)).Return([]storegen.Teacher{
+		ms.On("ListTeachers", ctx, schoolID, int32(21), int32(0), "", "created_at", "desc", mock.Anything, mock.Anything).Return([]storegen.Teacher{
 			{
 				ID:             uuid.New(),
 				SchoolID:       schoolID,
@@ -192,7 +197,7 @@ func TestListTeachers(t *testing.T) {
 			},
 		}, nil)
 
-		resp, err := svc.ListTeachers(ctx, schoolID, 20, 0)
+		resp, err := svc.ListTeachers(ctx, schoolID, int32(20), int32(0), "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.NoError(t, err)
 		assert.Len(t, resp.Teachers, 1)

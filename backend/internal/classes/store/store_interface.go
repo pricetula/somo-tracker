@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	storegen "somotracker/internal/classes/store/gen"
@@ -20,7 +21,8 @@ type StoreInterface interface {
 	CreateStream(ctx context.Context, schoolID uuid.UUID, name string, sortOrder int32) (*storegen.Stream, error)
 	UpdateStream(ctx context.Context, streamID, schoolID uuid.UUID, name string, sortOrder int32, isActive bool) error
 
-	ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Class, error)
+	ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Class, error)
+	ListClassesCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Class, error)
 	GetClassByID(ctx context.Context, classID, schoolID uuid.UUID) (*storegen.Class, error)
 	CreateClass(ctx context.Context, schoolID, gradeYearID, streamID uuid.UUID, className string) (*storegen.Class, error)
 	UpdateClass(ctx context.Context, classID, schoolID uuid.UUID, gradeYearID, streamID uuid.UUID, className string, isActive bool) error

@@ -163,8 +163,32 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Page offset",
+                        "description": "Page offset (used when no cursor)",
                         "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search by name or email",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort column (created_at)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort direction (asc, desc)",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cursor for keyset pagination (from next_cursor in previous response)",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],
@@ -1325,20 +1349,32 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Page offset",
+                        "description": "Page offset (used when no cursor)",
                         "name": "offset",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filter by grade year ID",
-                        "name": "grade_year_id",
+                        "description": "Search by class name",
+                        "name": "search",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "Filter by stream ID",
-                        "name": "stream_id",
+                        "description": "Sort column (class_name, created_at)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort direction (asc, desc)",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cursor for keyset pagination (from next_cursor in previous response)",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],
@@ -1346,10 +1382,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/service.ClassResponse"
-                            }
+                            "$ref": "#/definitions/service.ClassListResponse"
                         }
                     },
                     "400": {
@@ -1813,8 +1846,32 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Page offset",
+                        "description": "Page offset (used when no cursor)",
                         "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search by full name, phone, or email",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort column (full_name, created_at)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort direction (asc, desc)",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cursor for keyset pagination (from next_cursor in previous response)",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],
@@ -2083,8 +2140,32 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Page offset",
+                        "description": "Page offset (used when no cursor)",
                         "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search by name or email",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort column (created_at)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort direction (asc, desc)",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cursor for keyset pagination (from next_cursor in previous response)",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],
@@ -2472,6 +2553,36 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Search by code or name",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by compulsory (true/false)",
+                        "name": "is_compulsory",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by active status (true/false)",
+                        "name": "is_active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort column (code, name, level_name)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort direction (asc, desc)",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Page size",
                         "name": "limit",
@@ -2488,10 +2599,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/handler.SchoolSubjectWithLevelResponse"
-                            }
+                            "$ref": "#/definitions/handler.SchoolSubjectListResponse"
                         }
                     },
                     "400": {
@@ -3697,8 +3805,38 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Page offset",
+                        "description": "Page offset (used when no cursor)",
                         "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search by full name or admission number",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort column (full_name, admission_number, created_at)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort direction (asc, desc)",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by status (repeat for multiple, e.g. ?status=active\u0026status=inactive)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cursor for keyset pagination (from next_cursor in previous response)",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],
@@ -4193,8 +4331,32 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Page offset",
+                        "description": "Page offset (used when no cursor)",
                         "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Search by full name or employee number",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort column (full_name, created_at)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Sort direction (asc, desc)",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Cursor for keyset pagination (from next_cursor in previous response)",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],
@@ -5758,6 +5920,29 @@ const docTemplate = `{
                 }
             }
         },
+        "handler.SchoolSubjectListResponse": {
+            "type": "object",
+            "properties": {
+                "has_more": {
+                    "type": "boolean"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "offset": {
+                    "type": "integer"
+                },
+                "subjects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.SchoolSubjectWithLevelResponse"
+                    }
+                }
+            }
+        },
         "handler.SchoolSubjectWithLevelResponse": {
             "type": "object",
             "properties": {
@@ -5989,8 +6174,14 @@ const docTemplate = `{
                         "$ref": "#/definitions/service.AdminResponse"
                     }
                 },
+                "has_more": {
+                    "type": "boolean"
+                },
                 "limit": {
                     "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
                 },
                 "offset": {
                     "type": "integer"
@@ -6230,6 +6421,29 @@ const docTemplate = `{
                 },
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "service.ClassListResponse": {
+            "type": "object",
+            "properties": {
+                "classes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/service.ClassResponse"
+                    }
+                },
+                "has_more": {
+                    "type": "boolean"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "offset": {
+                    "type": "integer"
                 }
             }
         },
@@ -6882,8 +7096,14 @@ const docTemplate = `{
                         "$ref": "#/definitions/service.GuardianResponse"
                     }
                 },
+                "has_more": {
+                    "type": "boolean"
+                },
                 "limit": {
                     "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
                 },
                 "offset": {
                     "type": "integer"
@@ -6983,8 +7203,14 @@ const docTemplate = `{
         "service.OwnerListResponse": {
             "type": "object",
             "properties": {
+                "has_more": {
+                    "type": "boolean"
+                },
                 "limit": {
                     "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
                 },
                 "offset": {
                     "type": "integer"
@@ -7358,8 +7584,14 @@ const docTemplate = `{
         "service.StudentListResponse": {
             "type": "object",
             "properties": {
+                "has_more": {
+                    "type": "boolean"
+                },
                 "limit": {
                     "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
                 },
                 "offset": {
                     "type": "integer"
@@ -7393,6 +7625,9 @@ const docTemplate = `{
                 "school_id": {
                     "type": "string"
                 },
+                "status": {
+                    "type": "string"
+                },
                 "updated_at": {
                     "type": "string"
                 }
@@ -7401,8 +7636,14 @@ const docTemplate = `{
         "service.TeacherListResponse": {
             "type": "object",
             "properties": {
+                "has_more": {
+                    "type": "boolean"
+                },
                 "limit": {
                     "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
                 },
                 "offset": {
                     "type": "integer"

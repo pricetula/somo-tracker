@@ -168,8 +168,16 @@ export interface paths {
                 query?: {
                     /** @description Page size (default 20, max 100) */
                     limit?: number;
-                    /** @description Page offset */
+                    /** @description Page offset (used when no cursor) */
                     offset?: number;
+                    /** @description Search by name or email */
+                    search?: string;
+                    /** @description Sort column (created_at) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
+                    /** @description Cursor for keyset pagination (from next_cursor in previous response) */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1658,12 +1666,16 @@ export interface paths {
                 query?: {
                     /** @description Page size (default 20, max 100) */
                     limit?: number;
-                    /** @description Page offset */
+                    /** @description Page offset (used when no cursor) */
                     offset?: number;
-                    /** @description Filter by grade year ID */
-                    grade_year_id?: string;
-                    /** @description Filter by stream ID */
-                    stream_id?: string;
+                    /** @description Search by class name */
+                    search?: string;
+                    /** @description Sort column (class_name, created_at) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
+                    /** @description Cursor for keyset pagination (from next_cursor in previous response) */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1677,7 +1689,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["service.ClassResponse"][];
+                        "application/json": components["schemas"]["service.ClassListResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -2248,8 +2260,16 @@ export interface paths {
                 query?: {
                     /** @description Page size (default 20, max 100) */
                     limit?: number;
-                    /** @description Page offset */
+                    /** @description Page offset (used when no cursor) */
                     offset?: number;
+                    /** @description Search by full name, phone, or email */
+                    search?: string;
+                    /** @description Sort column (full_name, created_at) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
+                    /** @description Cursor for keyset pagination (from next_cursor in previous response) */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2583,8 +2603,16 @@ export interface paths {
                 query?: {
                     /** @description Page size (default 20, max 100) */
                     limit?: number;
-                    /** @description Page offset */
+                    /** @description Page offset (used when no cursor) */
                     offset?: number;
+                    /** @description Search by name or email */
+                    search?: string;
+                    /** @description Sort column (created_at) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
+                    /** @description Cursor for keyset pagination (from next_cursor in previous response) */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3095,6 +3123,16 @@ export interface paths {
                 query?: {
                     /** @description Filter by education level ID */
                     education_level_id?: string;
+                    /** @description Search by code or name */
+                    search?: string;
+                    /** @description Filter by compulsory (true/false) */
+                    is_compulsory?: string;
+                    /** @description Filter by active status (true/false) */
+                    is_active?: string;
+                    /** @description Sort column (code, name, level_name) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
                     /** @description Page size */
                     limit?: number;
                     /** @description Page offset */
@@ -3112,7 +3150,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["handler.SchoolSubjectWithLevelResponse"][];
+                        "application/json": components["schemas"]["handler.SchoolSubjectListResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -4566,8 +4604,18 @@ export interface paths {
                 query?: {
                     /** @description Page size (default 20, max 100) */
                     limit?: number;
-                    /** @description Page offset */
+                    /** @description Page offset (used when no cursor) */
                     offset?: number;
+                    /** @description Search by full name or admission number */
+                    search?: string;
+                    /** @description Sort column (full_name, admission_number, created_at) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
+                    /** @description Filter by status (repeat for multiple, e.g. ?status=active&status=inactive) */
+                    status?: string;
+                    /** @description Cursor for keyset pagination (from next_cursor in previous response) */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -5202,8 +5250,16 @@ export interface paths {
                 query?: {
                     /** @description Page size (default 20, max 100) */
                     limit?: number;
-                    /** @description Page offset */
+                    /** @description Page offset (used when no cursor) */
                     offset?: number;
+                    /** @description Search by full name or employee number */
+                    search?: string;
+                    /** @description Sort column (full_name, created_at) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
+                    /** @description Cursor for keyset pagination (from next_cursor in previous response) */
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -6835,6 +6891,13 @@ export interface components {
             message?: string;
             ok?: boolean;
         };
+        "handler.SchoolSubjectListResponse": {
+            has_more?: boolean;
+            limit?: number;
+            next_cursor?: string;
+            offset?: number;
+            subjects?: components["schemas"]["handler.SchoolSubjectWithLevelResponse"][];
+        };
         "handler.SchoolSubjectWithLevelResponse": {
             code?: string;
             created_at?: string;
@@ -6913,7 +6976,9 @@ export interface components {
         };
         "service.AdminListResponse": {
             admins?: components["schemas"]["service.AdminResponse"][];
+            has_more?: boolean;
             limit?: number;
+            next_cursor?: string;
             offset?: number;
         };
         "service.AdminResponse": {
@@ -6990,6 +7055,13 @@ export interface components {
             code?: string;
             id?: string;
             message?: string;
+        };
+        "service.ClassListResponse": {
+            classes?: components["schemas"]["service.ClassResponse"][];
+            has_more?: boolean;
+            limit?: number;
+            next_cursor?: string;
+            offset?: number;
         };
         "service.ClassResponse": {
             class_name?: string;
@@ -7176,7 +7248,9 @@ export interface components {
         };
         "service.GuardianListResponse": {
             guardians?: components["schemas"]["service.GuardianResponse"][];
+            has_more?: boolean;
             limit?: number;
+            next_cursor?: string;
             offset?: number;
         };
         "service.GuardianResponse": {
@@ -7210,7 +7284,9 @@ export interface components {
             next_cursor?: string;
         };
         "service.OwnerListResponse": {
+            has_more?: boolean;
             limit?: number;
+            next_cursor?: string;
             offset?: number;
             owners?: components["schemas"]["service.OwnerResponse"][];
         };
@@ -7328,7 +7404,9 @@ export interface components {
             updated_at?: string;
         };
         "service.StudentListResponse": {
+            has_more?: boolean;
             limit?: number;
+            next_cursor?: string;
             offset?: number;
             students?: components["schemas"]["service.StudentResponse"][];
         };
@@ -7339,10 +7417,13 @@ export interface components {
             full_name?: string;
             id?: string;
             school_id?: string;
+            status?: string;
             updated_at?: string;
         };
         "service.TeacherListResponse": {
+            has_more?: boolean;
             limit?: number;
+            next_cursor?: string;
             offset?: number;
             teachers?: components["schemas"]["service.TeacherResponse"][];
         };

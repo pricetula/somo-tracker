@@ -232,6 +232,21 @@ definitions:
       ok:
         type: boolean
     type: object
+  handler.SchoolSubjectListResponse:
+    properties:
+      has_more:
+        type: boolean
+      limit:
+        type: integer
+      next_cursor:
+        type: string
+      offset:
+        type: integer
+      subjects:
+        items:
+          $ref: '#/definitions/handler.SchoolSubjectWithLevelResponse'
+        type: array
+    type: object
   handler.SchoolSubjectWithLevelResponse:
     properties:
       code:
@@ -384,8 +399,12 @@ definitions:
         items:
           $ref: '#/definitions/service.AdminResponse'
         type: array
+      has_more:
+        type: boolean
       limit:
         type: integer
+      next_cursor:
+        type: string
       offset:
         type: integer
     type: object
@@ -542,6 +561,21 @@ definitions:
         type: string
       message:
         type: string
+    type: object
+  service.ClassListResponse:
+    properties:
+      classes:
+        items:
+          $ref: '#/definitions/service.ClassResponse'
+        type: array
+      has_more:
+        type: boolean
+      limit:
+        type: integer
+      next_cursor:
+        type: string
+      offset:
+        type: integer
     type: object
   service.ClassResponse:
     properties:
@@ -989,8 +1023,12 @@ definitions:
         items:
           $ref: '#/definitions/service.GuardianResponse'
         type: array
+      has_more:
+        type: boolean
       limit:
         type: integer
+      next_cursor:
+        type: string
       offset:
         type: integer
     type: object
@@ -1055,8 +1093,12 @@ definitions:
     type: object
   service.OwnerListResponse:
     properties:
+      has_more:
+        type: boolean
       limit:
         type: integer
+      next_cursor:
+        type: string
       offset:
         type: integer
       owners:
@@ -1303,8 +1345,12 @@ definitions:
     type: object
   service.StudentListResponse:
     properties:
+      has_more:
+        type: boolean
       limit:
         type: integer
+      next_cursor:
+        type: string
       offset:
         type: integer
       students:
@@ -1326,13 +1372,19 @@ definitions:
         type: string
       school_id:
         type: string
+      status:
+        type: string
       updated_at:
         type: string
     type: object
   service.TeacherListResponse:
     properties:
+      has_more:
+        type: boolean
       limit:
         type: integer
+      next_cursor:
+        type: string
       offset:
         type: integer
       teachers:
@@ -1653,10 +1705,26 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Page offset
+      - description: Page offset (used when no cursor)
         in: query
         name: offset
         type: integer
+      - description: Search by name or email
+        in: query
+        name: search
+        type: string
+      - description: Sort column (created_at)
+        in: query
+        name: sort
+        type: string
+      - description: Sort direction (asc, desc)
+        in: query
+        name: order
+        type: string
+      - description: Cursor for keyset pagination (from next_cursor in previous response)
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
@@ -2423,17 +2491,25 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Page offset
+      - description: Page offset (used when no cursor)
         in: query
         name: offset
         type: integer
-      - description: Filter by grade year ID
+      - description: Search by class name
         in: query
-        name: grade_year_id
+        name: search
         type: string
-      - description: Filter by stream ID
+      - description: Sort column (class_name, created_at)
         in: query
-        name: stream_id
+        name: sort
+        type: string
+      - description: Sort direction (asc, desc)
+        in: query
+        name: order
+        type: string
+      - description: Cursor for keyset pagination (from next_cursor in previous response)
+        in: query
+        name: cursor
         type: string
       produces:
       - application/json
@@ -2441,9 +2517,7 @@ paths:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/service.ClassResponse'
-            type: array
+            $ref: '#/definitions/service.ClassListResponse'
         "400":
           description: Bad Request
           schema:
@@ -2745,10 +2819,26 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Page offset
+      - description: Page offset (used when no cursor)
         in: query
         name: offset
         type: integer
+      - description: Search by full name, phone, or email
+        in: query
+        name: search
+        type: string
+      - description: Sort column (full_name, created_at)
+        in: query
+        name: sort
+        type: string
+      - description: Sort direction (asc, desc)
+        in: query
+        name: order
+        type: string
+      - description: Cursor for keyset pagination (from next_cursor in previous response)
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
@@ -2924,10 +3014,26 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Page offset
+      - description: Page offset (used when no cursor)
         in: query
         name: offset
         type: integer
+      - description: Search by name or email
+        in: query
+        name: search
+        type: string
+      - description: Sort column (created_at)
+        in: query
+        name: sort
+        type: string
+      - description: Sort direction (asc, desc)
+        in: query
+        name: order
+        type: string
+      - description: Cursor for keyset pagination (from next_cursor in previous response)
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
@@ -3187,6 +3293,26 @@ paths:
         in: query
         name: education_level_id
         type: string
+      - description: Search by code or name
+        in: query
+        name: search
+        type: string
+      - description: Filter by compulsory (true/false)
+        in: query
+        name: is_compulsory
+        type: string
+      - description: Filter by active status (true/false)
+        in: query
+        name: is_active
+        type: string
+      - description: Sort column (code, name, level_name)
+        in: query
+        name: sort
+        type: string
+      - description: Sort direction (asc, desc)
+        in: query
+        name: order
+        type: string
       - description: Page size
         in: query
         name: limit
@@ -3201,9 +3327,7 @@ paths:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/handler.SchoolSubjectWithLevelResponse'
-            type: array
+            $ref: '#/definitions/handler.SchoolSubjectListResponse'
         "400":
           description: Bad Request
           schema:
@@ -3997,10 +4121,30 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Page offset
+      - description: Page offset (used when no cursor)
         in: query
         name: offset
         type: integer
+      - description: Search by full name or admission number
+        in: query
+        name: search
+        type: string
+      - description: Sort column (full_name, admission_number, created_at)
+        in: query
+        name: sort
+        type: string
+      - description: Sort direction (asc, desc)
+        in: query
+        name: order
+        type: string
+      - description: Filter by status (repeat for multiple, e.g. ?status=active&status=inactive)
+        in: query
+        name: status
+        type: string
+      - description: Cursor for keyset pagination (from next_cursor in previous response)
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
@@ -4325,10 +4469,26 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Page offset
+      - description: Page offset (used when no cursor)
         in: query
         name: offset
         type: integer
+      - description: Search by full name or employee number
+        in: query
+        name: search
+        type: string
+      - description: Sort column (full_name, created_at)
+        in: query
+        name: sort
+        type: string
+      - description: Sort direction (asc, desc)
+        in: query
+        name: order
+        type: string
+      - description: Cursor for keyset pagination (from next_cursor in previous response)
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:

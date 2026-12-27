@@ -200,8 +200,8 @@ export async function listClasses({
       created_at: c.created_at,
       updated_at: c.updated_at,
     })),
-    nextCursor: null,
-    hasMore: false,
+    nextCursor: raw.next_cursor ?? null,
+    hasMore: raw.has_more ?? false,
   };
 }
 

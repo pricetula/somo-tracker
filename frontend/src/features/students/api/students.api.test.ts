@@ -9,8 +9,8 @@ const makePage = (overrides: Partial<{
   students: Student[];
 }> = {}) => {
   const students: Student[] = overrides.students ?? [
-    { id: "std_001", admission_number: "ADM-001", full_name: "Ashley Example", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
-    { id: "std_002", admission_number: "ADM-002", full_name: "Benny Testwood", created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" },
+    { id: "std_001", admission_number: "ADM-001", full_name: "Ashley Example", status: "active", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
+    { id: "std_002", admission_number: "ADM-002", full_name: "Benny Testwood", status: "active", created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" },
   ];
   return {
     students,
@@ -35,10 +35,10 @@ describe("listStudents", () => {
 
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [url] = mockFetch.mock.calls[0];
-    expect(String(url)).toBe("/api/students?limit=50");
+    expect(String(url)).toBe("/api/students?limit=50&offset=0");
   });
 
-  it("passes offset, search, sorting and filters as query params", async () => {
+  it("passes cursor, search, sorting and filters as query params", async () => {
     await listStudents({
       cursor: "abc",
       limit: 20,
@@ -50,7 +50,7 @@ describe("listStudents", () => {
     const [url] = mockFetch.mock.calls[0];
     const u = new URL(String(url), "http://localhost");
     expect(u.searchParams.get("limit")).toBe("20");
-    expect(u.searchParams.get("offset")).toBe("abc");
+    expect(u.searchParams.get("cursor")).toBe("abc");
     expect(u.searchParams.get("search")).toBe("ashley");
     expect(u.searchParams.get("sort")).toBe("created_at");
     expect(u.searchParams.get("order")).toBe("desc");

@@ -120,7 +120,7 @@ func (f *fakeStore) ListSchoolSubjects(ctx context.Context, schoolID uuid.UUID, 
 	return nil, nil
 }
 
-func (f *fakeStore) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
+func (f *fakeStore) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32, search string, isCompulsory, isActive string, sortBy, sortOrder string) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
 	return nil, nil
 }
 func (f *fakeStore) GetSchoolSubjectByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.SchoolSubject, error) {

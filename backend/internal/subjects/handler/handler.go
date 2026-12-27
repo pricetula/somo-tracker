@@ -46,6 +46,15 @@ type SchoolSubjectWithLevelResponse struct {
 	LevelSortOrder   int32     `json:"level_sort_order"`
 }
 
+// SchoolSubjectListResponse is the paginated response for listing school subjects.
+type SchoolSubjectListResponse struct {
+	Subjects   []SchoolSubjectWithLevelResponse `json:"subjects"`
+	Limit      int32                            `json:"limit"`
+	Offset     int32                            `json:"offset"`
+	NextCursor string                           `json:"next_cursor,omitempty"`
+	HasMore    bool                             `json:"has_more"`
+}
+
 // Handler is the HTTP handler for the subjects domain.
 type Handler struct {
 	schoolsSvc *service.Service
@@ -176,9 +185,14 @@ func (h *Handler) ListSystemSubjects(c fiber.Ctx) error {
 // @Tags         subjects
 // @Produce      json
 // @Param        education_level_id query string false "Filter by education level ID"
+// @Param        search query string false "Search by code or name"
+// @Param        is_compulsory query string false "Filter by compulsory (true/false)"
+// @Param        is_active query string false "Filter by active status (true/false)"
+// @Param        sort query string false "Sort column (code, name, level_name)"
+// @Param        order query string false "Sort direction (asc, desc)"
 // @Param        limit query int false "Page size"
 // @Param        offset query int false "Page offset"
-// @Success      200 {object} []handler.SchoolSubjectWithLevelResponse
+// @Success      200 {object} handler.SchoolSubjectListResponse
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      404 {object} apperr.ErrorResponse
 // @Router       /api/v1/school-subjects [get]
@@ -206,14 +220,51 @@ func (h *Handler) ListSchoolSubjects(c fiber.Ctx) error {
 		educationLevelID = uuid.NullUUID{UUID: parsedID, Valid: true}
 	}
 
-	subjects, err := h.schoolsSvc.GetSchoolSubjectsWithLevel(c.Context(), schoolID, educationLevelID, page.Limit, page.Offset)
-	if err != nil {
-		return err
+	search := c.Query("search")
+
+	var isCompulsory string
+	isCompulsoryStr := c.Query("is_compulsory")
+	if isCompulsoryStr != "" {
+		if isCompulsoryStr != "true" && isCompulsoryStr != "false" {
+			return apperr.New(apperr.INVALID_REQUEST, "is_compulsory must be true or false")
+		}
+		isCompulsory = isCompulsoryStr
 	}
 
-	resp := make([]SchoolSubjectWithLevelResponse, len(subjects))
-	for i, subj := range subjects {
-		resp[i] = SchoolSubjectWithLevelResponse{
+	var isActive string
+	isActiveStr := c.Query("is_active")
+	if isActiveStr != "" {
+		if isActiveStr != "true" && isActiveStr != "false" {
+			return apperr.New(apperr.INVALID_REQUEST, "is_active must be true or false")
+		}
+		isActive = isActiveStr
+	}
+
+	sortBy := c.Query("sort")
+	sortOrder := c.Query("order")
+	validSort := map[string]bool{"code": true, "name": true, "level_name": true}
+	if !validSort[sortBy] {
+		sortBy = "code"
+		sortOrder = "asc"
+	}
+	if sortOrder != "asc" && sortOrder != "desc" {
+		sortOrder = "asc"
+	}
+
+	rows, hasMore, nextCursor := h.schoolsSvc.GetSchoolSubjectsWithLevel(
+		c.Context(), schoolID, educationLevelID, page.Limit, page.Offset,
+		search, isCompulsory, isActive, sortBy, sortOrder,
+	)
+
+	resp := SchoolSubjectListResponse{
+		Subjects:   make([]SchoolSubjectWithLevelResponse, len(rows)),
+		Limit:      page.Limit,
+		Offset:     page.Offset,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
+	}
+	for i, subj := range rows {
+		resp.Subjects[i] = SchoolSubjectWithLevelResponse{
 			ID:               subj.ID.String(),
 			SchoolID:         subj.SchoolID.String(),
 			EducationLevelID: subj.EducationLevelID.String(),
@@ -285,31 +336,24 @@ func (h *Handler) GetSchoolSubject(c fiber.Ctx) error {
 		return err
 	}
 
-	subj, err := h.schoolsSvc.GetSchoolSubjectByID(c.Context(), subjectID, schoolID)
-	if err != nil {
-		return err
-	}
-
-	// Fetch level info for this subject
-	subjects, err := h.schoolsSvc.GetSchoolSubjectsWithLevel(c.Context(), schoolID, uuid.NullUUID{UUID: subjectID, Valid: true}, 1, 0)
-	if err != nil {
-		return err
-	}
-	if len(subjects) == 0 {
+	// Fetch subject with level info
+	subjectRows, _, _ := h.schoolsSvc.GetSchoolSubjectsWithLevel(c.Context(), schoolID, uuid.NullUUID{UUID: subjectID, Valid: true}, 1, 0, "", "", "", "code", "asc")
+	if len(subjectRows) == 0 {
 		return apperr.New(apperr.NOT_FOUND, "subject not found")
 	}
 
+	subj := subjectRows[0]
 	resp := SchoolSubjectWithLevelResponse{
-		ID:               subj.ID,
-		SchoolID:         subj.SchoolID,
-		EducationLevelID: subj.EducationLevelID,
+		ID:               subj.ID.String(),
+		SchoolID:         subj.SchoolID.String(),
+		EducationLevelID: subj.EducationLevelID.String(),
 		Code:             subj.Code,
 		Name:             subj.Name,
 		IsCompulsory:     subj.IsCompulsory,
 		IsActive:         subj.IsActive,
 		CreatedAt:        subj.CreatedAt,
-		LevelName:        subjects[0].LevelName,
-		LevelSortOrder:   subjects[0].SortOrder,
+		LevelName:        subj.LevelName,
+		LevelSortOrder:   subj.SortOrder,
 	}
 	return c.Status(http.StatusOK).JSON(resp)
 }

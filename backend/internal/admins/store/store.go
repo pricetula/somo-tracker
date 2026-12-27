@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	"somotracker/internal/platform/db"
@@ -42,8 +43,9 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// ListAdmins returns a page of users with the admin role for a school.
-func (s *Store) ListAdmins(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]Admin, error) {
+// ListAdmins returns a page of users with the admin role for a school,
+// with optional search and sort parameters.
+func (s *Store) ListAdmins(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]Admin, error) {
 	query := `
 		SELECT u.id, u.email, u.name, u.status, u.email_verified_at, u.created_at, u.updated_at,
 		       us.role, us.status AS membership_status
@@ -54,10 +56,54 @@ func (s *Store) ListAdmins(ctx context.Context, schoolID uuid.UUID, limit, offse
 		  AND us.role = 'admin'
 		  AND us.status = 'ACTIVE'
 		  AND us.revoked_at IS NULL
+		  AND ($2::text = '' OR u.name ILIKE '%' || $2 || '%' OR u.email ILIKE '%' || $2 || '%')
 		ORDER BY u.created_at DESC, u.id DESC
-		LIMIT $2 OFFSET $3
+		LIMIT $3 OFFSET $4
 	`
-	rows, err := s.db().QueryContext(ctx, query, schoolID, limit, offset)
+	rows, err := s.db().QueryContext(ctx, query, schoolID, search, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var admins []Admin
+	for rows.Next() {
+		var a Admin
+		var emailVerifiedAt sql.NullTime
+		if err := rows.Scan(
+			&a.ID, &a.Email, &a.Name, &a.Status, &emailVerifiedAt, &a.CreatedAt, &a.UpdatedAt,
+			&a.Role, &a.MembershipStatus,
+		); err != nil {
+			return nil, err
+		}
+		a.EmailVerifiedAt = emailVerifiedAt
+		admins = append(admins, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return admins, nil
+}
+
+// ListAdminsCursor returns a page of admins using keyset pagination.
+// Only supports the default sort (created_at DESC, id DESC).
+func (s *Store) ListAdminsCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]Admin, error) {
+	query := `
+		SELECT u.id, u.email, u.name, u.status, u.email_verified_at, u.created_at, u.updated_at,
+		       us.role, us.status AS membership_status
+		FROM users u
+		JOIN user_schools us ON us.user_id = u.id
+		WHERE u.deleted_at IS NULL
+		  AND us.school_id = $1
+		  AND us.role = 'admin'
+		  AND us.status = 'ACTIVE'
+		  AND us.revoked_at IS NULL
+		  AND ($2::text = '' OR u.name ILIKE '%' || $2 || '%' OR u.email ILIKE '%' || $2 || '%')
+		  AND (u.created_at, u.id) > ($3::timestamptz, $4::uuid)
+		ORDER BY u.created_at DESC, u.id DESC
+		LIMIT $5
+	`
+	rows, err := s.db().QueryContext(ctx, query, schoolID, search, cursorCreatedAt, cursorID, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"somotracker/internal/platform/config"
 	"somotracker/internal/platform/logger"
 	"somotracker/internal/students/store"
+	storegen "somotracker/internal/students/store/gen"
 )
 
 // Service handles student business logic.
@@ -35,6 +37,7 @@ type StudentResponse struct {
 	SchoolID        string    `json:"school_id"`
 	AdmissionNumber string    `json:"admission_number"`
 	FullName        string    `json:"full_name"`
+	Status          string    `json:"status"`
 	DateOfBirth     *string   `json:"date_of_birth,omitempty"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -42,9 +45,11 @@ type StudentResponse struct {
 
 // StudentListResponse is the response for listing students.
 type StudentListResponse struct {
-	Students []StudentResponse `json:"students"`
-	Limit    int32             `json:"limit"`
-	Offset   int32             `json:"offset"`
+	Students   []StudentResponse `json:"students"`
+	Limit      int32             `json:"limit"`
+	Offset     int32             `json:"offset"`
+	NextCursor string            `json:"next_cursor,omitempty"`
+	HasMore    bool              `json:"has_more"`
 }
 
 // BulkEnrollRequest is the request body for POST /api/v1/students/enroll.
@@ -133,11 +138,36 @@ func (s *Service) GetStudent(ctx context.Context, studentID, schoolID uuid.UUID)
 }
 
 // ListStudents returns a page of students for a school.
-func (s *Service) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32) (*StudentListResponse, error) {
-	rows, err := s.store.ListStudents(ctx, schoolID, limit, offset)
+// Supports both cursor-based (keyset) and offset-based pagination.
+// When cursorCreatedAt/cursorID are non-zero, uses keyset pagination;
+// otherwise falls back to offset-based pagination.
+// Fetches limit+1 rows to determine hasMore; returns at most limit rows.
+func (s *Service) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, statuses, sortBy, sortOrder string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*StudentListResponse, error) {
+	var rows []storegen.Student
+	var err error
+	var fetchLimit int32
+
+	// Use keyset (cursor-based) pagination when a cursor is provided and
+	// the sort is the default (created_at DESC). Otherwise fall back to
+	// offset-based pagination.
+	useCursor := !cursorCreatedAt.IsZero() && cursorID != uuid.Nil &&
+		sortBy == "created_at" && sortOrder == "desc"
+
+	if useCursor {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListStudentsCursor(ctx, schoolID, fetchLimit, search, statuses, cursorCreatedAt, cursorID)
+	} else {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListStudents(ctx, schoolID, fetchLimit, offset, search, statuses, sortBy, sortOrder)
+	}
 	if err != nil {
 		s.log.Error(ctx, err, "list students failed", "school_id", schoolID)
 		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to list students")
+	}
+
+	hasMore := int32(len(rows)) > fetchLimit - 1 // len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
 	}
 
 	students := make([]StudentResponse, 0, len(rows))
@@ -147,17 +177,37 @@ func (s *Service) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, o
 			SchoolID:        row.SchoolID.String(),
 			AdmissionNumber: row.AdmissionNumber,
 			FullName:        row.FullName,
+			Status:          row.Status,
 			DateOfBirth:     nullableDateTime(row.DateOfBirth),
 			CreatedAt:       row.CreatedAt,
 			UpdatedAt:       row.UpdatedAt,
 		})
 	}
 
+	nextCursor := ""
+	if hasMore && len(students) > 0 {
+		last := students[len(students)-1]
+		lastID, err := uuid.Parse(last.ID)
+		if err != nil {
+			return nil, apperr.New(apperr.INTERNAL_ERROR, "invalid student ID")
+		}
+		nextCursor = encodeCursor(last.CreatedAt, lastID)
+	}
+
 	return &StudentListResponse{
-		Students: students,
-		Limit:    limit,
-		Offset:   offset,
+		Students:   students,
+		Limit:      limit,
+		Offset:     offset,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
 	}, nil
+}
+
+// encodeCursor creates a base64-encoded cursor string from the last row's
+// created_at and id. Format: base64("created_at_rfc3339|id").
+func encodeCursor(createdAt time.Time, id uuid.UUID) string {
+	payload := createdAt.Format(time.RFC3339Nano) + "|" + id.String()
+	return base64.StdEncoding.EncodeToString([]byte(payload))
 }
 
 // UpdateStudent updates a student's full name and date of birth.

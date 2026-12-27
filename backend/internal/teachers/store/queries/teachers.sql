@@ -1,9 +1,24 @@
 -- name: ListTeachers :many
-SELECT id, school_id, employee_number, full_name, created_at, updated_at, deleted_at
-FROM teachers
-WHERE school_id = $1 AND deleted_at IS NULL
-ORDER BY full_name
-LIMIT $2 OFFSET $3;
+SELECT t.id, t.school_id, t.employee_number, t.full_name, t.created_at, t.updated_at, t.deleted_at
+FROM teachers t
+WHERE t.school_id = $1 AND t.deleted_at IS NULL
+  AND ($2::text = '' OR t.full_name ILIKE '%' || $2 || '%' OR t.employee_number ILIKE '%' || $2 || '%')
+ORDER BY
+  CASE WHEN $3 = 'full_name' AND $4 = 'asc' THEN t.full_name END ASC,
+  CASE WHEN $3 = 'full_name' AND $4 = 'desc' THEN t.full_name END DESC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'asc' THEN t.created_at END ASC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'desc' THEN t.created_at END DESC,
+  t.created_at DESC
+LIMIT $5 OFFSET $6;
+
+-- name: ListTeachersCursor :many
+SELECT t.id, t.school_id, t.employee_number, t.full_name, t.created_at, t.updated_at, t.deleted_at
+FROM teachers t
+WHERE t.school_id = $1 AND t.deleted_at IS NULL
+  AND ($2::text = '' OR t.full_name ILIKE '%' || $2 || '%' OR t.employee_number ILIKE '%' || $2 || '%')
+  AND (t.created_at, t.id) > ($3::timestamptz, $4::uuid)
+ORDER BY t.created_at DESC, t.id DESC
+LIMIT $5;
 
 -- name: GetTeacherByID :one
 SELECT id, school_id, employee_number, full_name, created_at, updated_at, deleted_at

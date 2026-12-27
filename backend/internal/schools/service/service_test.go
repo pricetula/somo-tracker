@@ -110,8 +110,8 @@ func (m *mockStore) UpdateSchoolSubjectFlags(ctx context.Context, id, schoolID u
 	return args.Error(0)
 }
 
-func (m *mockStore) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
-	args := m.Called(ctx, schoolID, educationLevelID, limit, offset)
+func (m *mockStore) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32, search string, isCompulsory, isActive string, sortBy, sortOrder string) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
+	args := m.Called(ctx, schoolID, educationLevelID, limit, offset, search, isCompulsory, isActive, sortBy, sortOrder)
 	return args.Get(0).([]storegen.ListSchoolSubjectsWithLevelRow), args.Error(1)
 }
 func (m *mockStore) GetSchoolSubjectByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.SchoolSubject, error) {

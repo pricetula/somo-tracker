@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 	storegen "somotracker/internal/guardians/store/gen"
@@ -30,12 +31,28 @@ func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
 	return s.pool.StdlibDB.BeginTx(ctx, nil)
 }
 
-// ListGuardians returns a page of active guardians for a school.
-func (s *Store) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Guardian, error) {
+// ListGuardians returns a page of active guardians for a school, with optional
+// search and sort parameters.
+func (s *Store) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Guardian, error) {
 	return s.q.ListGuardians(ctx, storegen.ListGuardiansParams{
 		SchoolID: schoolID,
+		Column2:  search,
+		Column3:  sortBy,
+		Column4:  sortOrder,
 		Limit:    limit,
 		Offset:   offset,
+	})
+}
+
+// ListGuardiansCursor returns a page of active guardians using keyset
+// pagination. Only supports the default sort (created_at DESC, id DESC).
+func (s *Store) ListGuardiansCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Guardian, error) {
+	return s.q.ListGuardiansCursor(ctx, storegen.ListGuardiansCursorParams{
+		SchoolID:   schoolID,
+		Column2:    search,
+		Column3:    cursorCreatedAt,
+		Column4:    cursorID,
+		Limit:      limit,
 	})
 }
 

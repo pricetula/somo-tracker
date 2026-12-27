@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -110,21 +111,92 @@ func (q *Queries) GetUserSchoolByID(ctx context.Context, arg GetUserSchoolByIDPa
 }
 
 const listTeachers = `-- name: ListTeachers :many
-SELECT id, school_id, employee_number, full_name, created_at, updated_at, deleted_at
-FROM teachers
-WHERE school_id = $1 AND deleted_at IS NULL
-ORDER BY full_name
-LIMIT $2 OFFSET $3
+SELECT t.id, t.school_id, t.employee_number, t.full_name, t.created_at, t.updated_at, t.deleted_at
+FROM teachers t
+WHERE t.school_id = $1 AND t.deleted_at IS NULL
+  AND ($2::text = '' OR t.full_name ILIKE '%' || $2 || '%' OR t.employee_number ILIKE '%' || $2 || '%')
+ORDER BY
+  CASE WHEN $3 = 'full_name' AND $4 = 'asc' THEN t.full_name END ASC,
+  CASE WHEN $3 = 'full_name' AND $4 = 'desc' THEN t.full_name END DESC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'asc' THEN t.created_at END ASC,
+  CASE WHEN $3 = 'created_at' AND $4 = 'desc' THEN t.created_at END DESC,
+  t.created_at DESC
+LIMIT $5 OFFSET $6
 `
 
 type ListTeachersParams struct {
 	SchoolID uuid.UUID
+	Column2  string
+	Column3  interface{}
+	Column4  interface{}
 	Limit    int32
 	Offset   int32
 }
 
 func (q *Queries) ListTeachers(ctx context.Context, arg ListTeachersParams) ([]Teacher, error) {
-	rows, err := q.db.QueryContext(ctx, listTeachers, arg.SchoolID, arg.Limit, arg.Offset)
+	rows, err := q.db.QueryContext(ctx, listTeachers,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Teacher
+	for rows.Next() {
+		var i Teacher
+		if err := rows.Scan(
+			&i.ID,
+			&i.SchoolID,
+			&i.EmployeeNumber,
+			&i.FullName,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeachersCursor = `-- name: ListTeachersCursor :many
+SELECT t.id, t.school_id, t.employee_number, t.full_name, t.created_at, t.updated_at, t.deleted_at
+FROM teachers t
+WHERE t.school_id = $1 AND t.deleted_at IS NULL
+  AND ($2::text = '' OR t.full_name ILIKE '%' || $2 || '%' OR t.employee_number ILIKE '%' || $2 || '%')
+  AND (t.created_at, t.id) > ($3::timestamptz, $4::uuid)
+ORDER BY t.created_at DESC, t.id DESC
+LIMIT $5
+`
+
+type ListTeachersCursorParams struct {
+	SchoolID uuid.UUID
+	Column2  string
+	Column3  time.Time
+	Column4  uuid.UUID
+	Limit    int32
+}
+
+func (q *Queries) ListTeachersCursor(ctx context.Context, arg ListTeachersCursorParams) ([]Teacher, error) {
+	rows, err := q.db.QueryContext(ctx, listTeachersCursor,
+		arg.SchoolID,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+	)
 	if err != nil {
 		return nil, err
 	}

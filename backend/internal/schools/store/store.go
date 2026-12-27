@@ -287,8 +287,10 @@ func (s *Store) MarkSchoolSeedingOutboxFailed(ctx context.Context, id uuid.UUID,
 	})
 }
 
-// ListSchoolSubjectsWithLevel returns a page of active subjects for a school with education level info.
-func (s *Store) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
+// ListSchoolSubjectsWithLevel returns a page of subjects for a school with
+// education level info, supporting search, is_compulsory, is_active filters
+// and dynamic sorting.
+func (s *Store) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32, search string, isCompulsory, isActive string, sortBy, sortOrder string) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
 	var levelID uuid.UUID
 	if educationLevelID.Valid {
 		levelID = educationLevelID.UUID
@@ -296,6 +298,11 @@ func (s *Store) ListSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.U
 	return s.q.ListSchoolSubjectsWithLevel(ctx, storegen.ListSchoolSubjectsWithLevelParams{
 		SchoolID: schoolID,
 		Column2:  levelID,
+		Column3:  search,
+		Column4:  isCompulsory,
+		Column5:  isActive,
+		Column6:  sortBy,
+		Column7:  sortOrder,
 		Limit:    limit,
 		Offset:   offset,
 	})

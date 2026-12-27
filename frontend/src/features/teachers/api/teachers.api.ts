@@ -26,7 +26,11 @@ export async function listTeachers({
 }: ListParams): Promise<{ data: Teacher[]; nextCursor: string | null; hasMore: boolean }> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
-  if (cursor) params.set("offset", cursor);
+  if (cursor) {
+    params.set("cursor", cursor);
+  } else {
+    params.set("offset", "0");
+  }
   if (search) params.set("search", search);
   if (sorting.length) {
     params.set("sort", sorting[0].id);
@@ -53,8 +57,8 @@ export async function listTeachers({
       created_at: t.created_at,
       updated_at: t.updated_at,
     })),
-    nextCursor: null,
-    hasMore: false,
+    nextCursor: raw.next_cursor ?? null,
+    hasMore: raw.has_more ?? false,
   };
 }
 

@@ -27,7 +27,13 @@ export function useSystemSubjects(educationSystemId: string) {
 export function useSchoolSubjects(educationLevelId?: string) {
   return useQuery<SchoolSubjectWithLevel[], Error>({
     queryKey: subjectKeys.school.list(educationLevelId),
-    queryFn: () => listSchoolSubjects(educationLevelId),
+    queryFn: () =>
+      listSchoolSubjects({
+        cursor: null,
+        limit: 50,
+        sorting: [],
+        filters: educationLevelId ? { levelName: educationLevelId } : {},
+      }).then((r) => r.data),
     staleTime: 2 * 60 * 1000, // 2 minutes
   });
 }

@@ -3,10 +3,12 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	storegen "somotracker/internal/classes/store/gen"
 	"somotracker/internal/classes/store"
 	"somotracker/internal/platform/apperr"
 	"somotracker/internal/platform/config"
@@ -307,11 +309,33 @@ func (s *Service) GetClass(ctx context.Context, classID, schoolID uuid.UUID) (*C
 }
 
 // ListClasses returns a page of classes for a school.
-func (s *Service) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]ClassResponse, error) {
-	rows, err := s.store.ListClasses(ctx, schoolID, limit, offset)
+// ListClasses returns a page of active classes for a school.
+// Supports both cursor-based (keyset) and offset-based pagination.
+// Fetches limit+1 rows to determine hasMore; returns at most limit rows.
+func (s *Service) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*ClassListResponse, error) {
+	var rows []storegen.Class
+	var err error
+	var fetchLimit int32
+
+	// Use keyset pagination when a cursor is provided and sort is default.
+	useCursor := !cursorCreatedAt.IsZero() && cursorID != uuid.Nil &&
+		sortBy == "created_at" && sortOrder == "desc"
+
+	if useCursor {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListClassesCursor(ctx, schoolID, fetchLimit, search, cursorCreatedAt, cursorID)
+	} else {
+		fetchLimit = limit + 1
+		rows, err = s.store.ListClasses(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder)
+	}
 	if err != nil {
 		s.log.Error(ctx, err, "list classes failed", "school_id", schoolID)
 		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to list classes")
+	}
+
+	hasMore := int32(len(rows)) > fetchLimit - 1
+	if hasMore {
+		rows = rows[:limit]
 	}
 
 	classes := make([]ClassResponse, 0, len(rows))
@@ -328,7 +352,30 @@ func (s *Service) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, of
 		})
 	}
 
-	return classes, nil
+	nextCursor := ""
+	if hasMore && len(classes) > 0 {
+		last := classes[len(classes)-1]
+		lastID, perr := uuid.Parse(last.ID)
+		if perr != nil {
+			return nil, apperr.New(apperr.INTERNAL_ERROR, "invalid class ID")
+		}
+		nextCursor = encodeCursor(last.CreatedAt, lastID)
+	}
+
+	return &ClassListResponse{
+		Classes:   classes,
+		Limit:     limit,
+		Offset:    offset,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
+	}, nil
+}
+
+// encodeCursor creates a base64-encoded cursor string from the last row's
+// created_at and id. Format: base64("created_at_rfc3339|id").
+func encodeCursor(createdAt time.Time, id uuid.UUID) string {
+	payload := createdAt.Format(time.RFC3339Nano) + "|" + id.String()
+	return base64.StdEncoding.EncodeToString([]byte(payload))
 }
 
 // UpdateClass updates a class.
@@ -357,7 +404,9 @@ type StreamListResponse struct {
 
 // ClassListResponse is the response for listing classes.
 type ClassListResponse struct {
-	Classes []ClassResponse `json:"classes"`
-	Limit   int32           `json:"limit"`
-	Offset  int32           `json:"offset"`
+	Classes   []ClassResponse `json:"classes"`
+	Limit     int32           `json:"limit"`
+	Offset    int32           `json:"offset"`
+	NextCursor string          `json:"next_cursor,omitempty"`
+	HasMore    bool            `json:"has_more"`
 }

@@ -23,8 +23,16 @@ type mockStore struct {
 	mock.Mock
 }
 
-func (m *mockStore) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]store.Owner, error) {
-	args := m.Called(ctx, schoolID, limit, offset)
+func (m *mockStore) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]store.Owner, error) {
+	args := m.Called(ctx, schoolID, limit, offset, search, sortBy, sortOrder)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]store.Owner), args.Error(1)
+}
+
+func (m *mockStore) ListOwnersCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]store.Owner, error) {
+	args := m.Called(ctx, schoolID, limit, search, cursorCreatedAt, cursorID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
@@ -66,7 +74,7 @@ func TestListOwners(t *testing.T) {
 		ctx := context.Background()
 
 		ownerID := uuid.New()
-		ms.On("ListOwners", mock.Anything, schoolID, int32(20), int32(0)).Return([]store.Owner{
+		ms.On("ListOwners", ctx, schoolID, int32(21), int32(0), "", "created_at", "desc", mock.Anything, mock.Anything).Return([]store.Owner{
 			{
 				ID:               ownerID.String(),
 				Email:            "owner@example.com",
@@ -80,7 +88,7 @@ func TestListOwners(t *testing.T) {
 			},
 		}, nil)
 
-		resp, err := svc.ListOwners(ctx, schoolID, 20, 0)
+		resp, err := svc.ListOwners(ctx, schoolID, int32(20), int32(0), "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.NoError(t, err)
 		assert.Len(t, resp.Owners, 1)
@@ -98,9 +106,9 @@ func TestListOwners(t *testing.T) {
 		schoolID := uuid.New()
 		ctx := context.Background()
 
-		ms.On("ListOwners", mock.Anything, schoolID, int32(20), int32(0)).Return([]store.Owner{}, nil)
+		ms.On("ListOwners", ctx, schoolID, int32(21), int32(0), "", "created_at", "desc", mock.Anything, mock.Anything).Return([]store.Owner{}, nil)
 
-		resp, err := svc.ListOwners(ctx, schoolID, 20, 0)
+		resp, err := svc.ListOwners(ctx, schoolID, int32(20), int32(0), "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.NoError(t, err)
 		assert.Empty(t, resp.Owners)
@@ -113,9 +121,9 @@ func TestListOwners(t *testing.T) {
 		schoolID := uuid.New()
 		ctx := context.Background()
 
-		ms.On("ListOwners", mock.Anything, schoolID, int32(20), int32(0)).Return(nil, errors.New("db error"))
+		ms.On("ListOwners", ctx, schoolID, int32(21), int32(0), "", "created_at", "desc", mock.Anything, mock.Anything).Return(nil, errors.New("db error"))
 
-		_, err := svc.ListOwners(ctx, schoolID, 20, 0)
+		_, err := svc.ListOwners(ctx, schoolID, int32(20), int32(0), "", "created_at", "desc", time.Time{}, uuid.Nil)
 
 		require.Error(t, err)
 		assert.Equal(t, apperr.INTERNAL_ERROR, err.(*apperr.Error).Code)

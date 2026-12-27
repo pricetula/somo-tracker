@@ -17,13 +17,7 @@ export function SubjectsTable() {
     sorting: { id: string; desc: boolean }[];
     filters: Record<string, unknown>;
   }): Promise<DataTablePage<SchoolSubjectWithLevel>> => {
-    const subjects = await listSchoolSubjects();
-    // The backend doesn't support pagination/cursor yet, so we return all at once
-    return {
-      data: subjects,
-      nextCursor: null,
-      hasMore: false,
-    };
+    return listSchoolSubjects(params);
   };
 
   const renderRowActions = (_context: {

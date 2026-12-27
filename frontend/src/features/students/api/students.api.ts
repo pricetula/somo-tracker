@@ -4,6 +4,7 @@ type Student = {
   id: string;
   admission_number: string;
   full_name: string;
+  status: string;
   date_of_birth?: string;
   created_at: string;
   updated_at: string;
@@ -28,7 +29,13 @@ export async function listStudents({
 }: ListStudentsParams): Promise<DataTablePage<Student>> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
-  if (cursor) params.set("offset", cursor);
+  if (cursor) {
+    // Cursor-based pagination: pass the opaque cursor string from the backend.
+    params.set("cursor", cursor);
+  } else {
+    // First page or no cursor: offset defaults to 0 on the backend.
+    params.set("offset", "0");
+  }
   if (search) params.set("search", search);
   if (sorting.length) {
     params.set("sort", sorting[0].id);
@@ -58,12 +65,13 @@ export async function listStudents({
       id: s.id,
       admission_number: s.admission_number,
       full_name: s.full_name,
+      status: s.status,
       date_of_birth: s.date_of_birth,
       created_at: s.created_at,
       updated_at: s.updated_at,
     })),
-    nextCursor: null,
-    hasMore: false,
+    nextCursor: raw.next_cursor ?? null,
+    hasMore: raw.has_more ?? false,
   };
 }
 

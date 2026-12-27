@@ -1,4 +1,7 @@
 import type {
+  DataTablePage,
+} from "@/components/shared/data-table/types";
+import type {
   SystemSubject,
   SystemSubjectResponse,
   SystemSubjectListResponse,
@@ -86,28 +89,71 @@ export async function listSystemSubjects(
   return (raw.subjects ?? []).map(transformSystemSubject);
 }
 
+type ListSchoolSubjectsParams = {
+  cursor: string | null;
+  limit: number;
+  search?: string;
+  sorting: { id: string; desc: boolean }[];
+  filters: Record<string, unknown>;
+};
+
 /**
- * listSchoolSubjects fetches all active subjects for the active school.
+ * listSchoolSubjects fetches a page of school subjects for the active school,
+ * with support for search, filtering, and sorting.
  */
-export async function listSchoolSubjects(
-  educationLevelId?: string,
-): Promise<SchoolSubjectWithLevel[]> {
+export async function listSchoolSubjects({
+  cursor,
+  limit,
+  search,
+  sorting,
+  filters,
+}: ListSchoolSubjectsParams): Promise<DataTablePage<SchoolSubjectWithLevel>> {
   const params = new URLSearchParams();
-  if (educationLevelId) {
-    params.set("education_level_id", educationLevelId);
+  params.set("limit", String(limit));
+  if (cursor) params.set("offset", cursor);
+  if (search) params.set("search", search);
+  if (sorting.length) {
+    params.set("sort", sorting[0].id);
+    params.set("order", sorting[0].desc ? "desc" : "asc");
+  }
+  if (filters.levelName) {
+    params.set("education_level_id", String(filters.levelName));
+  }
+  if (filters.isCompulsory) {
+    params.set("is_compulsory", String(filters.isCompulsory));
+  }
+  if (filters.isActive !== undefined && filters.isActive !== null && filters.isActive !== "") {
+    params.set("is_active", String(filters.isActive));
+  }
+  if (filters.code) {
+    params.set("search", String(filters.code));
+  }
+  if (filters.name) {
+    params.set("search", String(filters.name));
   }
 
   const res = await fetch(`/api/school-subjects?${params.toString()}`, {
     method: "GET",
     credentials: "include",
+    cache: "no-store",
   });
 
   if (!res.ok) {
     throw new Error("Failed to fetch school subjects");
   }
 
-  const raw = (await res.json()) as SchoolSubjectWithLevelResponse[];
-  return raw.map(transformSchoolSubjectWithLevel);
+  const raw = (await res.json()) as {
+    subjects: SchoolSubjectWithLevelResponse[];
+    limit: number;
+    offset: number;
+    next_cursor?: string;
+    has_more: boolean;
+  };
+  return {
+    data: raw.subjects.map(transformSchoolSubjectWithLevel),
+    nextCursor: raw.next_cursor ?? null,
+    hasMore: raw.has_more ?? false,
+  };
 }
 
 /**

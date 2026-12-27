@@ -3095,6 +3095,16 @@ export interface paths {
                 query?: {
                     /** @description Filter by education level ID */
                     education_level_id?: string;
+                    /** @description Search by code or name */
+                    search?: string;
+                    /** @description Filter by compulsory (true/false) */
+                    is_compulsory?: string;
+                    /** @description Filter by active status (true/false) */
+                    is_active?: string;
+                    /** @description Sort column (code, name, level_name) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
                     /** @description Page size */
                     limit?: number;
                     /** @description Page offset */
@@ -3112,7 +3122,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["handler.SchoolSubjectWithLevelResponse"][];
+                        "application/json": components["schemas"]["handler.SchoolSubjectListResponse"];
                     };
                 };
                 /** @description Bad Request */
@@ -6842,6 +6852,13 @@ export interface components {
             challenge_id?: string;
             message?: string;
             ok?: boolean;
+        };
+        "handler.SchoolSubjectListResponse": {
+            has_more?: boolean;
+            limit?: number;
+            next_cursor?: string;
+            offset?: number;
+            subjects?: components["schemas"]["handler.SchoolSubjectWithLevelResponse"][];
         };
         "handler.SchoolSubjectWithLevelResponse": {
             code?: string;

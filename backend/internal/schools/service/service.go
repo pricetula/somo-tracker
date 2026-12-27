@@ -606,9 +606,29 @@ type ServiceInterface interface {
 // Compile-time check that *Service satisfies ServiceInterface.
 var _ ServiceInterface = (*Service)(nil)
 
-// GetSchoolSubjectsWithLevel returns a page of active subjects for a school with education level info.
-func (s *Service) GetSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32) ([]storegen.ListSchoolSubjectsWithLevelRow, error) {
-	return s.store.ListSchoolSubjectsWithLevel(ctx, schoolID, educationLevelID, limit, offset)
+// GetSchoolSubjectsWithLevel returns a page of subjects for a school with
+// education level info, supporting search, is_compulsory, is_active filters
+// and dynamic sorting. Fetches limit+1 rows to determine hasMore.
+func (s *Service) GetSchoolSubjectsWithLevel(ctx context.Context, schoolID uuid.UUID, educationLevelID uuid.NullUUID, limit, offset int32, search string, isCompulsory, isActive string, sortBy, sortOrder string) ([]storegen.ListSchoolSubjectsWithLevelRow, bool, string) {
+	// Fetch one extra row to determine whether more pages exist.
+	fetchLimit := limit + 1
+	rows, err := s.store.ListSchoolSubjectsWithLevel(ctx, schoolID, educationLevelID, fetchLimit, offset, search, isCompulsory, isActive, sortBy, sortOrder)
+	if err != nil {
+		s.log.Error(ctx, err, "list school subjects failed", "school_id", schoolID)
+		return nil, false, ""
+	}
+
+	hasMore := int32(len(rows)) > fetchLimit - 1 // len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
+	}
+
+	nextCursor := ""
+	if hasMore {
+		nextCursor = strconv.Itoa(int(offset) + int(limit))
+	}
+
+	return rows, hasMore, nextCursor
 }
 
 // GetSchoolSubjectByID returns a single school subject by ID.

@@ -1,12 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormProvider, useForm } from "react-hook-form";
+import { Controller, FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+} from "@/components/ui/combobox";
 import { useCreateInvite } from "@/features/invites";
 import { inviteCreateSchema } from "@/features/invites/schemas/invite.schema";
 import type { InviteCreateFormValues } from "@/features/invites/schemas/invite.schema";
@@ -109,20 +115,31 @@ export default function InvitesAddView({
 
         <div className="space-y-2">
           <Label htmlFor="invite_role">Role</Label>
-          <select
-            id="invite_role"
-            className={`
-              flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm
-              ${createInvite.isPending ? "opacity-50" : ""}
-            `}
-            {...form.register("role")}
-            disabled={createInvite.isPending}
-          >
-            <option value="guardian">Guardian</option>
-            <option value="teacher">Teacher</option>
-            <option value="admin">Admin</option>
-            <option value="owner">Owner</option>
-          </select>
+          <Controller
+            control={form.control}
+            name="role"
+            defaultValue="teacher"
+            render={({ field }) => (
+              <Combobox
+                value={field.value ?? undefined}
+                onValueChange={(value) => field.onChange(value ?? undefined)}
+                disabled={createInvite.isPending}
+              >
+                <ComboboxInput
+                  id="invite_role"
+                  placeholder="Select a role"
+                  showTrigger
+                  disabled={createInvite.isPending}
+                />
+                <ComboboxContent>
+                  <ComboboxItem value="guardian">Guardian</ComboboxItem>
+                  <ComboboxItem value="teacher">Teacher</ComboboxItem>
+                  <ComboboxItem value="admin">Admin</ComboboxItem>
+                  <ComboboxItem value="owner">Owner</ComboboxItem>
+                </ComboboxContent>
+              </Combobox>
+            )}
+          />
           {form.formState.errors.role && (
             <p className="text-sm text-destructive">
               {form.formState.errors.role.message}

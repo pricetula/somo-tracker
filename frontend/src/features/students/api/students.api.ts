@@ -4,6 +4,7 @@ type Student = {
   id: string;
   admission_number: string;
   full_name: string;
+  status: string;
   date_of_birth?: string;
   created_at: string;
   updated_at: string;
@@ -58,12 +59,13 @@ export async function listStudents({
       id: s.id,
       admission_number: s.admission_number,
       full_name: s.full_name,
+      status: s.status,
       date_of_birth: s.date_of_birth,
       created_at: s.created_at,
       updated_at: s.updated_at,
     })),
-    nextCursor: null,
-    hasMore: false,
+    nextCursor: raw.next_cursor ?? null,
+    hasMore: raw.has_more ?? false,
   };
 }
 

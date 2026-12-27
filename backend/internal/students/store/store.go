@@ -30,10 +30,15 @@ func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
 	return s.pool.StdlibDB.BeginTx(ctx, nil)
 }
 
-// ListStudents returns a page of active students for a school.
-func (s *Store) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Student, error) {
+// ListStudents returns a page of students for a school, with optional search,
+// status filter, and sort parameters.
+func (s *Store) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, statuses, sortBy, sortOrder string) ([]storegen.Student, error) {
 	return s.q.ListStudents(ctx, storegen.ListStudentsParams{
 		SchoolID: schoolID,
+		Column2:  search,
+		Column3:  statuses,
+		Column4:  sortBy,
+		Column5:  sortOrder,
 		Limit:    limit,
 		Offset:   offset,
 	})

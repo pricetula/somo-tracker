@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,6 +36,7 @@ type StudentResponse struct {
 	SchoolID        string    `json:"school_id"`
 	AdmissionNumber string    `json:"admission_number"`
 	FullName        string    `json:"full_name"`
+	Status          string    `json:"status"`
 	DateOfBirth     *string   `json:"date_of_birth,omitempty"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -42,9 +44,11 @@ type StudentResponse struct {
 
 // StudentListResponse is the response for listing students.
 type StudentListResponse struct {
-	Students []StudentResponse `json:"students"`
-	Limit    int32             `json:"limit"`
-	Offset   int32             `json:"offset"`
+	Students   []StudentResponse `json:"students"`
+	Limit      int32             `json:"limit"`
+	Offset     int32             `json:"offset"`
+	NextCursor string            `json:"next_cursor,omitempty"`
+	HasMore    bool              `json:"has_more"`
 }
 
 // BulkEnrollRequest is the request body for POST /api/v1/students/enroll.
@@ -133,11 +137,19 @@ func (s *Service) GetStudent(ctx context.Context, studentID, schoolID uuid.UUID)
 }
 
 // ListStudents returns a page of students for a school.
-func (s *Service) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32) (*StudentListResponse, error) {
-	rows, err := s.store.ListStudents(ctx, schoolID, limit, offset)
+// Fetches limit+1 rows to determine hasMore; returns at most limit rows.
+func (s *Service) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, statuses, sortBy, sortOrder string) (*StudentListResponse, error) {
+	// Fetch one extra row to determine whether more pages exist.
+	fetchLimit := limit + 1
+	rows, err := s.store.ListStudents(ctx, schoolID, fetchLimit, offset, search, statuses, sortBy, sortOrder)
 	if err != nil {
 		s.log.Error(ctx, err, "list students failed", "school_id", schoolID)
 		return nil, apperr.New(apperr.INTERNAL_ERROR, "failed to list students")
+	}
+
+	hasMore := int32(len(rows)) > fetchLimit - 1 // len(rows) > limit
+	if hasMore {
+		rows = rows[:limit]
 	}
 
 	students := make([]StudentResponse, 0, len(rows))
@@ -147,16 +159,24 @@ func (s *Service) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, o
 			SchoolID:        row.SchoolID.String(),
 			AdmissionNumber: row.AdmissionNumber,
 			FullName:        row.FullName,
+			Status:          row.Status,
 			DateOfBirth:     nullableDateTime(row.DateOfBirth),
 			CreatedAt:       row.CreatedAt,
 			UpdatedAt:       row.UpdatedAt,
 		})
 	}
 
+	nextCursor := ""
+	if hasMore {
+		nextCursor = strconv.Itoa(int(offset) + int(limit))
+	}
+
 	return &StudentListResponse{
-		Students: students,
-		Limit:    limit,
-		Offset:   offset,
+		Students:   students,
+		Limit:      limit,
+		Offset:     offset,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
 	}, nil
 }
 

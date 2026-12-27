@@ -4568,6 +4568,14 @@ export interface paths {
                     limit?: number;
                     /** @description Page offset */
                     offset?: number;
+                    /** @description Search by full name or admission number */
+                    search?: string;
+                    /** @description Sort column (full_name, admission_number, created_at) */
+                    sort?: string;
+                    /** @description Sort direction (asc, desc) */
+                    order?: string;
+                    /** @description Filter by status (repeat for multiple, e.g. ?status=active&status=inactive) */
+                    status?: string;
                 };
                 header?: never;
                 path?: never;
@@ -7328,7 +7336,9 @@ export interface components {
             updated_at?: string;
         };
         "service.StudentListResponse": {
+            has_more?: boolean;
             limit?: number;
+            next_cursor?: string;
             offset?: number;
             students?: components["schemas"]["service.StudentResponse"][];
         };
@@ -7339,6 +7349,7 @@ export interface components {
             full_name?: string;
             id?: string;
             school_id?: string;
+            status?: string;
             updated_at?: string;
         };
         "service.TeacherListResponse": {

@@ -1303,8 +1303,12 @@ definitions:
     type: object
   service.StudentListResponse:
     properties:
+      has_more:
+        type: boolean
       limit:
         type: integer
+      next_cursor:
+        type: string
       offset:
         type: integer
       students:
@@ -1325,6 +1329,8 @@ definitions:
       id:
         type: string
       school_id:
+        type: string
+      status:
         type: string
       updated_at:
         type: string
@@ -4001,6 +4007,22 @@ paths:
         in: query
         name: offset
         type: integer
+      - description: Search by full name or admission number
+        in: query
+        name: search
+        type: string
+      - description: Sort column (full_name, admission_number, created_at)
+        in: query
+        name: sort
+        type: string
+      - description: Sort direction (asc, desc)
+        in: query
+        name: order
+        type: string
+      - description: Filter by status (repeat for multiple, e.g. ?status=active&status=inactive)
+        in: query
+        name: status
+        type: string
       produces:
       - application/json
       responses:

@@ -3,6 +3,7 @@ package handler
 import (
 	"database/sql"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -76,6 +77,10 @@ type UpdateStudentRequest struct {
 // @Produce      json
 // @Param        limit query int false "Page size (default 20, max 100)"
 // @Param        offset query int false "Page offset"
+// @Param        search query string false "Search by full name or admission number"
+// @Param        sort query string false "Sort column (full_name, admission_number, created_at)"
+// @Param        order query string false "Sort direction (asc, desc)"
+// @Param        status query string false "Filter by status (repeat for multiple, e.g. ?status=active&status=inactive)"
 // @Success      200 {object} service.StudentListResponse
 // @Failure      400 {object} apperr.ErrorResponse
 // @Failure      401 {object} apperr.ErrorResponse
@@ -92,7 +97,42 @@ func (h *Handler) ListStudents(c fiber.Ctx) error {
 		return err
 	}
 
-	resp, err := h.svc.ListStudents(c.Context(), schoolID, page.Limit, page.Offset)
+	search := c.Query("search")
+
+	sortBy := c.Query("sort")
+	sortOrder := c.Query("order")
+	// Validate sort column against a whitelist; default to created_at desc.
+	validSort := map[string]bool{"full_name": true, "admission_number": true, "created_at": true}
+	if !validSort[sortBy] {
+		sortBy = "created_at"
+		sortOrder = "desc"
+	}
+	if sortOrder != "asc" && sortOrder != "desc" {
+		sortOrder = "desc"
+	}
+
+	// Status filter: repeated query params, e.g. ?status=active&status=inactive.
+	statuses := make([]string, 0)
+	for key, value := range c.RequestCtx().QueryArgs().All() {
+		if string(key) == "status" {
+			statuses = append(statuses, string(value))
+		}
+	}
+	statusParam := ""
+	if len(statuses) > 0 {
+		// Filter out empty values.
+		filtered := make([]string, 0, len(statuses))
+		for _, s := range statuses {
+			if s != "" {
+				filtered = append(filtered, s)
+			}
+		}
+		if len(filtered) > 0 {
+			statusParam = strings.Join(filtered, ",")
+		}
+	}
+
+	resp, err := h.svc.ListStudents(c.Context(), schoolID, page.Limit, page.Offset, search, statusParam, sortBy, sortOrder)
 	if err != nil {
 		return err
 	}

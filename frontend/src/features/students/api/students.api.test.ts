@@ -9,8 +9,8 @@ const makePage = (overrides: Partial<{
   students: Student[];
 }> = {}) => {
   const students: Student[] = overrides.students ?? [
-    { id: "std_001", admission_number: "ADM-001", full_name: "Ashley Example", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
-    { id: "std_002", admission_number: "ADM-002", full_name: "Benny Testwood", created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" },
+    { id: "std_001", admission_number: "ADM-001", full_name: "Ashley Example", status: "active", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
+    { id: "std_002", admission_number: "ADM-002", full_name: "Benny Testwood", status: "active", created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" },
   ];
   return {
     students,

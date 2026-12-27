@@ -24,8 +24,8 @@ type mockStore struct {
 	mock.Mock
 }
 
-func (m *mockStore) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32) ([]storegen.Student, error) {
-	args := m.Called(ctx, schoolID, limit, offset)
+func (m *mockStore) ListStudents(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, statuses, sortBy, sortOrder string) ([]storegen.Student, error) {
+	args := m.Called(ctx, schoolID, limit, offset, search, statuses, sortBy, sortOrder)
 	return args.Get(0).([]storegen.Student), args.Error(1)
 }
 
@@ -220,7 +220,7 @@ func TestListStudents(t *testing.T) {
 		schoolID := uuid.New()
 		ctx := context.Background()
 
-		ms.On("ListStudents", mock.Anything, schoolID, int32(20), int32(0)).Return([]storegen.Student{
+		ms.On("ListStudents", mock.Anything, schoolID, int32(21), int32(0), "", "", "created_at", "desc").Return([]storegen.Student{
 			{
 				ID:              uuid.New(),
 				SchoolID:        schoolID,
@@ -231,11 +231,13 @@ func TestListStudents(t *testing.T) {
 			},
 		}, nil)
 
-		resp, err := svc.ListStudents(ctx, schoolID, 20, 0)
+		resp, err := svc.ListStudents(ctx, schoolID, 20, 0, "", "", "created_at", "desc")
 
 		require.NoError(t, err)
 		assert.Len(t, resp.Students, 1)
 		assert.Equal(t, "ADM-001", resp.Students[0].AdmissionNumber)
+		assert.False(t, resp.HasMore)
+		assert.Equal(t, "", resp.NextCursor)
 		ms.AssertExpectations(t)
 	})
 }

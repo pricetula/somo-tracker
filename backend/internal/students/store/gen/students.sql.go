@@ -346,7 +346,7 @@ WHERE s.school_id = $1
   AND s.deleted_at IS NULL
   AND ($2::text = '' OR s.full_name ILIKE '%' || $2 || '%' OR s.admission_number ILIKE '%' || $2 || '%')
   AND ($3::text = '' OR s.status = ANY(string_to_array($3, ',')))
-  AND (s.created_at, s.id) > ($4::timestamptz, $5::uuid)
+  AND (s.created_at, s.id) < ($4::timestamptz, $5::uuid)
 ORDER BY s.created_at DESC, s.id DESC
 LIMIT $6
 `

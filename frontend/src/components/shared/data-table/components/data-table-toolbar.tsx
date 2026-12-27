@@ -1,23 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState, useEffect } from "react";
+import { useCallback, useRef, useState, useEffect, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxTrigger,
-  ComboboxValue,
-  ComboboxEmpty,
-} from "@/components/ui/combobox";
 import { Plus, Search, X } from "lucide-react";
-import { DataTableFilterMenu } from "./data-table-filter-menu";
+import { DataTableFilterChip } from "./data-table-filter-chip";
+import { DataTableAddFilterDropdown } from "./data-table-add-filter-dropdown";
 import type { DataTableFilter } from "../types";
 
 interface DataTableToolbarProps {
@@ -49,14 +39,18 @@ export function DataTableToolbar({
 }: DataTableToolbarProps) {
   const [searchInput, setSearchInput] = useState(search);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const filterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Clear pending debounce timers on unmount to avoid state updates after
-  // navigation / component removal.
+  // Track which filters have been explicitly configured by the user (added via
+  // the + button), even if they currently have no value selected. These show as
+  // chips so the user can click them to pick a value.
+  const [configuredFilterIds, setConfiguredFilterIds] = useState<Set<string>>(
+    new Set(),
+  );
+
+  // Clear pending debounce timers on unmount.
   useEffect(() => {
     return () => {
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-      if (filterTimerRef.current) clearTimeout(filterTimerRef.current);
     };
   }, []);
 
@@ -71,29 +65,89 @@ export function DataTableToolbar({
     [setSearch, debounceMs],
   );
 
+  /**
+   * Filter changes are applied immediately (no shared debounce timer) so that
+   * updating one filter never cancels a pending update for another filter.
+   * Search retains its debounce to avoid excessive server requests.
+   */
   const handleFilterChange = useCallback(
     (id: string, value: unknown) => {
-      if (filterTimerRef.current) clearTimeout(filterTimerRef.current);
-      filterTimerRef.current = setTimeout(() => {
-        onFilterChange({ ...filterValues, [id]: value });
-      }, debounceMs);
+      const hasValue =
+        Array.isArray(value)
+          ? value.length > 0
+          : typeof value === "string" && value.length > 0;
+      setConfiguredFilterIds((prev) => {
+        const next = new Set(prev);
+        if (hasValue) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+      onFilterChange({ ...filterValues, [id]: value });
     },
-    [filterValues, onFilterChange, debounceMs],
+    [filterValues, onFilterChange],
+  );
+
+  const handleRemoveFilter = useCallback(
+    (id: string) => {
+      setConfiguredFilterIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      const { [id]: _removed, ...rest } = filterValues;
+      onFilterChange(rest);
+    },
+    [filterValues, onFilterChange],
   );
 
   const handleClearFilters = useCallback(() => {
-    if (filterTimerRef.current) clearTimeout(filterTimerRef.current);
+    setConfiguredFilterIds(new Set());
     onFilterChange({});
   }, [onFilterChange]);
 
-  const hasFilters = filters.length > 0;
+  const handleAddFilter = useCallback(
+    (filterId: string) => {
+      const filter = filters.find((f) => f.id === filterId);
+      if (!filter) return;
+      const initialValue =
+        filter.type === "multi-select" ? [] : "";
+      const hasInitialValue =
+        filter.type === "multi-select"
+          ? initialValue.length > 0
+          : typeof initialValue === "string" && initialValue.length > 0;
+      setConfiguredFilterIds((prev) => {
+        const next = new Set(prev);
+        if (hasInitialValue) next.add(filterId);
+        return next;
+      });
+      onFilterChange({ ...filterValues, [filterId]: initialValue });
+    },
+    [filterValues, filters, onFilterChange],
+  );
 
-  // A filter is "active" when its value is non-empty.
-  const hasActiveFilters = Object.values(filterValues).some((value) => {
-    if (Array.isArray(value)) return value.length > 0;
-    if (value === undefined || value === null) return false;
-    return String(value).length > 0;
-  });
+  // Filters that should render as chips: either they have a non-empty value,
+  // or they have been explicitly configured by the user (even with empty value).
+  const chipFilters = useMemo(
+    () =>
+      filters.filter((filter) => {
+        const isConfigured = configuredFilterIds.has(filter.id);
+        if (isConfigured) return true;
+        const value = filterValues[filter.id];
+        if (Array.isArray(value)) return value.length > 0;
+        if (value === undefined || value === null) return false;
+        return String(value).length > 0;
+      }),
+    [filters, filterValues, configuredFilterIds],
+  );
+
+  // Filters that are defined but not yet configured → available to add.
+  const availableFilters = useMemo(
+    () =>
+      filters.filter((filter) => !configuredFilterIds.has(filter.id)),
+    [filters, configuredFilterIds],
+  );
+
+  const hasActiveFilters = chipFilters.length > 0;
 
   const searchId = `${id}-search`;
 
@@ -115,121 +169,50 @@ export function DataTableToolbar({
         />
       </label>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        {chipFilters.map((filter) => {
+          const value = filterValues[filter.id];
+          return (
+            <DataTableFilterChip
+              key={filter.id}
+              filter={filter}
+              value={value}
+              onChange={(next) =>
+                handleFilterChange(filter.id, next)
+              }
+              onRemove={() => handleRemoveFilter(filter.id)}
+            />
+          );
+        })}
+
+        {hasActiveFilters && (
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={handleClearFilters}
+            className="text-xs flex items-center gap-1 shrink-0"
+            aria-label="Clear filters"
+          >
+            <X className="size-3.5" />
+          </Button>
+        )}
+
+        <DataTableAddFilterDropdown
+          availableFilters={availableFilters}
+          onAddFilter={handleAddFilter}
+        />
+
         {addUrl && (
           <Link
             href={addUrl}
             className={cn(
-              buttonVariants({ variant: "default", size: "default" }),
-              "flex items-center gap-2",
+              buttonVariants({ variant: "default", size: "xs" }),
+              "flex items-center gap-1.5 shrink-0",
             )}
           >
-            <Plus className="size-4" />
+            <Plus className="size-3.5" />
             Add
           </Link>
-        )}
-
-        {hasFilters && (
-          <div className="flex items-center gap-2 w-full sm:w-[260px] sm:flex-col sm:items-start">
-            {hasActiveFilters && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleClearFilters}
-                className="text-xs flex items-center gap-1"
-              >
-                <X className="size-3.5" /> Clear filters
-              </Button>
-            )}
-
-            <div className="space-y-2 w-full">
-              {filters.map((filter) => {
-                const value = filterValues[filter.id];
-                const isMulti = filter.type === "multi-select";
-                const current = isMulti
-                  ? Array.isArray(value)
-                    ? value
-                    : []
-                  : typeof value === "string"
-                    ? value
-                    : "";
-
-                return (
-                  <div key={filter.id} className="space-y-1 w-full">
-                    <Label htmlFor={`filter-${filter.id}`} className="text-xs">
-                      {filter.label}
-                    </Label>
-                    {isMulti ? (
-                      <Combobox
-                        multiple
-                        value={current as string[]}
-                        onValueChange={(next) =>
-                          handleFilterChange(filter.id, next ?? [])
-                        }
-                      >
-                        <ComboboxInput
-                          id={`filter-${filter.id}`}
-                          placeholder={filter.placeholder ?? "Select…"}
-                          showTrigger
-                          className="text-xs"
-                        />
-                        <ComboboxContent>
-                          <ComboboxEmpty>No options</ComboboxEmpty>
-                          <ComboboxList>
-                            {(filter.options ?? []).map((option) => (
-                              <ComboboxItem
-                                key={option.value}
-                                value={option.value}
-                                disabled={option.disabled}
-                              >
-                                {option.label}
-                              </ComboboxItem>
-                            ))}
-                          </ComboboxList>
-                        </ComboboxContent>
-                      </Combobox>
-                    ) : filter.type === "menu" ? (
-                      <DataTableFilterMenu
-                        filter={filter}
-                        value={value}
-                        onChange={(next) =>
-                          handleFilterChange(filter.id, next)
-                        }
-                      />
-                    ) : (
-                      <Combobox
-                        value={current}
-                        onValueChange={(next) =>
-                          handleFilterChange(filter.id, next ?? "")
-                        }
-                      >
-                        <ComboboxTrigger>
-                          <ComboboxValue>
-                            {current || filter.placeholder}
-                          </ComboboxValue>
-                        </ComboboxTrigger>
-                        <ComboboxContent>
-                          <ComboboxEmpty>No options</ComboboxEmpty>
-                          <ComboboxList>
-                            <ComboboxItem value="">All</ComboboxItem>
-                            {(filter.options ?? []).map((option) => (
-                              <ComboboxItem
-                                key={option.value}
-                                value={option.value}
-                                disabled={option.disabled}
-                              >
-                                {option.label}
-                              </ComboboxItem>
-                            ))}
-                          </ComboboxList>
-                        </ComboboxContent>
-                      </Combobox>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         )}
       </div>
     </div>

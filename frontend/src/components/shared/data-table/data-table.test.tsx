@@ -312,6 +312,16 @@ describe('DataTableToolbar', () => {
         { label: 'Inactive', value: 'inactive' },
       ],
     },
+    {
+      id: 'department',
+      label: 'Department',
+      type: 'select',
+      placeholder: 'All departments',
+      options: [
+        { label: 'Arts', value: 'arts' },
+        { label: 'Sciences', value: 'sciences' },
+      ],
+    },
   ]
 
   const renderToolbar = (overrides: Partial<Parameters<typeof DataTableToolbar>[0]> = {}) => {
@@ -325,6 +335,12 @@ describe('DataTableToolbar', () => {
     }
     return render(<DataTableToolbar {...defaultProps} {...overrides} />)
   }
+
+  it('renders search input', () => {
+    renderToolbar()
+
+    expect(screen.getByPlaceholderText('Search…')).toBeInTheDocument()
+  })
 
   it('renders Add link when addUrl is provided', () => {
     renderToolbar({ addUrl: '/students/add' })
@@ -340,6 +356,12 @@ describe('DataTableToolbar', () => {
     expect(screen.queryByRole('link', { name: /^Add$/ })).not.toBeInTheDocument()
   })
 
+  it('renders Plus button for adding filters', () => {
+    renderToolbar()
+
+    expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
+  })
+
   it('does not render Clear filters button when no filters are active', () => {
     renderToolbar({ filterValues: {} })
 
@@ -353,6 +375,13 @@ describe('DataTableToolbar', () => {
     expect(clearButton).toBeInTheDocument()
   })
 
+  it('renders chip for active filter', () => {
+    renderToolbar({ filterValues: { status: ['active'] } })
+
+    const chips = screen.getAllByRole('button', { name: 'Status Active' })
+    expect(chips.length).toBeGreaterThan(0)
+  })
+
   it('calls onFilterChange with empty object when Clear filters is clicked', () => {
     const onFilterChange = vi.fn()
     renderToolbar({ filterValues: { status: ['active'] }, onFilterChange })
@@ -363,43 +392,46 @@ describe('DataTableToolbar', () => {
     expect(onFilterChange).toHaveBeenCalledWith({})
   })
 
-  it('debounces filter changes', () => {
+  it('removes filter when chip X is clicked', () => {
+    const onFilterChange = vi.fn()
+    renderToolbar({ filterValues: { status: ['active'] }, onFilterChange })
+
+    const chip = screen.getAllByRole('button', { name: 'Status Active' })[0]
+    const removeButton = chip.querySelector('button[aria-label="Remove Status filter"]')
+    expect(removeButton).toBeInTheDocument()
+    fireEvent.click(removeButton!)
+
+    expect(onFilterChange).toHaveBeenCalledWith({})
+  })
+
+  it('applies filter changes immediately without debounce', () => {
     vi.useFakeTimers()
     const onFilterChange = vi.fn()
-    renderToolbar({ onFilterChange })
+    renderToolbar({ filterValues: { status: ['active'] }, onFilterChange })
 
-    // Open the Combobox dropdown and select an option
-    const trigger = screen.getAllByRole('button')[0]
-    fireEvent.click(trigger)
+    const chip = screen.getAllByRole('button', { name: 'Status Active' })[0]
+    const removeButton = chip.querySelector('button[aria-label="Remove Status filter"]')
+    fireEvent.click(removeButton!)
 
-    const activeOption = screen.getByRole('option', { name: 'Active' })
-    fireEvent.click(activeOption)
-
-    // Should not call onFilterChange immediately
-    expect(onFilterChange).not.toHaveBeenCalled()
-
-    // Advance past debounceMs (default 300ms)
-    vi.advanceTimersByTime(300)
-    expect(onFilterChange).toHaveBeenCalledWith({ status: ['active'] })
+    // Should be called immediately, not debounced
+    expect(onFilterChange).toHaveBeenCalledWith({})
 
     vi.useRealTimers()
   })
 
-  it('calls onFilterChange after debounce flushes even with debounceMs=0', () => {
+  it('debounces search changes', () => {
     vi.useFakeTimers()
-    const onFilterChange = vi.fn()
-    renderToolbar({ onFilterChange, debounceMs: 0 })
+    const setSearch = vi.fn()
+    renderToolbar({ setSearch })
 
-    // Open the Combobox dropdown and select an option
-    const trigger = screen.getAllByRole('button')[0]
-    fireEvent.click(trigger)
+    const searchInput = screen.getByPlaceholderText('Search…')
+    fireEvent.input(searchInput, { target: { value: 'Alice' } })
 
-    const activeOption = screen.getByRole('option', { name: 'Active' })
-    fireEvent.click(activeOption)
+    // Should not call setSearch immediately
+    expect(setSearch).not.toHaveBeenCalled()
 
-    // setTimeout(0) still defers; flush timers to observe the call
-    vi.advanceTimersByTime(0)
-    expect(onFilterChange).toHaveBeenCalledWith({ status: ['active'] })
+    vi.advanceTimersByTime(300)
+    expect(setSearch).toHaveBeenCalledWith('Alice')
 
     vi.useRealTimers()
   })

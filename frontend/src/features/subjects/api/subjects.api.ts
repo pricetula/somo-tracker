@@ -94,7 +94,7 @@ type ListSchoolSubjectsParams = {
   limit: number;
   search?: string;
   sorting: { id: string; desc: boolean }[];
-  filters: Record<string, unknown>;
+  filters?: Record<string, unknown>;
 };
 
 /**
@@ -106,7 +106,7 @@ export async function listSchoolSubjects({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListSchoolSubjectsParams): Promise<DataTablePage<SchoolSubjectWithLevel>> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));

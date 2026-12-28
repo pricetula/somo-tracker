@@ -13,7 +13,7 @@ interface ListParams {
   limit: number;
   search?: string;
   sorting: { id: string; desc: boolean }[];
-  filters: Record<string, unknown>;
+  filters?: Record<string, unknown>;
 }
 
 export async function listAdmins({
@@ -21,7 +21,7 @@ export async function listAdmins({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListParams): Promise<{ data: Admin[]; nextCursor: string | null; hasMore: boolean }> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
@@ -34,6 +34,20 @@ export async function listAdmins({
   if (sorting.length) {
     params.set("sort", sorting[0].id);
     params.set("order", sorting[0].desc ? "desc" : "asc");
+  }
+  if (filters.status) {
+    const value = filters.status;
+    const values = Array.isArray(value) ? value : [value];
+    for (const v of values) {
+      if (v) params.append("status", String(v));
+    }
+  }
+  if (filters.role) {
+    const value = filters.role;
+    const values = Array.isArray(value) ? value : [value];
+    for (const v of values) {
+      if (v) params.append("role", String(v));
+    }
   }
 
   const res = await fetch(`/api/admins?${params.toString()}`, {

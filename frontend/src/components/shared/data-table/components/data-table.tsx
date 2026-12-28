@@ -23,10 +23,10 @@ export function DataTable<T extends RowData>({
   fetchPage,
   getRowId,
   pageSize,
-  initialFilters,
   initialSorting,
-  filters: filterConfig = [],
-  renderBulkActions,
+  initialFilters,
+  initialSearch,
+  filterGroups,
   renderRowActions,
   onDelete,
   enableRowSelection = false,
@@ -43,24 +43,23 @@ export function DataTable<T extends RowData>({
     error,
     hasMorePages,
     loadMore,
-    search,
-    setSearch,
     sorting,
     setSorting,
     filters,
     setFilters,
+    search,
+    setSearch,
     selectedIds,
     selectedCount,
     someRowsSelected,
     allRowsSelected,
     toggleRowSelection,
     toggleSelectAll,
-    virtualizer,
     virtualRows,
-    scrollRef,
     deleteMutation,
     isDeleting,
     refresh,
+    scrollRef,
     allColumnWidths,
     selectionColumnWidth,
     actionsColumnWidth,
@@ -71,8 +70,9 @@ export function DataTable<T extends RowData>({
     fetchPage,
     getRowId,
     pageSize,
-    initialFilters,
     initialSorting,
+    initialFilters,
+    initialSearch,
     enableRowSelection,
     enableVirtualization,
     onDelete,
@@ -80,40 +80,10 @@ export function DataTable<T extends RowData>({
     onRowClick,
   });
 
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
   const deleteDialogOpenRef = useRef(deleteDialogOpen);
   const toast = useToastManager();
-
-  // Kept for backwards-compat with any external scroll observers; the primary
-  // pagination trigger is now the explicit "Load more" button.
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return undefined;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries[0].isIntersecting &&
-          hasMorePages &&
-          !isLoadingMore &&
-          !query.isFetching
-        ) {
-          loadMore();
-        }
-      },
-      { threshold: 0.5 },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasMorePages, isLoadingMore, query.isFetching, loadMore]);
-
-  const handleToggleSelectAll = useCallback(
-    (checked: boolean) => {
-      toggleSelectAll(checked);
-    },
-    [toggleSelectAll],
-  );
 
   const handleDelete = useCallback(() => {
     setDeleteIds(Array.from(selectedIds));
@@ -181,19 +151,15 @@ export function DataTable<T extends RowData>({
   return (
     <div className="relative flex flex-col h-full border border-background rounded-md bg-background">
       <DataTableToolbar
-        id={id}
-        search={search}
-        setSearch={setSearch}
-        filters={filterConfig}
-        filterValues={filters}
-        onFilterChange={setFilters}
-        isLoading={isLoadingMore}
         addUrl={addUrl}
+        search={search}
+        onSearchChange={setSearch}
+        filterGroups={filterGroups}
+        filters={filters}
+        onFiltersChange={setFilters}
       />
       <div
-        ref={(el) => {
-          scrollRef.current = el;
-        }}
+        ref={scrollRef}
         className="flex-1 overflow-auto min-h-0 border border-border rounded-md"
         style={{ maxHeight: "calc(100dvh - 16rem)" }}
       >
@@ -204,7 +170,7 @@ export function DataTable<T extends RowData>({
           enableRowSelection={enableRowSelection}
           someRowsSelected={someRowsSelected}
           allRowsSelected={allRowsSelected}
-          onToggleSelectAll={handleToggleSelectAll}
+          onToggleSelectAll={toggleSelectAll}
           columnWidths={allColumnWidths}
           selectionColumnWidth={selectionColumnWidth}
           actionsColumnWidth={actionsColumnWidth}

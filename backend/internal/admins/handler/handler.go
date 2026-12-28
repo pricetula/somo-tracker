@@ -67,6 +67,7 @@ func getActiveSchoolID(c fiber.Ctx) (uuid.UUID, error) {
 // @Param        search query string false "Search by name or email"
 // @Param        sort query string false "Sort column (created_at)"
 // @Param        order query string false "Sort direction (asc, desc)"
+// @Param        status query string false "Filter by status (repeat for multiple, e.g. ?status=active&status=inactive)"
 // @Param        cursor query string false "Cursor for keyset pagination (from next_cursor in previous response)"
 // @Success      200 {object} service.AdminListResponse
 // @Failure      400 {object} apperr.ErrorResponse
@@ -97,6 +98,26 @@ func (h *Handler) ListAdmins(c fiber.Ctx) error {
 		sortOrder = "desc"
 	}
 
+	// Status filter: repeated query params, e.g. ?status=active&status=inactive.
+	statuses := make([]string, 0)
+	for key, value := range c.RequestCtx().QueryArgs().All() {
+		if string(key) == "status" {
+			statuses = append(statuses, string(value))
+		}
+	}
+	statusParam := ""
+	if len(statuses) > 0 {
+		filtered := make([]string, 0, len(statuses))
+		for _, s := range statuses {
+			if s != "" {
+				filtered = append(filtered, s)
+			}
+		}
+		if len(filtered) > 0 {
+			statusParam = strings.Join(filtered, ",")
+		}
+	}
+
 	var cursorCreatedAt time.Time
 	var cursorID uuid.UUID
 	if cursorStr := c.Query("cursor"); cursorStr != "" {
@@ -107,7 +128,7 @@ func (h *Handler) ListAdmins(c fiber.Ctx) error {
 		}
 	}
 
-	resp, err := h.svc.ListAdmins(c.Context(), schoolID, page.Limit, page.Offset, search, sortBy, sortOrder, cursorCreatedAt, cursorID)
+	resp, err := h.svc.ListAdmins(c.Context(), schoolID, page.Limit, page.Offset, search, sortBy, sortOrder, statusParam, cursorCreatedAt, cursorID)
 	if err != nil {
 		return err
 	}

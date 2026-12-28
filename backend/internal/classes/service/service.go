@@ -312,7 +312,7 @@ func (s *Service) GetClass(ctx context.Context, classID, schoolID uuid.UUID) (*C
 // ListClasses returns a page of active classes for a school.
 // Supports both cursor-based (keyset) and offset-based pagination.
 // Fetches limit+1 rows to determine hasMore; returns at most limit rows.
-func (s *Service) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*ClassListResponse, error) {
+func (s *Service) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder, isActive string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*ClassListResponse, error) {
 	var rows []storegen.Class
 	var err error
 	var fetchLimit int32
@@ -323,10 +323,10 @@ func (s *Service) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, of
 
 	if useCursor {
 		fetchLimit = limit + 1
-		rows, err = s.store.ListClassesCursor(ctx, schoolID, fetchLimit, search, cursorCreatedAt, cursorID)
+		rows, err = s.store.ListClassesCursor(ctx, schoolID, fetchLimit, search, isActive, cursorCreatedAt, cursorID)
 	} else {
 		fetchLimit = limit + 1
-		rows, err = s.store.ListClasses(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder)
+		rows, err = s.store.ListClasses(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder, isActive)
 	}
 	if err != nil {
 		s.log.Error(ctx, err, "list classes failed", "school_id", schoolID)

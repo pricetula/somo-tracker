@@ -1721,6 +1721,10 @@ paths:
         in: query
         name: order
         type: string
+      - description: Filter by status (repeat for multiple, e.g. ?status=active&status=inactive)
+        in: query
+        name: status
+        type: string
       - description: Cursor for keyset pagination (from next_cursor in previous response)
         in: query
         name: cursor
@@ -2507,6 +2511,10 @@ paths:
         in: query
         name: order
         type: string
+      - description: Filter by active status (true/false)
+        in: query
+        name: is_active
+        type: string
       - description: Cursor for keyset pagination (from next_cursor in previous response)
         in: query
         name: cursor
@@ -2835,6 +2843,14 @@ paths:
         in: query
         name: order
         type: string
+      - description: Filter by relationship (repeat for multiple, e.g. ?relationship=father&relationship=mother)
+        in: query
+        name: relationship
+        type: string
+      - description: Filter by emergency contact (true/false)
+        in: query
+        name: is_emergency_contact
+        type: string
       - description: Cursor for keyset pagination (from next_cursor in previous response)
         in: query
         name: cursor
@@ -3029,6 +3045,10 @@ paths:
       - description: Sort direction (asc, desc)
         in: query
         name: order
+        type: string
+      - description: Filter by status (repeat for multiple, e.g. ?status=active&status=inactive)
+        in: query
+        name: status
         type: string
       - description: Cursor for keyset pagination (from next_cursor in previous response)
         in: query

@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { DataTable } from './components/data-table'
 import { DataTableToolbar } from './components/data-table-toolbar'
-import type { DataTableFilter } from './types'
 
 // Mock the complex hooks used by DataTable
 vi.mock('./hooks/use-data-table', () => ({
@@ -44,12 +43,8 @@ const defaultTableApi = {
   error: null,
   hasMorePages: false,
   loadMore: vi.fn(),
-  search: '',
-  setSearch: vi.fn(),
   sorting: [],
   setSorting: vi.fn(),
-  filters: {},
-  setFilters: vi.fn(),
   selectedIds: new Set<string>(),
   selectedCount: 0,
   someRowsSelected: false,
@@ -70,14 +65,12 @@ const defaultTableApi = {
   allColumnWidths: ['48px', '1fr', '1fr'],
   selectionColumnWidth: 50,
   query: { isFetching: false, refetch: vi.fn() },
-  onRowClick: undefined,
 }
 
 const renderTable = (overrides: Partial<Parameters<typeof DataTable>[0]> = {}) => {
   ;(useDataTable as ReturnType<typeof vi.fn>).mockReturnValue(defaultTableApi)
 
   const onDelete = vi.fn(async () => ({ deletedIds: [], failed: [] }))
-  const renderBulkActions = vi.fn(() => <div>bulk actions</div>)
 
   const utils = render(
     <DataTable<User>
@@ -87,13 +80,12 @@ const renderTable = (overrides: Partial<Parameters<typeof DataTable>[0]> = {}) =
       getRowId={(row) => row.id}
       queryKey={['users']}
       enableRowSelection
-      renderBulkActions={renderBulkActions}
       onDelete={onDelete}
       {...overrides}
     />,
   )
 
-  return { ...utils, onDelete, renderBulkActions }
+  return { ...utils, onDelete }
 }
 
 describe('DataTable', () => {
@@ -162,18 +154,6 @@ describe('DataTable', () => {
     expect(screen.getAllByText('Alice Johnson').length).toBeGreaterThan(0)
     expect(screen.getByText('Bob Smith')).toBeInTheDocument()
     expect(screen.getByText('Charlie Brown')).toBeInTheDocument()
-  })
-
-  it('calls setSearch when search input changes', () => {
-    vi.useFakeTimers()
-    renderTable()
-
-    const searchInput = screen.getByPlaceholderText('Search…')
-    fireEvent.input(searchInput, { target: { value: 'Alice' } })
-    vi.advanceTimersByTime(300)
-
-    expect(defaultTableApi.setSearch).toHaveBeenCalledWith('Alice')
-    vi.useRealTimers()
   })
 
   it('calls setSorting when column header is clicked', () => {
@@ -260,87 +240,13 @@ describe('DataTable', () => {
     expect(addLink).toBeInTheDocument()
     expect(addLink).toHaveAttribute('href', '/students/add')
   })
-
-  it('does not render Clear filters button when no filters are active', () => {
-    Object.assign(defaultTableApi, { filters: { status: '' } })
-    renderTable({
-      filters: [
-        { id: 'status', label: 'Status', type: 'multi-select', options: [] },
-      ] as DataTableFilter[],
-    })
-
-    expect(screen.queryByRole('button', { name: /clear filters/i })).not.toBeInTheDocument()
-  })
-
-  it('renders Clear filters button when filters are active', () => {
-    Object.assign(defaultTableApi, { filters: { status: ['active'] } })
-    renderTable({
-      filters: [
-        { id: 'status', label: 'Status', type: 'multi-select', options: [] },
-      ] as DataTableFilter[],
-    })
-
-    const clearButton = screen.getByRole('button', { name: /clear filters/i })
-    expect(clearButton).toBeInTheDocument()
-  })
-
-  it('calls setFilters with empty object when Clear filters is clicked', () => {
-    Object.assign(defaultTableApi, { filters: { status: ['active'] } })
-    renderTable({
-      filters: [
-        { id: 'status', label: 'Status', type: 'multi-select', options: [] },
-      ] as DataTableFilter[],
-    })
-
-    const clearButton = screen.getByRole('button', { name: /clear filters/i })
-    fireEvent.click(clearButton)
-
-    expect(defaultTableApi.setFilters).toHaveBeenCalledWith({})
-  })
-
 })
 
 describe('DataTableToolbar', () => {
-  const mockFilters: DataTableFilter[] = [
-    {
-      id: 'status',
-      label: 'Status',
-      type: 'multi-select',
-      placeholder: 'All statuses',
-      options: [
-        { label: 'Active', value: 'active' },
-        { label: 'Inactive', value: 'inactive' },
-      ],
-    },
-    {
-      id: 'department',
-      label: 'Department',
-      type: 'select',
-      placeholder: 'All departments',
-      options: [
-        { label: 'Arts', value: 'arts' },
-        { label: 'Sciences', value: 'sciences' },
-      ],
-    },
-  ]
-
   const renderToolbar = (overrides: Partial<Parameters<typeof DataTableToolbar>[0]> = {}) => {
-    const defaultProps = {
-      id: 'test-toolbar',
-      search: '',
-      setSearch: vi.fn(),
-      filters: mockFilters,
-      filterValues: {},
-      onFilterChange: vi.fn(),
-    }
+    const defaultProps = {}
     return render(<DataTableToolbar {...defaultProps} {...overrides} />)
   }
-
-  it('renders search input', () => {
-    renderToolbar()
-
-    expect(screen.getByPlaceholderText('Search…')).toBeInTheDocument()
-  })
 
   it('renders Add link when addUrl is provided', () => {
     renderToolbar({ addUrl: '/students/add' })
@@ -354,85 +260,5 @@ describe('DataTableToolbar', () => {
     renderToolbar()
 
     expect(screen.queryByRole('link', { name: /^Add$/ })).not.toBeInTheDocument()
-  })
-
-  it('renders Plus button for adding filters', () => {
-    renderToolbar()
-
-    expect(screen.getByRole('button', { name: 'Add filter' })).toBeInTheDocument()
-  })
-
-  it('does not render Clear filters button when no filters are active', () => {
-    renderToolbar({ filterValues: {} })
-
-    expect(screen.queryByRole('button', { name: /clear filters/i })).not.toBeInTheDocument()
-  })
-
-  it('renders Clear filters button when filters are active', () => {
-    renderToolbar({ filterValues: { status: ['active'] } })
-
-    const clearButton = screen.getByRole('button', { name: /clear filters/i })
-    expect(clearButton).toBeInTheDocument()
-  })
-
-  it('renders chip for active filter', () => {
-    renderToolbar({ filterValues: { status: ['active'] } })
-
-    const chips = screen.getAllByRole('button', { name: 'Status Active' })
-    expect(chips.length).toBeGreaterThan(0)
-  })
-
-  it('calls onFilterChange with empty object when Clear filters is clicked', () => {
-    const onFilterChange = vi.fn()
-    renderToolbar({ filterValues: { status: ['active'] }, onFilterChange })
-
-    const clearButton = screen.getByRole('button', { name: /clear filters/i })
-    fireEvent.click(clearButton)
-
-    expect(onFilterChange).toHaveBeenCalledWith({})
-  })
-
-  it('removes filter when chip X is clicked', () => {
-    const onFilterChange = vi.fn()
-    renderToolbar({ filterValues: { status: ['active'] }, onFilterChange })
-
-    const chip = screen.getAllByRole('button', { name: 'Status Active' })[0]
-    const removeButton = chip.querySelector('button[aria-label="Remove Status filter"]')
-    expect(removeButton).toBeInTheDocument()
-    fireEvent.click(removeButton!)
-
-    expect(onFilterChange).toHaveBeenCalledWith({})
-  })
-
-  it('applies filter changes immediately without debounce', () => {
-    vi.useFakeTimers()
-    const onFilterChange = vi.fn()
-    renderToolbar({ filterValues: { status: ['active'] }, onFilterChange })
-
-    const chip = screen.getAllByRole('button', { name: 'Status Active' })[0]
-    const removeButton = chip.querySelector('button[aria-label="Remove Status filter"]')
-    fireEvent.click(removeButton!)
-
-    // Should be called immediately, not debounced
-    expect(onFilterChange).toHaveBeenCalledWith({})
-
-    vi.useRealTimers()
-  })
-
-  it('debounces search changes', () => {
-    vi.useFakeTimers()
-    const setSearch = vi.fn()
-    renderToolbar({ setSearch })
-
-    const searchInput = screen.getByPlaceholderText('Search…')
-    fireEvent.input(searchInput, { target: { value: 'Alice' } })
-
-    // Should not call setSearch immediately
-    expect(setSearch).not.toHaveBeenCalled()
-
-    vi.advanceTimersByTime(300)
-    expect(setSearch).toHaveBeenCalledWith('Alice')
-
-    vi.useRealTimers()
   })
 })

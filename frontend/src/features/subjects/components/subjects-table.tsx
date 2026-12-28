@@ -2,20 +2,41 @@
 
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
-import type { DataTableBulkActionContext, DataTablePage } from "@/components/shared/data-table/types";
+import type { DataTablePage } from "@/components/shared/data-table/types";
+import type { FilterGroup } from "@/components/shared/data-table/types";
 import { subjectColumns, getSubjectId } from "../columns";
-import { subjectFilters } from "../filters";
 import { listSchoolSubjects } from "../api/subjects.api";
 import { subjectKeys } from "../api/subjects.keys";
 import type { SchoolSubjectWithLevel } from "../types/subjects";
+
+const subjectFilterGroups: FilterGroup[] = [
+  {
+    key: "is_active",
+    label: "Status",
+    multi: false,
+    options: [
+      { key: "true", label: "Active" },
+      { key: "false", label: "Inactive" },
+    ],
+  },
+  {
+    key: "is_compulsory",
+    label: "Compulsory",
+    multi: false,
+    options: [
+      { key: "true", label: "Yes" },
+      { key: "false", label: "No" },
+    ],
+  },
+];
 
 export function SubjectsTable() {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
+    filters: Record<string, string | string[]>;
+    search: string;
   }): Promise<DataTablePage<SchoolSubjectWithLevel>> => {
     return listSchoolSubjects(params);
   };
@@ -40,19 +61,6 @@ export function SubjectsTable() {
     );
   };
 
-  const renderBulkActions = (context: DataTableBulkActionContext) => {
-    return (
-      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-        <Button variant="outline" size="sm" onClick={context.clearSelection}>
-          Clear selection
-        </Button>
-        <Button variant="outline" size="sm" onClick={context.refresh}>
-          Refresh
-        </Button>
-      </div>
-    );
-  };
-
   return (
     <div className="w-full">
       <DataTable<SchoolSubjectWithLevel>
@@ -61,12 +69,12 @@ export function SubjectsTable() {
         columns={subjectColumns}
         fetchPage={fetchPage}
         getRowId={getSubjectId}
-        initialFilters={{}}
         initialSorting={[{ id: "code", desc: false }]}
-        filters={subjectFilters}
+        initialFilters={{}}
+        initialSearch=""
+        filterGroups={subjectFilterGroups}
         pageSize={20}
         enableVirtualization
-        renderBulkActions={renderBulkActions}
         renderRowActions={renderRowActions}
       />
     </div>

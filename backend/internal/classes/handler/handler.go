@@ -380,6 +380,7 @@ func (h *Handler) UpdateStream(c fiber.Ctx) error {
 // @Param        search query string false "Search by class name"
 // @Param        sort query string false "Sort column (class_name, created_at)"
 // @Param        order query string false "Sort direction (asc, desc)"
+// @Param        is_active query string false "Filter by active status (true/false)"
 // @Param        cursor query string false "Cursor for keyset pagination (from next_cursor in previous response)"
 // @Success      200 {object} service.ClassListResponse
 // @Failure      400 {object} apperr.ErrorResponse
@@ -410,6 +411,9 @@ func (h *Handler) ListClasses(c fiber.Ctx) error {
 		sortOrder = "desc"
 	}
 
+	// Active status filter: true/false.
+	isActiveParam := c.Query("is_active")
+
 	var cursorCreatedAt time.Time
 	var cursorID uuid.UUID
 	if cursorStr := c.Query("cursor"); cursorStr != "" {
@@ -420,7 +424,7 @@ func (h *Handler) ListClasses(c fiber.Ctx) error {
 		}
 	}
 
-	resp, err := h.svc.ListClasses(c.Context(), schoolID, page.Limit, page.Offset, search, sortBy, sortOrder, cursorCreatedAt, cursorID)
+	resp, err := h.svc.ListClasses(c.Context(), schoolID, page.Limit, page.Offset, search, sortBy, sortOrder, isActiveParam, cursorCreatedAt, cursorID)
 	if err != nil {
 		return err
 	}

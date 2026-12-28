@@ -138,5 +138,18 @@ const navGroups = [
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  return <div>sss</div>;
+  return (
+    <Sidebar collapsible="icon" {...props}>
+      <SidebarHeader>
+        <SchoolSwitcher />
+      </SidebarHeader>
+      <SidebarContent>
+        <NavMain groups={navGroups} />
+      </SidebarContent>
+      <SidebarFooter>
+        <NavUser />
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
 }

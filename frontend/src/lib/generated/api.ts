@@ -176,6 +176,8 @@ export interface paths {
                     sort?: string;
                     /** @description Sort direction (asc, desc) */
                     order?: string;
+                    /** @description Filter by status (repeat for multiple, e.g. ?status=active&status=inactive) */
+                    status?: string;
                     /** @description Cursor for keyset pagination (from next_cursor in previous response) */
                     cursor?: string;
                 };
@@ -1674,6 +1676,8 @@ export interface paths {
                     sort?: string;
                     /** @description Sort direction (asc, desc) */
                     order?: string;
+                    /** @description Filter by active status (true/false) */
+                    is_active?: string;
                     /** @description Cursor for keyset pagination (from next_cursor in previous response) */
                     cursor?: string;
                 };
@@ -2268,6 +2272,10 @@ export interface paths {
                     sort?: string;
                     /** @description Sort direction (asc, desc) */
                     order?: string;
+                    /** @description Filter by relationship (repeat for multiple, e.g. ?relationship=father&relationship=mother) */
+                    relationship?: string;
+                    /** @description Filter by emergency contact (true/false) */
+                    is_emergency_contact?: string;
                     /** @description Cursor for keyset pagination (from next_cursor in previous response) */
                     cursor?: string;
                 };
@@ -2611,6 +2619,8 @@ export interface paths {
                     sort?: string;
                     /** @description Sort direction (asc, desc) */
                     order?: string;
+                    /** @description Filter by status (repeat for multiple, e.g. ?status=active&status=inactive) */
+                    status?: string;
                     /** @description Cursor for keyset pagination (from next_cursor in previous response) */
                     cursor?: string;
                 };

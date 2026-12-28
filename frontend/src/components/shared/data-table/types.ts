@@ -14,13 +14,6 @@ export interface DataTablePage<T> {
   hasMore: boolean;
 }
 
-export interface DataTableBulkActionContext {
-  selectedIds: string[];
-  selectedCount: number;
-  clearSelection: () => void;
-  refresh: () => void;
-}
-
 export interface DataTableRowActionContext<T> {
   row: T;
   rowId: string;
@@ -36,51 +29,24 @@ export interface BulkDeleteResult {
   }[];
 }
 
-export interface DataTableFilterOption {
+export interface FilterOption {
+  key: string;
   label: string;
-  value: string;
-  disabled?: boolean;
+  icon?: React.ReactNode;
+  items?: FilterOption[];
 }
 
-/**
- * Menu-driven filter config nodes. A filter of type "menu" renders a
- * DropdownMenu whose contents are described declaratively through this config,
- * supporting simple items, labelled groups and nested sub menus.
- */
-export interface DataTableFilterMenuItem {
-  type: "item";
+export interface FilterGroup {
+  key: string;
   label: string;
-  value: string;
-  disabled?: boolean;
-}
-
-export interface DataTableFilterMenuGroup {
-  type: "group";
-  label: string;
-  items: DataTableFilterMenuNode[];
-}
-
-export interface DataTableFilterMenuSubmenu {
-  type: "submenu";
-  label: string;
-  items: DataTableFilterMenuNode[];
-}
-
-export type DataTableFilterMenuNode =
-  | DataTableFilterMenuItem
-  | DataTableFilterMenuGroup
-  | DataTableFilterMenuSubmenu;
-
-export interface DataTableFilter {
-  id: string;
-  label: string;
-  type: "select" | "multi-select" | "menu";
-  options?: DataTableFilterOption[];
-  menu?: DataTableFilterMenuNode[];
-  searchable?: boolean;
-  placeholder?: string;
-  group?: string;
-  defaultValue?: string | string[];
+  icon?: React.ReactNode;
+  /**
+   * When true, multiple options within the group can be selected (checkboxes).
+   * When false, only one option can be selected at a time.
+   * @default true
+   */
+  multi?: boolean;
+  options: FilterOption[];
 }
 
 export interface DataTableProps<T extends RowData> {
@@ -93,22 +59,22 @@ export interface DataTableProps<T extends RowData> {
   fetchPage: (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: SortingState;
-    filters: Record<string, unknown>;
+    filters: Record<string, string | string[]>;
+    search: string;
   }) => Promise<DataTablePage<T>>;
 
   getRowId: (row: T) => string;
 
   pageSize?: number;
 
-  initialFilters?: Record<string, unknown>;
-
   initialSorting?: SortingState;
 
-  filters?: DataTableFilter[];
+  initialFilters?: Record<string, string | string[]>;
 
-  renderBulkActions?: (context: DataTableBulkActionContext) => React.ReactNode;
+  initialSearch?: string;
+
+  filterGroups?: FilterGroup[];
 
   renderRowActions?: (context: DataTableRowActionContext<T>) => React.ReactNode;
 
@@ -122,7 +88,7 @@ export interface DataTableProps<T extends RowData> {
 
   /**
    * Optional URL for an "Add" action. When provided, a link button (+) is
-   * rendered in the toolbar that navigates to this URL on click.
+   rendered in the toolbar that navigates to this URL on click.
    */
   addUrl?: string;
 

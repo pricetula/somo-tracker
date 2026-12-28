@@ -97,7 +97,7 @@ type ListInvitesParams = {
   limit: number;
   search?: string;
   sorting: { id: string; desc: boolean }[];
-  filters: Record<string, unknown>;
+  filters?: Record<string, unknown>;
 };
 
 export async function listInvites({
@@ -105,7 +105,7 @@ export async function listInvites({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListInvitesParams): Promise<DataTablePage<Invite>> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
@@ -148,7 +148,7 @@ export async function listInvites({
       accepted_at: i.accepted_at,
       created_at: i.created_at,
     })),
-    nextCursor: raw.meta?.next_cursor ?? null,
-    hasMore: !!raw.meta?.has_more,
+    nextCursor: raw.next_cursor ?? null,
+    hasMore: raw.has_more ?? false,
   };
 }

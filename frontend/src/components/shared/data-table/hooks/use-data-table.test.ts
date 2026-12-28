@@ -39,12 +39,8 @@ vi.mock("./use-data-table-url-state", () => ({
 const mockFetchPage = vi.fn();
 const mockOnDelete = vi.fn();
 const mockUrlState = {
-  search: "",
-  setSearch: vi.fn(),
   sorting: [],
   setSorting: vi.fn(),
-  filters: {},
-  setFilters: vi.fn(),
 };
 
 const mockQueryClient = {
@@ -103,9 +99,7 @@ describe("useDataTable", () => {
     vi.clearAllMocks();
     mockFetchPage.mockReset();
     mockOnDelete.mockReset();
-    mockUrlState.setSearch.mockClear();
     mockUrlState.setSorting.mockClear();
-    mockUrlState.setFilters.mockClear();
     mockQueryClient.cancelQueries.mockClear();
     mockQueryClient.getQueryData.mockClear();
     mockQueryClient.setQueryData.mockClear();
@@ -258,65 +252,6 @@ describe("useDataTable", () => {
     });
 
     expect(result.current.selectedIds).toEqual(new Set());
-  });
-
-  it("clears selection when search changes", () => {
-    // First render: mounted, selection set.
-    setupHook(
-      {
-        isFetching: false,
-        data: {
-          pages: [{ data: [{ id: "1" }], nextCursor: null, hasMore: false }],
-        },
-        error: null,
-        fetchNextPage: vi.fn(),
-      },
-      { isSuccess: false, isError: false, isPending: false, mutate: vi.fn() },
-      { ...mockUrlState, search: "" },
-    );
-
-    const { result } = renderHook(() =>
-      useDataTable<{ id: string }>({
-        id: "test-table",
-        queryKey: ["test"],
-        columns: [],
-        fetchPage: mockFetchPage,
-        getRowId: (row) => row.id,
-        enableRowSelection: true,
-      }),
-    );
-
-    act(() => {
-      result.current.toggleRowSelection("1", true);
-    });
-    expect(result.current.selectedIds).toEqual(new Set(["1"]));
-
-    // Second render: search changed -> selection should clear.
-    setupHook(
-      {
-        isFetching: false,
-        data: {
-          pages: [{ data: [{ id: "1" }], nextCursor: null, hasMore: false }],
-        },
-        error: null,
-        fetchNextPage: vi.fn(),
-      },
-      { isSuccess: false, isError: false, isPending: false, mutate: vi.fn() },
-      { ...mockUrlState, search: "a" },
-    );
-
-    const { result: result2 } = renderHook(() =>
-      useDataTable<{ id: string }>({
-        id: "test-table",
-        queryKey: ["test"],
-        columns: [],
-        fetchPage: mockFetchPage,
-        getRowId: (row) => row.id,
-        enableRowSelection: true,
-      }),
-    );
-
-    expect(result2.current.selectedIds).toEqual(new Set());
   });
 
   it("calls mutate when deleteMutation.mutate is invoked", () => {

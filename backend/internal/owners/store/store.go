@@ -44,8 +44,8 @@ type queryer interface {
 }
 
 // ListOwners returns a page of users with the owner role for a school,
-// with optional search and sort parameters.
-func (s *Store) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]Owner, error) {
+// with optional search, sort, and status filter parameters.
+func (s *Store) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder, statuses string) ([]Owner, error) {
 	query := `
 		SELECT u.id, u.email, u.name, u.status, u.email_verified_at, u.created_at, u.updated_at,
 		       us.role, us.status AS membership_status
@@ -57,10 +57,11 @@ func (s *Store) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offse
 		  AND us.status = 'ACTIVE'
 		  AND us.revoked_at IS NULL
 		  AND ($2::text = '' OR u.name ILIKE '%' || $2 || '%' OR u.email ILIKE '%' || $2 || '%')
+		  AND ($5::text = '' OR u.status = ANY(string_to_array($5, ',')))
 		ORDER BY u.created_at DESC, u.id DESC
 		LIMIT $3 OFFSET $4
 	`
-	rows, err := s.db().QueryContext(ctx, query, schoolID, search, limit, offset)
+	rows, err := s.db().QueryContext(ctx, query, schoolID, search, limit, offset, statuses)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +88,7 @@ func (s *Store) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offse
 
 // ListOwnersCursor returns a page of owners using keyset pagination.
 // Only supports the default sort (created_at DESC, id DESC).
-func (s *Store) ListOwnersCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]Owner, error) {
+func (s *Store) ListOwnersCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search, statuses string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]Owner, error) {
 	query := `
 		SELECT u.id, u.email, u.name, u.status, u.email_verified_at, u.created_at, u.updated_at,
 		       us.role, us.status AS membership_status
@@ -99,11 +100,12 @@ func (s *Store) ListOwnersCursor(ctx context.Context, schoolID uuid.UUID, limit 
 		  AND us.status = 'ACTIVE'
 		  AND us.revoked_at IS NULL
 		  AND ($2::text = '' OR u.name ILIKE '%' || $2 || '%' OR u.email ILIKE '%' || $2 || '%')
-		  AND (u.created_at, u.id) > ($3::timestamptz, $4::uuid)
+		  AND ($3::text = '' OR u.status = ANY(string_to_array($3, ',')))
+		  AND (u.created_at, u.id) > ($4::timestamptz, $5::uuid)
 		ORDER BY u.created_at DESC, u.id DESC
-		LIMIT $5
+		LIMIT $6
 	`
-	rows, err := s.db().QueryContext(ctx, query, schoolID, search, cursorCreatedAt, cursorID, limit)
+	rows, err := s.db().QueryContext(ctx, query, schoolID, search, statuses, cursorCreatedAt, cursorID, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -153,7 +153,7 @@ func (s *Service) GetGuardian(ctx context.Context, guardianID, schoolID uuid.UUI
 // ListGuardians returns a page of active guardians for a school.
 // Supports both cursor-based (keyset) and offset-based pagination.
 // Fetches limit+1 rows to determine hasMore; returns at most limit rows.
-func (s *Service) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*GuardianListResponse, error) {
+func (s *Service) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder, relationships, isEmergencyContacts string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*GuardianListResponse, error) {
 	var rows []storegen.Guardian
 	var err error
 	var fetchLimit int32
@@ -163,10 +163,10 @@ func (s *Service) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, 
 
 	if useCursor {
 		fetchLimit = limit + 1
-		rows, err = s.store.ListGuardiansCursor(ctx, schoolID, fetchLimit, search, cursorCreatedAt, cursorID)
+		rows, err = s.store.ListGuardiansCursor(ctx, schoolID, fetchLimit, search, relationships, isEmergencyContacts, cursorCreatedAt, cursorID)
 	} else {
 		fetchLimit = limit + 1
-		rows, err = s.store.ListGuardians(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder)
+		rows, err = s.store.ListGuardians(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder, relationships, isEmergencyContacts)
 	}
 	if err != nil {
 		s.log.Error(ctx, err, "list guardians failed", "school_id", schoolID)

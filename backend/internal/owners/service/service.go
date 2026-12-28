@@ -54,7 +54,7 @@ type OwnerListResponse struct {
 // ListOwners returns a page of owners for a school.
 // Supports both cursor-based (keyset) and offset-based pagination.
 // Fetches limit+1 rows to determine hasMore; returns at most limit rows.
-func (s *Service) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*OwnerListResponse, error) {
+func (s *Service) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder, statuses string, cursorCreatedAt time.Time, cursorID uuid.UUID) (*OwnerListResponse, error) {
 	var rows []store.Owner
 	var err error
 	var fetchLimit int32
@@ -64,10 +64,10 @@ func (s *Service) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, off
 
 	if useCursor {
 		fetchLimit = limit + 1
-		rows, err = s.store.ListOwnersCursor(ctx, schoolID, fetchLimit, search, cursorCreatedAt, cursorID)
+		rows, err = s.store.ListOwnersCursor(ctx, schoolID, fetchLimit, search, statuses, cursorCreatedAt, cursorID)
 	} else {
 		fetchLimit = limit + 1
-		rows, err = s.store.ListOwners(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder)
+		rows, err = s.store.ListOwners(ctx, schoolID, fetchLimit, offset, search, sortBy, sortOrder, statuses)
 	}
 	if err != nil {
 		s.log.Error(ctx, err, "list owners failed", "school_id", schoolID)

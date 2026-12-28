@@ -14,7 +14,7 @@ interface ListParams {
   limit: number;
   search?: string;
   sorting: { id: string; desc: boolean }[];
-  filters: Record<string, unknown>;
+  filters?: Record<string, unknown>;
 }
 
 export async function listTeachers({
@@ -22,7 +22,7 @@ export async function listTeachers({
   limit,
   search,
   sorting,
-  filters,
+  filters = {},
 }: ListParams): Promise<{ data: Teacher[]; nextCursor: string | null; hasMore: boolean }> {
   const params = new URLSearchParams();
   params.set("limit", String(limit));
@@ -35,6 +35,13 @@ export async function listTeachers({
   if (sorting.length) {
     params.set("sort", sorting[0].id);
     params.set("order", sorting[0].desc ? "desc" : "asc");
+  }
+  if (filters.status) {
+    const value = filters.status;
+    const values = Array.isArray(value) ? value : [value];
+    for (const v of values) {
+      if (v) params.append("status", String(v));
+    }
   }
 
   const res = await fetch(`/api/teachers?${params.toString()}`, {

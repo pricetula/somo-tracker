@@ -187,6 +187,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "Filter by status (repeat for multiple, e.g. ?status=active\u0026status=inactive)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "Cursor for keyset pagination (from next_cursor in previous response)",
                         "name": "cursor",
                         "in": "query"
@@ -1373,6 +1379,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "Filter by active status (true/false)",
+                        "name": "is_active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "Cursor for keyset pagination (from next_cursor in previous response)",
                         "name": "cursor",
                         "in": "query"
@@ -1870,6 +1882,18 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "Filter by relationship (repeat for multiple, e.g. ?relationship=father\u0026relationship=mother)",
+                        "name": "relationship",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by emergency contact (true/false)",
+                        "name": "is_emergency_contact",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "Cursor for keyset pagination (from next_cursor in previous response)",
                         "name": "cursor",
                         "in": "query"
@@ -2160,6 +2184,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Sort direction (asc, desc)",
                         "name": "order",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by status (repeat for multiple, e.g. ?status=active\u0026status=inactive)",
+                        "name": "status",
                         "in": "query"
                     },
                     {

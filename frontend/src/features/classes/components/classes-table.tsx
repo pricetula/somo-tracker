@@ -3,18 +3,30 @@
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
-import type { DataTableBulkActionContext } from "@/components/shared/data-table/types";
 import { listClasses } from "../api/classes.api";
 import { classKeys } from "../api/classes.keys";
 import type { Class } from "../api/classes.api";
+import type { FilterGroup } from "@/components/shared/data-table/types";
+
+const classFilterGroups: FilterGroup[] = [
+  {
+    key: "is_active",
+    label: "Status",
+    multi: false,
+    options: [
+      { key: "true", label: "Active" },
+      { key: "false", label: "Inactive" },
+    ],
+  },
+];
 
 export function ClassesTable() {
   const fetchPage = async (params: {
     cursor: string | null;
     limit: number;
-    search?: string;
     sorting: { id: string; desc: boolean }[];
-    filters: Record<string, unknown>;
+    filters: Record<string, string | string[]>;
+    search: string;
   }) => listClasses(params);
 
   const renderRowActions = (_context: {
@@ -41,6 +53,9 @@ export function ClassesTable() {
         getRowId={(row) => row.id}
         addUrl="/classes/add"
         pageSize={20}
+        initialFilters={{}}
+        initialSearch=""
+        filterGroups={classFilterGroups}
         enableVirtualization
         renderRowActions={renderRowActions}
       />

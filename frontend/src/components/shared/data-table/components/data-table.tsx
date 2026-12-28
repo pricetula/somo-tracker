@@ -24,6 +24,9 @@ export function DataTable<T extends RowData>({
   getRowId,
   pageSize,
   initialSorting,
+  initialFilters,
+  initialSearch,
+  filterGroups,
   renderRowActions,
   onDelete,
   enableRowSelection = false,
@@ -42,6 +45,10 @@ export function DataTable<T extends RowData>({
     loadMore,
     sorting,
     setSorting,
+    filters,
+    setFilters,
+    search,
+    setSearch,
     selectedIds,
     selectedCount,
     someRowsSelected,
@@ -52,6 +59,7 @@ export function DataTable<T extends RowData>({
     deleteMutation,
     isDeleting,
     refresh,
+    scrollRef,
     allColumnWidths,
     selectionColumnWidth,
     actionsColumnWidth,
@@ -63,6 +71,8 @@ export function DataTable<T extends RowData>({
     getRowId,
     pageSize,
     initialSorting,
+    initialFilters,
+    initialSearch,
     enableRowSelection,
     enableVirtualization,
     onDelete,
@@ -140,8 +150,16 @@ export function DataTable<T extends RowData>({
 
   return (
     <div className="relative flex flex-col h-full border border-background rounded-md bg-background">
-      <DataTableToolbar addUrl={addUrl} />
+      <DataTableToolbar
+        addUrl={addUrl}
+        search={search}
+        onSearchChange={setSearch}
+        filterGroups={filterGroups}
+        filters={filters}
+        onFiltersChange={setFilters}
+      />
       <div
+        ref={scrollRef}
         className="flex-1 overflow-auto min-h-0 border border-border rounded-md"
         style={{ maxHeight: "calc(100dvh - 16rem)" }}
       >

@@ -20,6 +20,8 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     getRowId,
     pageSize = 50,
     initialSorting = [],
+    initialFilters = {},
+    initialSearch = "",
     enableRowSelection = false,
     enableVirtualization = false,
     onDelete,
@@ -31,15 +33,30 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
   const [selectAllMode, setSelectAllMode] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  const { sorting, setSorting } = useDataTableUrlState(initialSorting);
+  const {
+    sorting,
+    setSorting,
+    filters,
+    setFilters,
+    search,
+    setSearch,
+  } = useDataTableUrlState(initialSorting, initialFilters, initialSearch);
 
   const query = useInfiniteQuery<DataTablePage<T>, Error>({
-    queryKey: [...queryKey, "list", JSON.stringify(sorting)],
+    queryKey: [
+      ...queryKey,
+      "list",
+      JSON.stringify(sorting),
+      JSON.stringify(filters),
+      JSON.stringify(search),
+    ],
     queryFn: ({ pageParam = null }) =>
       fetchPage({
         cursor: pageParam as string | null,
         limit: pageSize,
         sorting,
+        filters,
+        search,
       }),
     getNextPageParam: (lastPage) =>
       lastPage.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined,
@@ -231,9 +248,14 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     error,
     hasMorePages,
     loadMore,
+    scrollRef,
     // URL state
     sorting,
     setSorting,
+    filters,
+    setFilters,
+    search,
+    setSearch,
     pageSize,
     // Selection
     selectedIds,

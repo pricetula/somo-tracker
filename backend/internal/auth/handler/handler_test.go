@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -39,6 +40,11 @@ type mockStore struct {
 	createChallengeErr error
 	createOutboxErr    error
 	lastEmail          string
+
+	// revokeSessionErr, when set, makes RevokeSession fail. Used to simulate
+	// a missing/expired session or a store error and verify logout still
+	// succeeds (idempotent) regardless of server-side session state.
+	revokeSessionErr error
 }
 
 func (m *mockStore) CreateLoginChallenge(ctx context.Context, challengeID uuid.UUID, emailNormalized string, codeMac []byte, expiresAt time.Time) (storegen.LoginChallenge, error) {
@@ -151,7 +157,7 @@ func (m *mockStore) UpdateSession(ctx context.Context, activeSchoolID uuid.NullU
 }
 
 func (m *mockStore) RevokeSession(ctx context.Context, tokenHash []byte, reason string) error {
-	return nil
+	return m.revokeSessionErr
 }
 
 func (m *mockStore) BeginTx(ctx context.Context) (*sql.Tx, error) {
@@ -379,6 +385,12 @@ func (m *mockKeyBuilder) EmailLogID(email string) string {
 var _ ratelimit.KeyBuilder = (*mockKeyBuilder)(nil)
 
 func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.KeyBuilder) *Handler {
+	return newTestHandlerWithStore(ts, rl, kb, &mockStore{})
+}
+
+// newTestHandlerWithStore is like newTestHandler but injects a mockStore so
+// tests can simulate store failures (e.g. a missing or expired session).
+func newTestHandlerWithStore(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.KeyBuilder, st *mockStore) *Handler {
 	cfg := &config.Config{
 		AppEnv:                            "development",
 		SessionCookieName:                 "session",
@@ -422,7 +434,7 @@ func newTestHandler(ts turnstile.Verifier, rl ratelimit.Limiter, kb ratelimit.Ke
 	}
 	log := logger.New("info")
 
-	svc := service.New(&mockStore{}, &mockCodeSender{}, nil, nil, cfg, log, &mockSchoolsSvc{})
+	svc := service.New(st, &mockCodeSender{}, nil, nil, cfg, log, &mockSchoolsSvc{})
 
 	// Bot defense middleware (nil botDefense is handled gracefully by middleware).
 	botDefenseMW := botdefense.NewBotDefenseMiddleware(
@@ -916,6 +928,52 @@ func TestLogout_NoSessionCookie(t *testing.T) {
 	m := parseBody(t, resp)
 	assert.Equal(t, true, m["ok"])
 	assert.Equal(t, "logged out", m["message"])
+}
+
+func TestLogout_RevocationErrorStillSucceeds(t *testing.T) {
+	ts := &mockTurnstile{
+		result:  &turnstile.Result{Success: true, Hostname: "example.com"},
+		err:     nil,
+		siteKey: "test-site-key",
+	}
+	rl := &mockLimiter{}
+	kb := &mockKeyBuilder{}
+
+	// Simulate a missing/expired session (or a store error): RevokeSession fails,
+	// but logout must still return 200 and clear the client cookies.
+	st := &mockStore{revokeSessionErr: errors.New("session not found")}
+	h := newTestHandlerWithStore(ts, rl, kb, st)
+	app := setupApp(t, h)
+
+	req, err := http.NewRequest(http.MethodPost, "/api/v1/auth/logout", strings.NewReader("{}"))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "session", Value: "expired-or-missing-token"})
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	m := parseBody(t, resp)
+	assert.Equal(t, true, m["ok"])
+	assert.Equal(t, "logged out", m["message"])
+
+	// Both client cookies must be cleared (Max-Age=-1) even though the server-side
+	// session could not be revoked.
+	gotSession := false
+	gotOnboarding := false
+	for _, c := range resp.Cookies() {
+		switch c.Name {
+		case "session":
+			gotSession = true
+			assert.Less(t, c.MaxAge, 0, "session cookie should be cleared on logout")
+		case "needs_onboarding":
+			gotOnboarding = true
+			assert.Less(t, c.MaxAge, 0, "onboarding cookie should be cleared on logout")
+		}
+	}
+	assert.True(t, gotSession, "session cookie should be cleared on logout")
+	assert.True(t, gotOnboarding, "onboarding cookie should be cleared on logout")
 }
 
 // postJSONWithCookie is like postJSON but adds a cookie header.

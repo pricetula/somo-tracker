@@ -148,7 +148,7 @@ export async function listInvites({
       accepted_at: i.accepted_at,
       created_at: i.created_at,
     })),
-    nextCursor: raw.meta?.next_cursor ?? null,
-    hasMore: !!raw.meta?.has_more,
+    nextCursor: raw.next_cursor ?? null,
+    hasMore: raw.has_more ?? false,
   };
 }

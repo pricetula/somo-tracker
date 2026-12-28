@@ -36,6 +36,13 @@ export async function listTeachers({
     params.set("sort", sorting[0].id);
     params.set("order", sorting[0].desc ? "desc" : "asc");
   }
+  if (filters.status) {
+    const value = filters.status;
+    const values = Array.isArray(value) ? value : [value];
+    for (const v of values) {
+      if (v) params.append("status", String(v));
+    }
+  }
 
   const res = await fetch(`/api/teachers?${params.toString()}`, {
     method: "GET",

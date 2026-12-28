@@ -123,29 +123,82 @@ func (s *Store) UpdateStream(ctx context.Context, streamID, schoolID uuid.UUID, 
 	})
 }
 
-// ListClasses returns a page of active classes for a school, with optional
-// search and sort parameters.
-func (s *Store) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Class, error) {
-	return s.q.ListClasses(ctx, storegen.ListClassesParams{
-		SchoolID: schoolID,
-		Column2:  search,
-		Column3:  sortBy,
-		Column4:  sortOrder,
-		Limit:    limit,
-		Offset:   offset,
-	})
+// ListClasses returns a page of classes for a school, with optional
+// search, sort, and is_active filter parameters.
+func (s *Store) ListClasses(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder, isActive string) ([]storegen.Class, error) {
+	query := `
+		SELECT c.id, c.school_id, c.grade_year_id, c.stream_id, c.class_name,
+		       c.is_active, c.created_at, c.updated_at
+		FROM classes c
+		WHERE c.school_id = $1
+		  AND ($5::text = '' OR c.is_active::text = $5::text)
+		  AND ($2::text = '' OR c.class_name ILIKE '%' || $2 || '%')
+		ORDER BY
+		  CASE WHEN $3 = 'class_name' AND $4 = 'asc' THEN c.class_name END ASC,
+		  CASE WHEN $3 = 'class_name' AND $4 = 'desc' THEN c.class_name END DESC,
+		  CASE WHEN $3 = 'created_at' AND $4 = 'asc' THEN c.created_at END ASC,
+		  CASE WHEN $3 = 'created_at' AND $4 = 'desc' THEN c.created_at END DESC,
+		  c.created_at DESC
+		LIMIT $6 OFFSET $7
+	`
+	rows, err := s.pool.StdlibDB.QueryContext(ctx, query, schoolID, search, sortBy, sortOrder, isActive, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var classes []storegen.Class
+	for rows.Next() {
+		var c storegen.Class
+		if err := rows.Scan(
+			&c.ID, &c.SchoolID, &c.GradeYearID, &c.StreamID, &c.ClassName,
+			&c.IsActive, &c.CreatedAt, &c.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		classes = append(classes, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return classes, nil
 }
 
-// ListClassesCursor returns a page of active classes using keyset
+// ListClassesCursor returns a page of classes using keyset
 // pagination. Only supports the default sort (created_at DESC, id DESC).
-func (s *Store) ListClassesCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Class, error) {
-	return s.q.ListClassesCursor(ctx, storegen.ListClassesCursorParams{
-		SchoolID:   schoolID,
-		Column2:    search,
-		Column3:    cursorCreatedAt,
-		Column4:    cursorID,
-		Limit:      limit,
-	})
+func (s *Store) ListClassesCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search, isActive string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Class, error) {
+	query := `
+		SELECT c.id, c.school_id, c.grade_year_id, c.stream_id, c.class_name,
+		       c.is_active, c.created_at, c.updated_at
+		FROM classes c
+		WHERE c.school_id = $1
+		  AND ($2::text = '' OR c.is_active::text = $2::text)
+		  AND ($3::text = '' OR c.class_name ILIKE '%' || $3 || '%')
+		  AND (c.created_at, c.id) > ($4::timestamptz, $5::uuid)
+		ORDER BY c.created_at DESC, c.id DESC
+		LIMIT $6
+	`
+	rows, err := s.pool.StdlibDB.QueryContext(ctx, query, schoolID, isActive, search, cursorCreatedAt, cursorID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var classes []storegen.Class
+	for rows.Next() {
+		var c storegen.Class
+		if err := rows.Scan(
+			&c.ID, &c.SchoolID, &c.GradeYearID, &c.StreamID, &c.ClassName,
+			&c.IsActive, &c.CreatedAt, &c.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		classes = append(classes, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return classes, nil
 }
 
 // GetClassByID returns a single class by ID within a school.

@@ -11,6 +11,8 @@ export function TeachersTable() {
     cursor: string | null;
     limit: number;
     sorting: { id: string; desc: boolean }[];
+    filters: Record<string, string | string[]>;
+    search: string;
   }) => listTeachers(params);
 
   const renderRowActions = (_context: {
@@ -31,6 +33,9 @@ export function TeachersTable() {
         getRowId={getTeacherId}
         addUrl="/invites/add?role=teacher"
         pageSize={20}
+        initialSorting={[{ id: "full_name", desc: false }]}
+        initialFilters={{}}
+        initialSearch=""
         enableVirtualization
         renderRowActions={renderRowActions}
       />

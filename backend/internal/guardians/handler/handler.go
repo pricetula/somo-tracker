@@ -67,6 +67,8 @@ func getActiveSchoolID(c fiber.Ctx) (uuid.UUID, error) {
 // @Param        search query string false "Search by full name, phone, or email"
 // @Param        sort query string false "Sort column (full_name, created_at)"
 // @Param        order query string false "Sort direction (asc, desc)"
+// @Param        relationship query string false "Filter by relationship (repeat for multiple, e.g. ?relationship=father&relationship=mother)"
+// @Param        is_emergency_contact query string false "Filter by emergency contact (true/false)"
 // @Param        cursor query string false "Cursor for keyset pagination (from next_cursor in previous response)"
 // @Success      200 {object} service.GuardianListResponse
 // @Failure      400 {object} apperr.ErrorResponse
@@ -97,6 +99,29 @@ func (h *Handler) ListGuardians(c fiber.Ctx) error {
 		sortOrder = "desc"
 	}
 
+	// Relationship filter: repeated query params.
+	relationships := make([]string, 0)
+	for key, value := range c.RequestCtx().QueryArgs().All() {
+		if string(key) == "relationship" {
+			relationships = append(relationships, string(value))
+		}
+	}
+	relationshipParam := ""
+	if len(relationships) > 0 {
+		filtered := make([]string, 0, len(relationships))
+		for _, r := range relationships {
+			if r != "" {
+				filtered = append(filtered, r)
+			}
+		}
+		if len(filtered) > 0 {
+			relationshipParam = strings.Join(filtered, ",")
+		}
+	}
+
+	// Emergency contact filter: single value.
+	isEmergencyContactParam := c.Query("is_emergency_contact")
+
 	var cursorCreatedAt time.Time
 	var cursorID uuid.UUID
 	if cursorStr := c.Query("cursor"); cursorStr != "" {
@@ -107,7 +132,7 @@ func (h *Handler) ListGuardians(c fiber.Ctx) error {
 		}
 	}
 
-	resp, err := h.svc.ListGuardians(c.Context(), schoolID, page.Limit, page.Offset, search, sortBy, sortOrder, cursorCreatedAt, cursorID)
+	resp, err := h.svc.ListGuardians(c.Context(), schoolID, page.Limit, page.Offset, search, sortBy, sortOrder, relationshipParam, isEmergencyContactParam, cursorCreatedAt, cursorID)
 	if err != nil {
 		return err
 	}

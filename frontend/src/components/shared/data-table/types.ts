@@ -29,6 +29,26 @@ export interface BulkDeleteResult {
   }[];
 }
 
+export interface FilterOption {
+  key: string;
+  label: string;
+  icon?: React.ReactNode;
+  items?: FilterOption[];
+}
+
+export interface FilterGroup {
+  key: string;
+  label: string;
+  icon?: React.ReactNode;
+  /**
+   * When true, multiple options within the group can be selected (checkboxes).
+   * When false, only one option can be selected at a time.
+   * @default true
+   */
+  multi?: boolean;
+  options: FilterOption[];
+}
+
 export interface DataTableProps<T extends RowData> {
   id: string;
 
@@ -40,6 +60,8 @@ export interface DataTableProps<T extends RowData> {
     cursor: string | null;
     limit: number;
     sorting: SortingState;
+    filters: Record<string, string | string[]>;
+    search: string;
   }) => Promise<DataTablePage<T>>;
 
   getRowId: (row: T) => string;
@@ -47,6 +69,12 @@ export interface DataTableProps<T extends RowData> {
   pageSize?: number;
 
   initialSorting?: SortingState;
+
+  initialFilters?: Record<string, string | string[]>;
+
+  initialSearch?: string;
+
+  filterGroups?: FilterGroup[];
 
   renderRowActions?: (context: DataTableRowActionContext<T>) => React.ReactNode;
 

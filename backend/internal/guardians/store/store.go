@@ -32,28 +32,83 @@ func (s *Store) BeginTx(ctx context.Context) (*sql.Tx, error) {
 }
 
 // ListGuardians returns a page of active guardians for a school, with optional
-// search and sort parameters.
-func (s *Store) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder string) ([]storegen.Guardian, error) {
-	return s.q.ListGuardians(ctx, storegen.ListGuardiansParams{
-		SchoolID: schoolID,
-		Column2:  search,
-		Column3:  sortBy,
-		Column4:  sortOrder,
-		Limit:    limit,
-		Offset:   offset,
-	})
+// search, sort, relationship, and emergency contact filters.
+func (s *Store) ListGuardians(ctx context.Context, schoolID uuid.UUID, limit, offset int32, search, sortBy, sortOrder, relationships, isEmergencyContacts string) ([]storegen.Guardian, error) {
+	query := `
+		SELECT id, school_id, full_name, phone, email, relationship, address,
+		       is_emergency_contact, created_at, updated_at, deleted_at
+		FROM guardians
+		WHERE school_id = $1 AND deleted_at IS NULL
+		  AND ($2::text = '' OR full_name ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%')
+		  AND ($6::text = '' OR relationship = ANY(string_to_array($6, ',')))
+		  AND ($7::text = '' OR is_emergency_contact::text = ANY(string_to_array($7, ',')))
+		ORDER BY
+		  CASE WHEN $3 = 'full_name' AND $4 = 'asc' THEN full_name END ASC,
+		  CASE WHEN $3 = 'full_name' AND $4 = 'desc' THEN full_name END DESC,
+		  CASE WHEN $3 = 'created_at' AND $4 = 'asc' THEN created_at END ASC,
+		  CASE WHEN $3 = 'created_at' AND $4 = 'desc' THEN created_at END DESC,
+		  created_at DESC
+		LIMIT $5 OFFSET $8
+	`
+	rows, err := s.pool.StdlibDB.QueryContext(ctx, query, schoolID, search, sortBy, sortOrder, limit, relationships, isEmergencyContacts, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var guardians []storegen.Guardian
+	for rows.Next() {
+		var g storegen.Guardian
+		if err := rows.Scan(
+			&g.ID, &g.SchoolID, &g.FullName, &g.Phone, &g.Email, &g.Relationship,
+			&g.Address, &g.IsEmergencyContact, &g.CreatedAt, &g.UpdatedAt, &g.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		guardians = append(guardians, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return guardians, nil
 }
 
 // ListGuardiansCursor returns a page of active guardians using keyset
 // pagination. Only supports the default sort (created_at DESC, id DESC).
-func (s *Store) ListGuardiansCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Guardian, error) {
-	return s.q.ListGuardiansCursor(ctx, storegen.ListGuardiansCursorParams{
-		SchoolID:   schoolID,
-		Column2:    search,
-		Column3:    cursorCreatedAt,
-		Column4:    cursorID,
-		Limit:      limit,
-	})
+func (s *Store) ListGuardiansCursor(ctx context.Context, schoolID uuid.UUID, limit int32, search, relationships, isEmergencyContacts string, cursorCreatedAt time.Time, cursorID uuid.UUID) ([]storegen.Guardian, error) {
+	query := `
+		SELECT id, school_id, full_name, phone, email, relationship, address,
+		       is_emergency_contact, created_at, updated_at, deleted_at
+		FROM guardians
+		WHERE school_id = $1 AND deleted_at IS NULL
+		  AND ($2::text = '' OR full_name ILIKE '%' || $2 || '%' OR phone ILIKE '%' || $2 || '%' OR email ILIKE '%' || $2 || '%')
+		  AND ($3::text = '' OR relationship = ANY(string_to_array($3, ',')))
+		  AND ($4::text = '' OR is_emergency_contact::text = ANY(string_to_array($4, ',')))
+		  AND (created_at, id) > ($5::timestamptz, $6::uuid)
+		ORDER BY created_at DESC, id DESC
+		LIMIT $7
+	`
+	rows, err := s.pool.StdlibDB.QueryContext(ctx, query, schoolID, search, relationships, isEmergencyContacts, cursorCreatedAt, cursorID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var guardians []storegen.Guardian
+	for rows.Next() {
+		var g storegen.Guardian
+		if err := rows.Scan(
+			&g.ID, &g.SchoolID, &g.FullName, &g.Phone, &g.Email, &g.Relationship,
+			&g.Address, &g.IsEmergencyContact, &g.CreatedAt, &g.UpdatedAt, &g.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		guardians = append(guardians, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return guardians, nil
 }
 
 // GetGuardianByID returns a single guardian by ID within a school.

@@ -177,6 +177,9 @@ export async function listClasses({
     params.set("sort", sorting[0].id);
     params.set("order", sorting[0].desc ? "desc" : "asc");
   }
+  if (filters.is_active !== undefined && filters.is_active !== null && filters.is_active !== "") {
+    params.append("is_active", String(filters.is_active));
+  }
 
   const res = await fetch(`/api/classes?${params.toString()}`, {
     method: "GET",

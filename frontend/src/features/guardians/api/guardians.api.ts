@@ -49,6 +49,16 @@ export async function listGuardians({
     params.set("sort", sorting[0].id);
     params.set("order", sorting[0].desc ? "desc" : "asc");
   }
+  if (filters.relationship) {
+    const value = filters.relationship;
+    const values = Array.isArray(value) ? value : [value];
+    for (const v of values) {
+      if (v) params.append("relationship", String(v));
+    }
+  }
+  if (filters.is_emergency_contact !== undefined && filters.is_emergency_contact !== null && filters.is_emergency_contact !== "") {
+    params.append("is_emergency_contact", String(filters.is_emergency_contact));
+  }
 
   const res = await fetch(`/api/guardians?${params.toString()}`, {
     method: "GET",

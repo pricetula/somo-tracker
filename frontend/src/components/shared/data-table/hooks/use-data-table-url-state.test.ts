@@ -13,7 +13,32 @@ const params = (entries: [string, string][]) => {
 describe("readFromUrl", () => {
   it("derives initial sorting from a blank URL", () => {
     const state = readFromUrl(params([]), [{ id: "name", desc: false }]);
-    expect(state).toEqual({ sorting: [{ id: "name", desc: false }] });
+    expect(state).toEqual({
+      sorting: [{ id: "name", desc: false }],
+      filters: {},
+      search: "",
+    });
+  });
+
+  it("parses repeated filter params into an array", () => {
+    const state = readFromUrl(
+      params([
+        ["f_status", "active"],
+        ["f_status", "inactive"],
+      ]),
+      [],
+      {},
+    );
+    expect(state.filters).toEqual({ status: ["active", "inactive"] });
+  });
+
+  it("parses a single filter param as a string", () => {
+    const state = readFromUrl(
+      params([["f_status", "active"]]),
+      [],
+      {},
+    );
+    expect(state.filters).toEqual({ status: "active" });
   });
 
   it("parses sort and order", () => {

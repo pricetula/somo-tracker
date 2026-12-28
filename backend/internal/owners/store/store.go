@@ -57,7 +57,7 @@ func (s *Store) ListOwners(ctx context.Context, schoolID uuid.UUID, limit, offse
 		  AND us.status = 'ACTIVE'
 		  AND us.revoked_at IS NULL
 		  AND ($2::text = '' OR u.name ILIKE '%' || $2 || '%' OR u.email ILIKE '%' || $2 || '%')
-		  AND ($5::text = '' OR u.status = ANY(string_to_array($5, ',')))
+		  AND ($5::text = '' OR u.status = ANY(string_to_array($5, ',')::user_status[]))
 		ORDER BY u.created_at DESC, u.id DESC
 		LIMIT $3 OFFSET $4
 	`
@@ -100,7 +100,7 @@ func (s *Store) ListOwnersCursor(ctx context.Context, schoolID uuid.UUID, limit 
 		  AND us.status = 'ACTIVE'
 		  AND us.revoked_at IS NULL
 		  AND ($2::text = '' OR u.name ILIKE '%' || $2 || '%' OR u.email ILIKE '%' || $2 || '%')
-		  AND ($3::text = '' OR u.status = ANY(string_to_array($3, ',')))
+		  AND ($3::text = '' OR u.status = ANY(string_to_array($3, ',')::user_status[]))
 		  AND (u.created_at, u.id) > ($4::timestamptz, $5::uuid)
 		ORDER BY u.created_at DESC, u.id DESC
 		LIMIT $6

@@ -47,7 +47,7 @@ const renderTable = (overrides: Partial<Parameters<typeof DataTable>[0]> = {}) =
     <DataTable<Invite>
       id="invites-table"
       queryKey={["invites"]}
-      columns={columns}
+      columns={columns as any}
       fetchPage={vi.fn(async () => buildPage()) as any}
       getRowId={(row) => row.id}
       enableVirtualization
@@ -68,7 +68,7 @@ const renderTable = (overrides: Partial<Parameters<typeof DataTable>[0]> = {}) =
 // never returned from the hook and never attached to the scroll container, so
 // getScrollElement() returned null, the virtualizer measured nothing,
 // virtualRows was [], and no rows rendered — even though data was loaded.
-const capturedGetScrollElement = vi.hoisted(() => vi.fn<[getScrollElement: () => unknown], void>());
+const capturedGetScrollElement = vi.hoisted(() => vi.fn());
 
 vi.mock("@tanstack/react-virtual", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-virtual")>();

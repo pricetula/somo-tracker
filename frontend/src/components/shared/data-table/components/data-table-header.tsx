@@ -67,12 +67,12 @@ export function DataTableHeader<T>({
           />
         </div>
       )}
-      {columns.map((column) => {
+      {columns.map((column, index) => {
         const id = column.id as string;
         const isSorted = sortedId === id;
         return (
           <div
-            key={id}
+            key={id ?? index.toString()}
             role="columnheader"
             tabIndex={0}
             className="px-4 py-3 flex items-center gap-2 cursor-default select-none group border-r border-border"

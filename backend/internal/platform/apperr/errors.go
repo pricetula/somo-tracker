@@ -21,6 +21,7 @@ const (
 	FORBIDDEN           Code = "forbidden"
 	NOT_FOUND           Code = "not_found"
 	CONFLICT            Code = "conflict"
+	PRECONDITION_FAILED Code = "precondition_failed"
 	VALIDATION_FAILED   Code = "validation_failed"
 	SERVICE_UNAVAILABLE Code = "service_unavailable"
 )
@@ -48,6 +49,8 @@ func (c Code) HTTPStatus() int {
 		return http.StatusNotFound
 	case CONFLICT:
 		return http.StatusConflict
+	case PRECONDITION_FAILED:
+		return http.StatusPreconditionFailed
 	case VALIDATION_FAILED:
 		return http.StatusUnprocessableEntity
 	case SERVICE_UNAVAILABLE:

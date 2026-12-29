@@ -1,38 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAcceptInvite } from "@/features/invites";
-import { useToast } from "@/components/ui/use-toast";
 
 export function InvitesAcceptPageClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { toast } = useToast();
   const acceptInvite = useAcceptInvite();
-  const [error, setError] = useState<string | null>(null);
+  const fired = useRef(false);
 
   const token = searchParams.get("token");
 
+  // Fire the accept mutation once when a token is present. The hook's
+  // onSuccess/onError callbacks handle the toast and redirect.
   useEffect(() => {
-    if (!token || acceptInvite.isPending) {
+    if (!token || fired.current || acceptInvite.isPending || acceptInvite.isSuccess || acceptInvite.isError) {
       return;
     }
-
-    acceptInvite
-      .mutateAsync({ token })
-      .then((data) => {
-        toast({ title: "Invite accepted", description: "You have joined the school." });
-        if (data.school_id) {
-          router.push(`/schools/${data.school_id}`);
-        } else {
-          router.push("/");
-        }
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Failed to accept invite");
-      });
-  }, [token, acceptInvite, acceptInvite.isPending, acceptInvite.mutateAsync, router, toast]);
+    fired.current = true;
+    acceptInvite.mutate({ token });
+  }, [token, acceptInvite]);
 
   if (!token) {
     return (
@@ -53,11 +40,11 @@ export function InvitesAcceptPageClient() {
     );
   }
 
-  if (error) {
+  if (acceptInvite.error) {
     return (
       <div className="space-y-6">
         <h1 className="font-semibold">Accept invite</h1>
-        <p className="text-destructive">{error}</p>
+        <p className="text-destructive">{acceptInvite.error.message}</p>
       </div>
     );
   }

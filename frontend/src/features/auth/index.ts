@@ -3,6 +3,7 @@ export { useVerifyOTP } from "./hooks/use-verify-otp";
 export { useOnboard } from "./hooks/use-onboard";
 export { useSession } from "./hooks/use-session";
 export { useCurrentUser } from "./hooks/use-current-user";
+export { useLogout } from "./hooks/use-logout";
 export { requestOTP, verifyOTP, onboard, getSession, getCurrentUser } from "./api/auth.api";
 export { authKeys } from "./api/auth.keys";
 export type {

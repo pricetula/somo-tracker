@@ -1,7 +1,5 @@
 "use client"
 
-import { useRouter } from "next/navigation"
-
 import { useSession } from "@/features/auth/hooks/use-session"
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user"
 
@@ -25,10 +23,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react"
+import { useLogout } from "@/features/auth"
 
 export function NavUser() {
   const { isMobile } = useSidebar()
-  const router = useRouter()
 
   const { data: session, isPending: sessionPending } = useSession()
   const { data: user, isPending: userPending } = useCurrentUser()
@@ -47,17 +45,7 @@ export function NavUser() {
         .slice(0, 2)
     : "U"
 
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "include",
-      })
-    } catch {
-      // Ignore errors - still navigate
-    }
-    router.push("/login")
-  }
+  const logout = useLogout()
 
   if (!authenticated || loading) {
     return (
@@ -120,7 +108,7 @@ export function NavUser() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={handleLogout}>
+              <DropdownMenuItem onSelect={() => logout.mutate()}>
                 <LogOutIcon className="mr-2 size-4" /> Log out
               </DropdownMenuItem>
             </DropdownMenuGroup>

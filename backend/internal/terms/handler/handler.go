@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"database/sql"
 	"net/http"
 
 	"github.com/gofiber/fiber/v3"
@@ -12,12 +13,12 @@ import (
 	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/validation"
 	schoolsSvc "somotracker/internal/schools/service"
-	termsSvc "somotracker/internal/terms/service"
+	"somotracker/internal/terms/service"
 )
 
 // Handler is the HTTP handler for the academic terms domain.
 type Handler struct {
-	termsSvc   *termsSvc.Service
+	service   *service.Service
 	schoolsSvc *schoolsSvc.Service
 	cfg        *config.Config
 	log        *logger.Logger
@@ -26,9 +27,9 @@ type Handler struct {
 }
 
 // New creates a terms handler.
-func New(termsSvc *termsSvc.Service, schoolsSvc *schoolsSvc.Service, cfg *config.Config, log *logger.Logger, rbacCfg rbac.MiddlewareConfig) *Handler {
+func New(service *service.Service, schoolsSvc *schoolsSvc.Service, cfg *config.Config, log *logger.Logger, rbacCfg rbac.MiddlewareConfig) *Handler {
 	return &Handler{
-		termsSvc:   termsSvc,
+		service:   service,
 		schoolsSvc: schoolsSvc,
 		cfg:        cfg,
 		log:        log,
@@ -106,7 +107,7 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 		return err
 	}
 
-	var input termsSvc.CreateAcademicTermInput
+	var input service.CreateAcademicTermInput
 	if err := h.validator.BindAndValidate(c, &input); err != nil {
 		return err
 	}
@@ -116,7 +117,7 @@ func (h *Handler) CreateAcademicTerm(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid year_id")
 	}
 
-	term, err := h.termsSvc.CreateAcademicTerm(c.Context(), schoolID, yearID, input)
+	term, err := h.service.CreateAcademicTerm(c.Context(), schoolID, yearID, input)
 	if err != nil {
 		return err
 	}
@@ -156,7 +157,7 @@ func (h *Handler) ListAcademicTerms(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid yearId")
 	}
 
-	terms, err := h.termsSvc.ListAcademicTerms(c.Context(), schoolID, yearID, page.Limit, page.Offset)
+	terms, err := h.service.ListAcademicTerms(c.Context(), schoolID, yearID, page.Limit, page.Offset)
 	if err != nil {
 		return err
 	}
@@ -189,7 +190,7 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 		return err
 	}
 
-	var input termsSvc.UpdateAcademicTermInput
+	var input service.UpdateAcademicTermInput
 	if err := h.validator.BindAndValidate(c, &input); err != nil {
 		return err
 	}
@@ -199,7 +200,131 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid year_id")
 	}
 
-	if err := h.termsSvc.UpdateAcademicTerm(c.Context(), parsedTermID, schoolID, yearID, input); err != nil {
+	if err := h.service.UpdateAcademicTerm(c.Context(), parsedTermID, schoolID, yearID, input); err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
+}
+
+// GetActiveAcademicTerm returns the active academic term for a school and year.
+// @Summary      Get active academic term
+// @Description  Get the currently active academic term for the school
+// @Tags         terms
+// @Produce      json
+// @Success      200 {object} object
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/terms/current [get]
+func (h *Handler) GetActiveAcademicTerm(c fiber.Ctx) error {
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	yearIDStr := c.Query("yearId")
+	if yearIDStr == "" {
+		return apperr.New(apperr.INVALID_REQUEST, "yearId is required")
+	}
+	yearID, err := uuid.Parse(yearIDStr)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid yearId")
+	}
+
+	term, err := h.service.GetActiveAcademicTerm(c.Context(), schoolID, yearID)
+	if err != nil {
+		return err
+	}
+
+	return c.Status(http.StatusOK).JSON(term)
+}
+
+// GetAcademicTerm returns an academic term by ID.
+// @Summary      Get academic term by ID
+// @Description  Get a single academic term by ID
+// @Tags         terms
+// @Produce      json
+// @Param        termId path string true "Academic Term ID"
+// @Success      200 {object} object
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/terms/{termId} [get]
+func (h *Handler) GetAcademicTerm(c fiber.Ctx) error {
+	parsedTermID, err := h.validator.UUIDParam(c, "termId")
+	if err != nil {
+		return err
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	term, err := h.service.GetAcademicTermByID(c.Context(), parsedTermID, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "academic term not found")
+		}
+		return err
+	}
+
+	return c.Status(http.StatusOK).JSON(term)
+}
+
+// LockAcademicTerm locks an academic term.
+// @Summary      Lock academic term
+// @Description  Lock an academic term making it read-only
+// @Tags         terms
+// @Produce      json
+// @Param        termId path string true "Academic Term ID"
+// @Success      200 {object} map[string]interface{}
+// @Failure      404 {object} apperr.ErrorResponse
+// @Failure      412 {object} apperr.ErrorResponse
+// @Router       /api/v1/terms/{termId}/lock [patch]
+func (h *Handler) LockAcademicTerm(c fiber.Ctx) error {
+	if err := requireSchoolAccess(c, h.schoolsSvc); err != nil {
+		return err
+	}
+
+	parsedTermID, err := h.validator.UUIDParam(c, "termId")
+	if err != nil {
+		return err
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	if err := h.service.LockAcademicTerm(c.Context(), parsedTermID, schoolID); err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
+}
+
+// UnlockAcademicTerm unlocks an academic term.
+// @Summary      Unlock academic term
+// @Description  Unlock an academic term to allow modifications
+// @Tags         terms
+// @Produce      json
+// @Param        termId path string true "Academic Term ID"
+// @Success      200 {object} map[string]interface{}
+// @Failure      404 {object} apperr.ErrorResponse
+// @Failure      412 {object} apperr.ErrorResponse
+// @Router       /api/v1/terms/{termId}/unlock [patch]
+func (h *Handler) UnlockAcademicTerm(c fiber.Ctx) error {
+	if err := requireSchoolAccess(c, h.schoolsSvc); err != nil {
+		return err
+	}
+
+	parsedTermID, err := h.validator.UUIDParam(c, "termId")
+	if err != nil {
+		return err
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	if err := h.service.UnlockAcademicTerm(c.Context(), parsedTermID, schoolID); err != nil {
 		return err
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
@@ -208,6 +333,10 @@ func (h *Handler) UpdateAcademicTerm(c fiber.Ctx) error {
 // RegisterRoutes registers term routes under /api/v1.
 func (h *Handler) RegisterRoutes(router fiber.Router) {
 	router.Get("/", h.ListAcademicTerms)
+	router.Get("/current", rbac.RequireGuardian(h.rbacCfg), h.GetActiveAcademicTerm)
+	router.Get("/:termId", rbac.RequireGuardian(h.rbacCfg), h.GetAcademicTerm)
 	router.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicTerm)
 	router.Put("/:termId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicTerm)
+	router.Patch("/:termId/lock", rbac.RequireAdmin(h.rbacCfg), h.LockAcademicTerm)
+	router.Patch("/:termId/unlock", rbac.RequireAdmin(h.rbacCfg), h.UnlockAcademicTerm)
 }

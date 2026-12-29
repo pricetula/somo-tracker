@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"database/sql"
 	"net/http"
 
 	"github.com/gofiber/fiber/v3"
@@ -12,12 +13,12 @@ import (
 	"somotracker/internal/platform/rbac"
 	"somotracker/internal/platform/validation"
 	schoolsSvc "somotracker/internal/schools/service"
-	yearsSvc "somotracker/internal/years/service"
+	"somotracker/internal/years/service"
 )
 
 // Handler is the HTTP handler for the academic years domain.
 type Handler struct {
-	yearsSvc   *yearsSvc.Service
+	service   *service.Service
 	schoolsSvc *schoolsSvc.Service
 	cfg        *config.Config
 	log        *logger.Logger
@@ -26,9 +27,9 @@ type Handler struct {
 }
 
 // New creates a years handler.
-func New(yearsSvc *yearsSvc.Service, schoolsSvc *schoolsSvc.Service, cfg *config.Config, log *logger.Logger, rbacCfg rbac.MiddlewareConfig) *Handler {
+func New(service *service.Service, schoolsSvc *schoolsSvc.Service, cfg *config.Config, log *logger.Logger, rbacCfg rbac.MiddlewareConfig) *Handler {
 	return &Handler{
-		yearsSvc:   yearsSvc,
+		service:   service,
 		schoolsSvc: schoolsSvc,
 		cfg:        cfg,
 		log:        log,
@@ -107,7 +108,7 @@ func (h *Handler) ListAcademicYears(c fiber.Ctx) error {
 		return err
 	}
 
-	years, err := h.yearsSvc.ListAcademicYears(c.Context(), schoolID, page.Limit, page.Offset)
+	years, err := h.service.ListAcademicYears(c.Context(), schoolID, page.Limit, page.Offset)
 	if err != nil {
 		return err
 	}
@@ -134,12 +135,12 @@ func (h *Handler) CreateAcademicYear(c fiber.Ctx) error {
 		return err
 	}
 
-	var input yearsSvc.AcademicYearInput
+	var input service.AcademicYearInput
 	if err := h.validator.BindAndValidate(c, &input); err != nil {
 		return err
 	}
 
-	year, err := h.yearsSvc.CreateAcademicYear(c.Context(), schoolID, input)
+	year, err := h.service.CreateAcademicYear(c.Context(), schoolID, input)
 	if err != nil {
 		return err
 	}
@@ -172,12 +173,132 @@ func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 		return err
 	}
 
-	var input yearsSvc.AcademicYearInput
+	var input service.AcademicYearInput
 	if err := h.validator.BindAndValidate(c, &input); err != nil {
 		return err
 	}
 
-	if err := h.yearsSvc.UpdateAcademicYear(c.Context(), parsedYearID, schoolID, input); err != nil {
+	if err := h.service.UpdateAcademicYear(c.Context(), parsedYearID, schoolID, input); err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
+}
+
+// GetActiveAcademicYear returns the single active academic year for a school.
+// @Summary      Get active academic year
+// @Description  Get the currently active academic year for the school
+// @Tags         academic-years
+// @Produce      json
+// @Success      200 {object} object
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/academic-years/active [get]
+func (h *Handler) GetActiveAcademicYear(c fiber.Ctx) error {
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	year, err := h.service.GetActiveAcademicYear(c.Context(), schoolID)
+	if err != nil {
+		return err
+	}
+
+	return c.Status(http.StatusOK).JSON(year)
+}
+
+// GetAcademicYear returns an academic year by ID.
+// @Summary      Get academic year by ID
+// @Description  Get a single academic year by ID
+// @Tags         academic-years
+// @Produce      json
+// @Param        yearId path string true "Academic Year ID"
+// @Success      200 {object} object
+// @Failure      404 {object} apperr.ErrorResponse
+// @Router       /api/v1/academic-years/{yearId} [get]
+func (h *Handler) GetAcademicYear(c fiber.Ctx) error {
+	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
+	if err != nil {
+		return err
+	}
+
+	year, err := h.service.GetAcademicYearByID(c.Context(), parsedYearID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "academic year not found")
+		}
+		return err
+	}
+
+	return c.Status(http.StatusOK).JSON(&service.AcademicYearResponse{
+		ID:        year.ID.String(),
+		SchoolID:  year.SchoolID.String(),
+		YearLabel: year.YearLabel,
+		StartDate: year.StartDate.Format("2006-01-02"),
+		EndDate:   year.EndDate.Format("2006-01-02"),
+		IsActive:  year.IsActive,
+		IsLocked:  year.IsLocked,
+		CreatedAt: year.CreatedAt,
+		UpdatedAt: year.UpdatedAt,
+	})
+}
+
+// LockAcademicYear locks an academic year.
+// @Summary      Lock academic year
+// @Description  Lock an academic year making it read-only
+// @Tags         academic-years
+// @Produce      json
+// @Param        yearId path string true "Academic Year ID"
+// @Success      200 {object} map[string]interface{}
+// @Failure      404 {object} apperr.ErrorResponse
+// @Failure      412 {object} apperr.ErrorResponse
+// @Router       /api/v1/academic-years/{yearId}/lock [patch]
+func (h *Handler) LockAcademicYear(c fiber.Ctx) error {
+	if err := requireSchoolAccess(c, h.schoolsSvc); err != nil {
+		return err
+	}
+
+	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
+	if err != nil {
+		return err
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	if err := h.service.LockAcademicYear(c.Context(), parsedYearID, schoolID); err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
+}
+
+// UnlockAcademicYear unlocks an academic year.
+// @Summary      Unlock academic year
+// @Description  Unlock an academic year to allow modifications
+// @Tags         academic-years
+// @Produce      json
+// @Param        yearId path string true "Academic Year ID"
+// @Success      200 {object} map[string]interface{}
+// @Failure      404 {object} apperr.ErrorResponse
+// @Failure      412 {object} apperr.ErrorResponse
+// @Router       /api/v1/academic-years/{yearId}/unlock [patch]
+func (h *Handler) UnlockAcademicYear(c fiber.Ctx) error {
+	if err := requireSchoolAccess(c, h.schoolsSvc); err != nil {
+		return err
+	}
+
+	parsedYearID, err := h.validator.UUIDParam(c, "yearId")
+	if err != nil {
+		return err
+	}
+
+	schoolID, err := getActiveSchoolID(c)
+	if err != nil {
+		return err
+	}
+
+	if err := h.service.UnlockAcademicYear(c.Context(), parsedYearID, schoolID); err != nil {
 		return err
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{"ok": true})
@@ -186,6 +307,10 @@ func (h *Handler) UpdateAcademicYear(c fiber.Ctx) error {
 // RegisterRoutes registers academic year routes under /api/v1.
 func (h *Handler) RegisterRoutes(router fiber.Router) {
 	router.Get("/", h.ListAcademicYears)
+	router.Get("/active", rbac.RequireGuardian(h.rbacCfg), h.GetActiveAcademicYear)
+	router.Get("/:yearId", rbac.RequireGuardian(h.rbacCfg), h.GetAcademicYear)
 	router.Post("/", rbac.RequireAdmin(h.rbacCfg), h.CreateAcademicYear)
 	router.Put("/:yearId", rbac.RequireAdmin(h.rbacCfg), h.UpdateAcademicYear)
+	router.Patch("/:yearId/lock", rbac.RequireAdmin(h.rbacCfg), h.LockAcademicYear)
+	router.Patch("/:yearId/unlock", rbac.RequireAdmin(h.rbacCfg), h.UnlockAcademicYear)
 }

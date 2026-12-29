@@ -88,7 +88,66 @@
                 }
             }
         },
+        "/api/v1/academic-years/active": {
+            "get": {
+                "description": "Get the currently active academic year for the school",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "academic-years"
+                ],
+                "summary": "Get active academic year",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/academic-years/{yearId}": {
+            "get": {
+                "description": "Get a single academic year by ID",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "academic-years"
+                ],
+                "summary": "Get academic year by ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Academic Year ID",
+                        "name": "yearId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "put": {
                 "description": "Update an academic year for a school",
                 "consumes": [
@@ -129,6 +188,90 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/academic-years/{yearId}/lock": {
+            "patch": {
+                "description": "Lock an academic year making it read-only",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "academic-years"
+                ],
+                "summary": "Lock academic year",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Academic Year ID",
+                        "name": "yearId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/academic-years/{yearId}/unlock": {
+            "patch": {
+                "description": "Unlock an academic year to allow modifications",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "academic-years"
+                ],
+                "summary": "Unlock academic year",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Academic Year ID",
+                        "name": "yearId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
                         "schema": {
                             "$ref": "#/definitions/apperr.ErrorResponse"
                         }
@@ -4722,7 +4865,66 @@
                 }
             }
         },
+        "/api/v1/terms/current": {
+            "get": {
+                "description": "Get the currently active academic term for the school",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "terms"
+                ],
+                "summary": "Get active academic term",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/terms/{termId}": {
+            "get": {
+                "description": "Get a single academic term by ID",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "terms"
+                ],
+                "summary": "Get academic term by ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Academic Term ID",
+                        "name": "termId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "put": {
                 "description": "Update an academic term for a school",
                 "consumes": [
@@ -4763,6 +4965,90 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/terms/{termId}/lock": {
+            "patch": {
+                "description": "Lock an academic term making it read-only",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "terms"
+                ],
+                "summary": "Lock academic term",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Academic Term ID",
+                        "name": "termId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/terms/{termId}/unlock": {
+            "patch": {
+                "description": "Unlock an academic term to allow modifications",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "terms"
+                ],
+                "summary": "Unlock academic term",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Academic Term ID",
+                        "name": "termId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apperr.ErrorResponse"
+                        }
+                    },
+                    "412": {
+                        "description": "Precondition Failed",
                         "schema": {
                             "$ref": "#/definitions/apperr.ErrorResponse"
                         }
@@ -6393,6 +6679,9 @@
                 "student_id": {
                     "type": "string"
                 },
+                "term_id": {
+                    "type": "string"
+                },
                 "updated_at": {
                     "type": "string"
                 }
@@ -7325,7 +7614,8 @@
             "required": [
                 "class_id",
                 "status",
-                "student_id"
+                "student_id",
+                "term_id"
             ],
             "properties": {
                 "attendance_date": {
@@ -7344,6 +7634,9 @@
                     ]
                 },
                 "student_id": {
+                    "type": "string"
+                },
+                "term_id": {
                     "type": "string"
                 }
             }

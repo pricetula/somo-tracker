@@ -117,6 +117,19 @@ func (s *Service) ListAcademicTerms(ctx context.Context, schoolID, yearID uuid.U
 	return resp, nil
 }
 
+// GetAcademicTermByID returns an academic term by ID.
+func (s *Service) GetAcademicTermByID(ctx context.Context, termID, schoolID uuid.UUID) (*AcademicTermResponse, error) {
+	term, err := s.store.GetAcademicTermByID(ctx, termID, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, apperr.New(apperr.NOT_FOUND, "academic term not found")
+		}
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "get academic term failed")
+	}
+	resp := toTermResponse(term)
+	return &resp, nil
+}
+
 // UpdateAcademicTerm updates an academic term.
 // Returns 412 Precondition Failed if the term is locked.
 func (s *Service) UpdateAcademicTerm(ctx context.Context, termID, schoolID, yearID uuid.UUID, input UpdateAcademicTermInput) error {

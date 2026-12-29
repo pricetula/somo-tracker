@@ -528,6 +528,8 @@ definitions:
         type: string
       student_id:
         type: string
+      term_id:
+        type: string
       updated_at:
         type: string
     type: object
@@ -1170,10 +1172,13 @@ definitions:
         type: string
       student_id:
         type: string
+      term_id:
+        type: string
     required:
     - class_id
     - status
     - student_id
+    - term_id
     type: object
   service.ResendInviteResponse:
     properties:
@@ -1666,6 +1671,28 @@ paths:
       tags:
       - academic-years
   /api/v1/academic-years/{yearId}:
+    get:
+      description: Get a single academic year by ID
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get academic year by ID
+      tags:
+      - academic-years
     put:
       consumes:
       - application/json
@@ -1695,6 +1722,79 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update academic year
+      tags:
+      - academic-years
+  /api/v1/academic-years/{yearId}/lock:
+    patch:
+      description: Lock an academic year making it read-only
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Lock academic year
+      tags:
+      - academic-years
+  /api/v1/academic-years/{yearId}/unlock:
+    patch:
+      description: Unlock an academic year to allow modifications
+      parameters:
+      - description: Academic Year ID
+        in: path
+        name: yearId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Unlock academic year
+      tags:
+      - academic-years
+  /api/v1/academic-years/active:
+    get:
+      description: Get the currently active academic year for the school
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get active academic year
       tags:
       - academic-years
   /api/v1/admins:
@@ -4739,6 +4839,28 @@ paths:
       tags:
       - terms
   /api/v1/terms/{termId}:
+    get:
+      description: Get a single academic term by ID
+      parameters:
+      - description: Academic Term ID
+        in: path
+        name: termId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get academic term by ID
+      tags:
+      - terms
     put:
       consumes:
       - application/json
@@ -4768,6 +4890,79 @@ paths:
           schema:
             $ref: '#/definitions/apperr.ErrorResponse'
       summary: Update academic term
+      tags:
+      - terms
+  /api/v1/terms/{termId}/lock:
+    patch:
+      description: Lock an academic term making it read-only
+      parameters:
+      - description: Academic Term ID
+        in: path
+        name: termId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Lock academic term
+      tags:
+      - terms
+  /api/v1/terms/{termId}/unlock:
+    patch:
+      description: Unlock an academic term to allow modifications
+      parameters:
+      - description: Academic Term ID
+        in: path
+        name: termId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Unlock academic term
+      tags:
+      - terms
+  /api/v1/terms/current:
+    get:
+      description: Get the currently active academic term for the school
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apperr.ErrorResponse'
+      summary: Get active academic term
       tags:
       - terms
   /api/v1/timetable/classes/{classId}/weekly:

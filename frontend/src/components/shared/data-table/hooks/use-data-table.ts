@@ -25,6 +25,8 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
     enableRowSelection = false,
     enableVirtualization = false,
     onDelete,
+    onDeleteSuccess,
+    onDeleteError,
     renderRowActions,
     onRowClick,
   } = props;
@@ -43,13 +45,7 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
   } = useDataTableUrlState(initialSorting, initialFilters, initialSearch);
 
   const query = useInfiniteQuery<DataTablePage<T>, Error>({
-    queryKey: [
-      ...queryKey,
-      "list",
-      JSON.stringify(sorting),
-      JSON.stringify(filters),
-      JSON.stringify(search),
-    ],
+    queryKey: [...queryKey, "list"],
     queryFn: ({ pageParam = null }) =>
       fetchPage({
         cursor: pageParam as string | null,
@@ -149,9 +145,11 @@ export function useDataTable<T extends RowData>(props: DataTableProps<T>) {
         return next;
       });
       queryClient.invalidateQueries({ queryKey });
+      onDeleteSuccess?.(result);
     },
     onError: (_error, _ids, context) => {
       queryClient.setQueryData(queryKey, context?.previous);
+      onDeleteError?.(_error);
     },
   });
 

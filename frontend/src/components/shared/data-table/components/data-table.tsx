@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useToastManager } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -13,7 +13,7 @@ import { DataTableEmpty } from "./data-table-empty";
 import { DataTableError } from "./data-table-error";
 import { DataTableSelectionSheet } from "./data-table-selection-sheet";
 import { DataTableDeleteDialog } from "./data-table-delete-dialog";
-import type { DataTableProps } from "../types";
+import type { DataTableProps, BulkDeleteResult } from "../types";
 import type { RowData } from "@tanstack/react-table";
 
 export function DataTable<T extends RowData>({
@@ -34,6 +34,46 @@ export function DataTable<T extends RowData>({
   onRowClick,
   addUrl,
 }: DataTableProps<T>) {
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteIds, setDeleteIds] = useState<string[]>([]);
+  const deleteDialogOpenRef = useRef(deleteDialogOpen);
+  const toast = useToastManager();
+
+  const handleDeleteSuccess = useCallback(
+    (result: BulkDeleteResult) => {
+      const { deletedIds, failed } = result;
+      if (deletedIds.length) {
+        toast.add({
+          title: "Deleted",
+          description: `${deletedIds.length} record(s) deleted.`,
+          type: "success",
+        });
+      }
+      if (failed.length) {
+        toast.add({
+          title: "Some deletions failed",
+          description: `${failed.length} record(s) could not be deleted and remain selected.`,
+          type: "error",
+        });
+      }
+      deleteDialogOpenRef.current = false;
+      setDeleteDialogOpen(false);
+      setDeleteIds([]);
+    },
+    [toast],
+  );
+
+  const handleDeleteError = useCallback(
+    (_error: Error) => {
+      toast.add({
+        title: "Deletion failed",
+        description: "Failed to delete records.",
+        type: "error",
+      });
+    },
+    [toast],
+  );
+
   const {
     query,
     allRows,
@@ -76,14 +116,11 @@ export function DataTable<T extends RowData>({
     enableRowSelection,
     enableVirtualization,
     onDelete,
+    onDeleteSuccess: handleDeleteSuccess,
+    onDeleteError: handleDeleteError,
     renderRowActions,
     onRowClick,
   });
-
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleteIds, setDeleteIds] = useState<string[]>([]);
-  const deleteDialogOpenRef = useRef(deleteDialogOpen);
-  const toast = useToastManager();
 
   const handleDelete = useCallback(() => {
     setDeleteIds(Array.from(selectedIds));
@@ -98,51 +135,6 @@ export function DataTable<T extends RowData>({
     },
     [onDelete, deleteMutation],
   );
-
-  // Deletion outcome toasts.
-  useEffect(() => {
-    if (!deleteMutation.isSuccess) return;
-    const { deletedIds, failed } = deleteMutation.data ?? {
-      deletedIds: [],
-      failed: [],
-    };
-    if (deletedIds.length) {
-      toast.add({
-        title: "Deleted",
-        description: `${deletedIds.length} record(s) deleted.`,
-        type: "success",
-      });
-    }
-    if (failed.length) {
-      toast.add({
-        title: "Some deletions failed",
-        description: `${failed.length} record(s) could not be deleted and remain selected.`,
-        type: "error",
-      });
-    }
-  }, [deleteMutation, toast]);
-
-  useEffect(() => {
-    if (deleteMutation.isError) {
-      toast.add({
-        title: "Deletion failed",
-        description: "Failed to delete records.",
-        type: "error",
-      });
-    }
-  }, [deleteMutation.isError, toast]);
-
-  // Close the confirmation dialog once a deletion completes.
-  useEffect(() => {
-    if (deleteMutation.isSuccess && deleteDialogOpenRef.current) {
-      deleteDialogOpenRef.current = false;
-      setDeleteDialogOpen(false);
-      setDeleteIds([]);
-    }
-    if (!deleteMutation.isSuccess && !deleteMutation.isPending) {
-      deleteDialogOpenRef.current = deleteDialogOpen;
-    }
-  }, [deleteMutation.isSuccess, deleteMutation.isPending, deleteDialogOpen]);
 
   if (error) {
     return <DataTableError error={error} retry={query.refetch} />;

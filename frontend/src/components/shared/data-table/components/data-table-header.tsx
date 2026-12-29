@@ -74,8 +74,15 @@ export function DataTableHeader<T>({
           <div
             key={id}
             role="columnheader"
+            tabIndex={0}
             className="px-4 py-3 flex items-center gap-2 cursor-default select-none group border-r border-border"
             onClick={() => handleSort(id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleSort(id);
+              }
+            }}
             aria-sort={
               isSorted ? (sortedDesc ? "descending" : "ascending") : "none"
             }

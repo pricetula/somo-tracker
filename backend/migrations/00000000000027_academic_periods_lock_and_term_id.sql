@@ -5,12 +5,13 @@
 ALTER TABLE academic_years
     ADD COLUMN is_locked BOOLEAN NOT NULL DEFAULT FALSE;
 
--- Add active and lock state to academic terms. One active term per year
+-- Add active, lock, and updated_at to academic terms. One active term per year
 -- allows preparing future terms (e.g. January next year) while the
 -- current term is still active.
 ALTER TABLE academic_terms
     ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT FALSE,
-    ADD COLUMN is_locked BOOLEAN NOT NULL DEFAULT FALSE;
+    ADD COLUMN is_locked BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 -- One active term per (school, academic_year).
 CREATE UNIQUE INDEX uq_academic_terms_active_year
@@ -33,6 +34,7 @@ ALTER TABLE attendance_records
 DROP INDEX IF EXISTS uq_academic_terms_active_year;
 
 ALTER TABLE academic_terms
+    DROP COLUMN updated_at,
     DROP COLUMN is_locked,
     DROP COLUMN is_active;
 

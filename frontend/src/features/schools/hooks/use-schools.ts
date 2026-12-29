@@ -1,13 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createSchool, deleteSchool, listSchools, setActiveSchool } from "../api/schools.api";
-import { schoolKeys } from "../api/schools.keys";
+import { createSchool, deleteSchool, setActiveSchool } from "../api/schools.api";
+import { schoolOptions } from "../api/schools.queries";
 
 export function useSchools() {
-  return useQuery({
-    queryKey: schoolKeys.list(),
-    queryFn: listSchools,
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(schoolOptions().list());
 }
 
 export function useCreateSchool() {
@@ -17,7 +13,9 @@ export function useCreateSchool() {
     mutationFn: (input: { name: string; countryId?: string; educationSystemId?: string }) =>
       createSchool(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: schoolOptions().list().queryKey,
+      });
     },
   });
 }
@@ -28,7 +26,9 @@ export function useDeleteSchool() {
   return useMutation({
     mutationFn: (schoolId: string) => deleteSchool(schoolId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: schoolOptions().list().queryKey,
+      });
     },
   });
 }
@@ -39,7 +39,9 @@ export function useSetActiveSchool() {
   return useMutation({
     mutationFn: (schoolId: string) => setActiveSchool(schoolId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: schoolKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: schoolOptions().list().queryKey,
+      });
     },
   });
 }

@@ -3,21 +3,11 @@ import {
   createStudent,
   deleteStudents,
   enrollStudents,
-  listStudents,
 } from "../api/students.api";
-import { studentKeys } from "../api/students.keys";
+import { studentOptions } from "../api/students.queries";
 
 export function useStudents() {
-  return useQuery({
-    queryKey: studentKeys.list(),
-    queryFn: () => listStudents({
-      cursor: null,
-      limit: 20,
-      sorting: [{ id: "created_at", desc: true }],
-      filters: {},
-    }),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(studentOptions().list());
 }
 
 export function useCreateStudent() {
@@ -30,7 +20,9 @@ export function useCreateStudent() {
       date_of_birth?: string;
     }) => createStudent(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: studentOptions().list().queryKey,
+      });
     },
   });
 }
@@ -41,7 +33,9 @@ export function useDeleteStudents() {
   return useMutation({
     mutationFn: (ids: string[]) => deleteStudents(ids),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: studentOptions().list().queryKey,
+      });
     },
   });
 }
@@ -60,7 +54,9 @@ export function useEnrollStudents() {
       academicYearId: input.academic_year_id,
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: studentOptions().list().queryKey,
+      });
     },
   });
 }

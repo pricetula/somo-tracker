@@ -2,15 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createAssessment,
   deleteAssessment,
-  getAssessment,
-  listAssessments,
   updateAssessment,
 } from "../api/assessments.api";
 import {
   enterResult,
-  listAssessmentResults,
 } from "../api/assessment-results.api";
-import { assessmentKeys, assessmentResultKeys } from "../api/assessments.keys";
+import { assessmentOptions, assessmentResultOptions } from "../api/assessments.queries";
 
 export function useAssessments(params: {
   class_id?: string;
@@ -20,20 +17,11 @@ export function useAssessments(params: {
   limit?: number;
   offset?: number;
 }) {
-  return useQuery({
-    queryKey: [...assessmentKeys.list(), params],
-    queryFn: () => listAssessments(params),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(assessmentOptions().list(params));
 }
 
 export function useAssessment(id: string) {
-  return useQuery({
-    queryKey: assessmentKeys.detail(id),
-    queryFn: () => getAssessment(id),
-    enabled: !!id,
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(assessmentOptions().detail(id));
 }
 
 export function useCreateAssessment() {
@@ -43,7 +31,9 @@ export function useCreateAssessment() {
     mutationFn: (input: Parameters<typeof createAssessment>[0]) =>
       createAssessment(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: assessmentKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: assessmentOptions().list({}).queryKey,
+      });
     },
   });
 }
@@ -60,8 +50,12 @@ export function useUpdateAssessment() {
       input: Parameters<typeof updateAssessment>[1];
     }) => updateAssessment(id, input),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: assessmentKeys.detail(id) });
-      queryClient.invalidateQueries({ queryKey: assessmentKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: assessmentOptions().detail(id).queryKey,
+      });
+      queryClient.invalidateQueries({
+        queryKey: assessmentOptions().list({}).queryKey,
+      });
     },
   });
 }
@@ -72,7 +66,9 @@ export function useDeleteAssessment() {
   return useMutation({
     mutationFn: (id: string) => deleteAssessment(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: assessmentKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: assessmentOptions().list({}).queryKey,
+      });
     },
   });
 }
@@ -83,11 +79,7 @@ export function useAssessmentResults(params: {
   limit?: number;
   offset?: number;
 }) {
-  return useQuery({
-    queryKey: [...assessmentResultKeys.list(), params],
-    queryFn: () => listAssessmentResults(params),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(assessmentResultOptions().list(params));
 }
 
 export function useEnterResult() {
@@ -98,11 +90,11 @@ export function useEnterResult() {
       enterResult(input),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({
-        queryKey: assessmentResultKeys.list(),
+        queryKey: assessmentResultOptions().list({}).queryKey,
       });
       if (variables.assessment_id) {
         queryClient.invalidateQueries({
-          queryKey: assessmentKeys.detail(variables.assessment_id),
+          queryKey: assessmentOptions().detail(variables.assessment_id).queryKey,
         });
       }
     },

@@ -3,24 +3,11 @@ import {
   createGradeYear,
   createStream,
   createClass,
-  listGradeYears,
-  listStreams,
-  listClasses,
 } from "../api/classes.api";
-import { classKeys } from "../api/classes.keys";
+import { classOptions } from "../api/classes.queries";
 
 export function useGradeYears() {
-  return useQuery({
-    queryKey: classKeys.gradeYears(),
-    queryFn: () =>
-      listGradeYears({
-        cursor: null,
-        limit: 20,
-        sorting: [{ id: "grade_number", desc: false }],
-        filters: {},
-      }),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(classOptions().gradeYears());
 }
 
 export function useCreateGradeYear() {
@@ -33,23 +20,15 @@ export function useCreateGradeYear() {
       grade_number: number;
     }) => createGradeYear(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: classKeys.gradeYears() });
+      queryClient.invalidateQueries({
+        queryKey: classOptions().gradeYears().queryKey,
+      });
     },
   });
 }
 
 export function useStreams() {
-  return useQuery({
-    queryKey: classKeys.streams(),
-    queryFn: () =>
-      listStreams({
-        cursor: null,
-        limit: 20,
-        sorting: [{ id: "sort_order", desc: false }],
-        filters: {},
-      }),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(classOptions().streams());
 }
 
 export function useCreateStream() {
@@ -59,23 +38,15 @@ export function useCreateStream() {
     mutationFn: (input: { name: string; sort_order?: number }) =>
       createStream(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: classKeys.streams() });
+      queryClient.invalidateQueries({
+        queryKey: classOptions().streams().queryKey,
+      });
     },
   });
 }
 
 export function useClasses() {
-  return useQuery({
-    queryKey: classKeys.classes(),
-    queryFn: () =>
-      listClasses({
-        cursor: null,
-        limit: 20,
-        sorting: [{ id: "class_name", desc: false }],
-        filters: {},
-      }),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(classOptions().classes());
 }
 
 export function useCreateClass() {
@@ -88,7 +59,9 @@ export function useCreateClass() {
       class_name: string;
     }) => createClass(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: classKeys.classes() });
+      queryClient.invalidateQueries({
+        queryKey: classOptions().classes().queryKey,
+      });
     },
   });
 }

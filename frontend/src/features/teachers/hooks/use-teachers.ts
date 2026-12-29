@@ -2,24 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createTeacher,
   deleteTeacher,
-  getTeacher,
-  listTeachers,
   updateTeacher,
 } from "../api/teachers.api";
-import { teacherKeys } from "../api/teachers.keys";
+import { teacherOptions } from "../api/teachers.queries";
 
 export function useTeachers() {
-  return useQuery({
-    queryKey: teacherKeys.list(),
-    queryFn: () =>
-      listTeachers({
-        cursor: null,
-        limit: 20,
-        sorting: [{ id: "full_name", desc: false }],
-        filters: {},
-      }),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(teacherOptions().list());
 }
 
 export function useCreateTeacher() {
@@ -31,7 +19,7 @@ export function useCreateTeacher() {
       full_name: string;
     }) => createTeacher(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: teacherKeys.list() });
+      queryClient.invalidateQueries({ queryKey: teacherOptions().list().queryKey });
     },
   });
 }
@@ -46,7 +34,7 @@ export function useUpdateTeacher() {
       full_name?: string;
     }) => updateTeacher(input.id, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: teacherKeys.list() });
+      queryClient.invalidateQueries({ queryKey: teacherOptions().list().queryKey });
     },
   });
 }
@@ -57,16 +45,11 @@ export function useDeleteTeacher() {
   return useMutation({
     mutationFn: (id: string) => deleteTeacher(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: teacherKeys.list() });
+      queryClient.invalidateQueries({ queryKey: teacherOptions().list().queryKey });
     },
   });
 }
 
 export function useTeacher(id: string) {
-  return useQuery({
-    queryKey: teacherKeys.detail(id),
-    queryFn: () => getTeacher(id),
-    enabled: !!id,
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(teacherOptions().detail(id));
 }

@@ -63,10 +63,12 @@ const buildResult = (overrides: Partial<DataTablePage<{ id: string }>> = {}) => 
 });
 
 let mutationOverride: any = null;
+let capturedMutationOptions: any = null;
 
 vi.mock("@tanstack/react-query", () => ({
   useInfiniteQuery: vi.fn(),
   useMutation: vi.fn((options: any) => {
+    capturedMutationOptions = options;
     return {
       mutate: vi.fn((ids: string[]) => {
         if (options.mutationFn) {
@@ -106,6 +108,7 @@ describe("useDataTable", () => {
     mockQueryClient.invalidateQueries.mockClear();
     mockVirtualizer.getVirtualItems.mockClear();
     mockVirtualizer.measure.mockClear();
+    capturedMutationOptions = null;
   });
 
   afterEach(() => {
@@ -508,5 +511,113 @@ describe("useDataTable", () => {
     expect(result.current.selectedIds).toEqual(new Set());
     expect(result.current.allRowsSelected).toBe(false);
     expect(result.current.someRowsSelected).toBe(false);
+  });
+
+  describe('delete callbacks', () => {
+    const onDeleteSuccess = vi.fn();
+    const onDeleteError = vi.fn();
+
+    beforeEach(() => {
+      onDeleteSuccess.mockClear();
+      onDeleteError.mockClear();
+    });
+
+    it('calls onDeleteSuccess when mutation succeeds', () => {
+      setupHook(
+        {
+          isFetching: false,
+          data: {
+            pages: [{ data: [{ id: '1' }], nextCursor: null, hasMore: false }],
+          },
+          error: null,
+          fetchNextPage: vi.fn(),
+        },
+        {
+          isSuccess: true,
+          isError: false,
+          isPending: false,
+          mutate: vi.fn(),
+          data: { deletedIds: ['1'], failed: [] },
+        },
+      );
+
+      const { result } = renderHook(() =>
+        useDataTable<{ id: string }>({
+          id: 'test-table',
+          queryKey: ['test'],
+          columns: [],
+          fetchPage: mockFetchPage,
+          getRowId: (row) => row.id,
+          enableRowSelection: true,
+          onDelete: mockOnDelete,
+          onDeleteSuccess,
+          onDeleteError,
+        }),
+      );
+
+      act(() => {
+        result.current.deleteMutation.mutate(['1']);
+      });
+
+      expect(capturedMutationOptions).toBeDefined();
+      expect(capturedMutationOptions.onSuccess).toBeDefined();
+
+      act(() => {
+        capturedMutationOptions.onSuccess({
+          deletedIds: ['1'],
+          failed: [],
+        });
+      });
+
+      expect(onDeleteSuccess).toHaveBeenCalledWith({
+        deletedIds: ['1'],
+        failed: [],
+      });
+    });
+
+    it('calls onDeleteError when mutation errors', () => {
+      const error = new Error('Delete failed');
+
+      setupHook(
+        {
+          isFetching: false,
+          data: {
+            pages: [{ data: [{ id: '1' }], nextCursor: null, hasMore: false }],
+          },
+          error: null,
+          fetchNextPage: vi.fn(),
+        },
+        {
+          isSuccess: false,
+          isError: true,
+          isPending: false,
+          mutate: vi.fn(),
+          data: undefined,
+        },
+      );
+
+      const { result } = renderHook(() =>
+        useDataTable<{ id: string }>({
+          id: 'test-table',
+          queryKey: ['test'],
+          columns: [],
+          fetchPage: mockFetchPage,
+          getRowId: (row) => row.id,
+          enableRowSelection: true,
+          onDelete: mockOnDelete,
+          onDeleteSuccess,
+          onDeleteError,
+        }),
+      );
+
+      expect(capturedMutationOptions).toBeDefined();
+      expect(capturedMutationOptions.onError).toBeDefined();
+
+      act(() => {
+        capturedMutationOptions.onError(error);
+      });
+
+      expect(onDeleteError).toHaveBeenCalledWith(error);
+    });
   });
 });

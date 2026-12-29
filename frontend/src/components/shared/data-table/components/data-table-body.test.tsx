@@ -118,6 +118,71 @@ describe('DataTableBody', () => {
     expect(onToggleRowSelection).not.toHaveBeenCalled()
   })
 
+  describe('row keyboard activation', () => {
+    const onRowClick = vi.fn()
+
+    beforeEach(() => {
+      onRowClick.mockClear()
+    })
+
+    it('calls onRowClick when Enter is pressed on a row', () => {
+      render(
+        <DataTableBody
+          {...defaultProps}
+          onRowClick={onRowClick}
+          enableRowSelection={false}
+        />,
+      )
+
+      const row = screen.getByText('Alice').closest('[role="row"]')!
+      expect(row).toBeInTheDocument()
+      expect(row).toHaveAttribute('tabindex', '0')
+
+      fireEvent.keyDown(row, { key: 'Enter' })
+
+      expect(onRowClick).toHaveBeenCalledWith(
+        expect.objectContaining({ id: '1' }),
+        '1',
+      )
+    })
+
+    it('calls onRowClick when Space is pressed on a row', () => {
+      render(
+        <DataTableBody
+          {...defaultProps}
+          onRowClick={onRowClick}
+          enableRowSelection={false}
+        />,
+      )
+
+      const row = screen.getByText('Bob').closest('[role="row"]')!
+      expect(row).toBeInTheDocument()
+
+      fireEvent.keyDown(row, { key: ' ' })
+
+      expect(onRowClick).toHaveBeenCalledWith(
+        expect.objectContaining({ id: '2' }),
+        '2',
+      )
+    })
+
+    it('does not call onRowClick when other keys are pressed', () => {
+      render(
+        <DataTableBody
+          {...defaultProps}
+          onRowClick={onRowClick}
+          enableRowSelection={false}
+        />,
+      )
+
+      const row = screen.getByText('Alice').closest('[role="row"]')!
+
+      fireEvent.keyDown(row, { key: 'ArrowDown' })
+
+      expect(onRowClick).not.toHaveBeenCalled()
+    })
+  })
+
   describe('loading state', () => {
     it('renders skeleton rows when isLoadingMore is true (non-virtualized)', () => {
       render(<DataTableBody {...defaultProps} isLoadingMore={true} />)

@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useCreateAcademicYear } from "@/features/academic-years";
 import { academicYearCreateSchema } from "@/features/academic-years/schemas/academic-year.schema";
 import type { AcademicYearCreateFormValues } from "@/features/academic-years/schemas/academic-year.schema";
@@ -79,11 +80,13 @@ export default function AcademicYearAddView({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="start_date">Start date</Label>
-          <Input
-            id="start_date"
-            type="date"
-            {...form.register("start_date")}
+          <DatePicker
+            label="Start date"
+            required
+            value={form.getValues("start_date") ?? null}
+            onChange={(value) =>
+              form.setValue("start_date", value ?? "")
+            }
             disabled={createAcademicYear.isPending}
           />
           {form.formState.errors.start_date && (
@@ -94,11 +97,11 @@ export default function AcademicYearAddView({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="end_date">End date</Label>
-          <Input
-            id="end_date"
-            type="date"
-            {...form.register("end_date")}
+          <DatePicker
+            label="End date"
+            required
+            value={form.getValues("end_date") ?? null}
+            onChange={(value) => form.setValue("end_date", value ?? "")}
             disabled={createAcademicYear.isPending}
           />
           {form.formState.errors.end_date && (

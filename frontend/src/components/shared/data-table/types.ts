@@ -81,6 +81,17 @@ export interface DataTableProps<T extends RowData> {
   onDelete?: (ids: string[]) => Promise<BulkDeleteResult>;
 
   /**
+   * Optional callback fired after a successful bulk deletion. Receives the
+   * deletion result with deleted and failed IDs.
+   */
+  onDeleteSuccess?: (result: BulkDeleteResult) => void;
+
+  /**
+   * Optional callback fired when a bulk deletion errors. Receives the error.
+   */
+  onDeleteError?: (error: Error) => void;
+
+  /**
    * Optional row click handler. Not triggered when clicking the selection
    * checkbox or the row actions dropdown.
    */

@@ -117,13 +117,8 @@ describe("DataTable virtualization", () => {
   it("renders fetched rows when virtualization is enabled", async () => {
     // Pre-populate the infinite-query cache so data is present on first render
     // (jsdom has a 0-height viewport, so the real virtualizer would return []).
-    const infiniteQueryKey = [
-      "invites",
-      "list",
-      JSON.stringify([]),
-      JSON.stringify({}),
-      JSON.stringify(""),
-    ];
+    // Query key is [...queryKey, "list"] — no JSON.stringify'd sorting/filters/search.
+    const infiniteQueryKey = ["invites", "list"];
     queryClient.setQueryData(infiniteQueryKey, {
       pages: [buildPage()],
       pageParams: [null],

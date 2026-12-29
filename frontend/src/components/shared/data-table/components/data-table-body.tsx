@@ -87,6 +87,7 @@ export function DataTableBody<T extends RowData>({
         <div
           key={rowId}
           role="row"
+          tabIndex={0}
           className="grid border-b border-border hover:bg-accent data-[selected=true]:bg-accent transition-colors"
           style={{
             ...style,
@@ -96,6 +97,12 @@ export function DataTableBody<T extends RowData>({
           }}
           data-selected={checked}
           onClick={handleRowClick}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onRowClick?.(row, rowId);
+            }
+          }}
         >
           {enableRowSelection && (
             <div

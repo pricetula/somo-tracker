@@ -147,7 +147,7 @@ func TestStore_CreateListUpdateAcademicTerm(t *testing.T) {
 	require.NoError(t, err, "insert academic year")
 
 	// Create a term
-	term, err := s.CreateAcademicTerm(ctx, schoolID, yearID, "Term 1", now, now.AddDate(0, 3, 0), 1)
+	term, err := s.CreateAcademicTerm(ctx, schoolID, yearID, "Term 1", now, now.AddDate(0, 3, 0), 1, true, false)
 	require.NoError(t, err, "create academic term")
 	require.NotEmpty(t, term.ID)
 	require.Equal(t, "Term 1", term.TermName)
@@ -159,7 +159,7 @@ func TestStore_CreateListUpdateAcademicTerm(t *testing.T) {
 	require.Equal(t, term.ID, terms[0].ID)
 
 	// Update the term
-	err = s.UpdateAcademicTerm(ctx, term.ID, schoolID, yearID, "Term 1 Updated", now, now.AddDate(0, 3, 0), 1)
+	err = s.UpdateAcademicTerm(ctx, term.ID, schoolID, yearID, "Term 1 Updated", now, now.AddDate(0, 3, 0), 1, true, false)
 	require.NoError(t, err, "update academic term")
 
 	// Get the academic year by ID

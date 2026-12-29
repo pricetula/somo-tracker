@@ -138,7 +138,7 @@ func TestStore_CreateListUpdateAcademicYear(t *testing.T) {
 	now := time.Now()
 
 	// Create an academic year
-	year, err := s.CreateAcademicYear(ctx, schoolID, "2024-2025", now, now.AddDate(1, 0, 0), true)
+	year, err := s.CreateAcademicYear(ctx, schoolID, "2024-2025", now, now.AddDate(1, 0, 0), true, false)
 	require.NoError(t, err, "create academic year")
 	require.NotEmpty(t, year.ID)
 	require.Equal(t, "2024-2025", year.YearLabel)
@@ -155,7 +155,7 @@ func TestStore_CreateListUpdateAcademicYear(t *testing.T) {
 	require.Equal(t, year.ID, fetched.ID)
 
 	// Update the academic year
-	err = s.UpdateAcademicYear(ctx, year.ID, schoolID, "2024-2025 Updated", now, now.AddDate(1, 0, 0), true)
+	err = s.UpdateAcademicYear(ctx, year.ID, schoolID, "2024-2025 Updated", now, now.AddDate(1, 0, 0), true, false)
 	require.NoError(t, err, "update academic year")
 
 	updated, err := s.GetAcademicYearByID(ctx, year.ID)
@@ -163,7 +163,7 @@ func TestStore_CreateListUpdateAcademicYear(t *testing.T) {
 	require.Equal(t, "2024-2025 Updated", updated.YearLabel)
 
 	// Upsert an academic year
-	upserted, err := s.UpsertAcademicYear(ctx, schoolID, "2025-2026", now.AddDate(1, 0, 0), now.AddDate(2, 0, 0), false)
+	upserted, err := s.UpsertAcademicYear(ctx, schoolID, "2025-2026", now.AddDate(1, 0, 0), now.AddDate(2, 0, 0), false, false)
 	require.NoError(t, err, "upsert academic year")
 	require.NotEmpty(t, upserted.ID)
 	require.Equal(t, "2025-2026", upserted.YearLabel)

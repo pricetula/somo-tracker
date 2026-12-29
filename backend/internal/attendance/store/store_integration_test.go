@@ -47,6 +47,11 @@ func TestStore_CreateGetListAttendance(t *testing.T) {
 	err = pool.StdlibDB.QueryRowContext(ctx, `INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active) VALUES ($1, '2024', '2024-01-01', '2024-12-31', true) RETURNING id`, schoolID).Scan(&academicYearID)
 	require.NoError(t, err)
 
+	// Create academic term
+	var termID uuid.UUID
+	err = pool.StdlibDB.QueryRowContext(ctx, `INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order, is_active) VALUES ($1, $2, 'Term 1', '2024-01-01', '2024-04-30', 1, true) RETURNING id`, schoolID, academicYearID).Scan(&termID)
+	require.NoError(t, err)
+
 	// Create students via raw SQL
 	var student1ID, student2ID uuid.UUID
 	err = pool.StdlibDB.QueryRowContext(ctx, `INSERT INTO students (school_id, admission_number, full_name) VALUES ($1, $2, $3) RETURNING id`, schoolID, "ADM-001", "John Doe").Scan(&student1ID)
@@ -61,11 +66,11 @@ func TestStore_CreateGetListAttendance(t *testing.T) {
 
 	// Create attendance records
 	date1 := "2024-01-15"
-	rec1, err := s.CreateAttendance(ctx, schoolID, student1ID, classID, academicYearID, teacherID, date1, "present")
+	rec1, err := s.CreateAttendance(ctx, schoolID, student1ID, classID, academicYearID, termID, teacherID, date1, "present")
 	require.NoError(t, err, "create attendance 1")
 	require.NotEmpty(t, rec1.ID)
 
-	rec2, err := s.CreateAttendance(ctx, schoolID, student2ID, classID, academicYearID, teacherID, date1, "absent")
+	rec2, err := s.CreateAttendance(ctx, schoolID, student2ID, classID, academicYearID, termID, teacherID, date1, "absent")
 	require.NoError(t, err, "create attendance 2")
 	require.NotEmpty(t, rec2.ID)
 
@@ -75,20 +80,20 @@ func TestStore_CreateGetListAttendance(t *testing.T) {
 	// Pass actual dates that bracket the attendance date.
 	startDate := "2024-01-01"
 	endDate := "2024-12-31"
-	records, err := s.ListAttendance(ctx, schoolID, &classID, &student1ID, &academicYearID, &date1, &startDate, &endDate, 10, 0)
+	listRecords, err := s.ListAttendance(ctx, schoolID, &classID, &student1ID, &academicYearID, &date1, &startDate, &endDate, 10, 0)
 	require.NoError(t, err, "list attendance by date")
-	require.Len(t, records, 1, "should have 1 attendance record for student 1")
+	require.Len(t, listRecords, 1, "should have 1 attendance record for student 1")
 
 	// Get all attendance by date (no student filter)
-	records, err = s.GetAttendanceByDate(ctx, schoolID, date1)
+	dateRecords, err := s.GetAttendanceByDate(ctx, schoolID, date1)
 	require.NoError(t, err, "get attendance by date")
-	require.Len(t, records, 2, "should have 2 records on date")
+	require.Len(t, dateRecords, 2, "should have 2 records on date")
 
 	// Get attendance by student - reuse startDate/endDate declared above.
-	records, err = s.GetAttendanceByStudent(ctx, schoolID, student1ID, &startDate, &endDate)
+	studentRecords, err := s.GetAttendanceByStudent(ctx, schoolID, student1ID, &startDate, &endDate)
 	require.NoError(t, err, "get attendance by student")
-	require.Len(t, records, 1, "should have 1 record for student 1")
-	require.Equal(t, student1ID, records[0].StudentID)
+	require.Len(t, studentRecords, 1, "should have 1 record for student 1")
+	require.Equal(t, student1ID, studentRecords[0].StudentID)
 
 	// Get attendance by ID
 	rec, err := s.GetAttendanceByID(ctx, rec1.ID, schoolID)

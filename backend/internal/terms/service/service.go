@@ -34,6 +34,8 @@ type AcademicTermResponse struct {
 	StartDate      string    `json:"start_date"`
 	EndDate        string    `json:"end_date"`
 	SortOrder      int32     `json:"sort_order"`
+	IsActive       bool      `json:"is_active"`
+	IsLocked       bool      `json:"is_locked"`
 	CreatedAt      time.Time `json:"created_at"`
 }
 
@@ -44,6 +46,8 @@ type CreateAcademicTermInput struct {
 	StartDate string `json:"start_date" validate:"required,datetime=2006-01-02"`
 	EndDate   string `json:"end_date" validate:"required,datetime=2006-01-02"`
 	SortOrder int32  `json:"sort_order" validate:"gte=0,lte=1000"`
+	IsActive  bool   `json:"is_active"`
+	IsLocked  bool   `json:"is_locked"`
 }
 
 // UpdateAcademicTermInput represents input for updating an academic term.
@@ -53,9 +57,12 @@ type UpdateAcademicTermInput struct {
 	StartDate string `json:"start_date" validate:"required,datetime=2006-01-02"`
 	EndDate   string `json:"end_date" validate:"required,datetime=2006-01-02"`
 	SortOrder int32  `json:"sort_order" validate:"gte=0,lte=1000"`
+	IsActive  bool   `json:"is_active"`
+	IsLocked  bool   `json:"is_locked"`
 }
 
 // CreateAcademicTerm creates a new academic term for a school.
+// Returns 412 Precondition Failed if the parent academic year is locked.
 func (s *Service) CreateAcademicTerm(ctx context.Context, schoolID, yearID uuid.UUID, input CreateAcademicTermInput) (*AcademicTermResponse, error) {
 	// Verify the academic year belongs to the active school (BOLA check)
 	year, err := s.store.GetAcademicYearByID(ctx, yearID)
@@ -64,6 +71,9 @@ func (s *Service) CreateAcademicTerm(ctx context.Context, schoolID, yearID uuid.
 	}
 	if year.SchoolID != schoolID {
 		return nil, apperr.New(apperr.INVALID_REQUEST, "academic year does not belong to this school")
+	}
+	if year.IsLocked {
+		return nil, apperr.New(apperr.PRECONDITION_FAILED, "this academic period is locked and cannot be modified")
 	}
 
 	startDate, err := time.Parse("2006-01-02", input.StartDate)
@@ -75,7 +85,7 @@ func (s *Service) CreateAcademicTerm(ctx context.Context, schoolID, yearID uuid.
 		return nil, apperr.New(apperr.INVALID_REQUEST, "invalid end_date")
 	}
 
-	term, err := s.store.CreateAcademicTerm(ctx, schoolID, yearID, input.TermName, startDate, endDate, input.SortOrder)
+	term, err := s.store.CreateAcademicTerm(ctx, schoolID, yearID, input.TermName, startDate, endDate, input.SortOrder, input.IsActive, input.IsLocked)
 	if err != nil {
 		return nil, apperr.New(apperr.INTERNAL_ERROR, "create term failed")
 	}
@@ -102,14 +112,25 @@ func (s *Service) ListAcademicTerms(ctx context.Context, schoolID, yearID uuid.U
 
 	resp := make([]AcademicTermResponse, len(terms))
 	for i, t := range terms {
-		tr := toTermResponse(&t)
-		resp[i] = tr
+		resp[i] = toTermResponse(&t)
 	}
 	return resp, nil
 }
 
 // UpdateAcademicTerm updates an academic term.
+// Returns 412 Precondition Failed if the term is locked.
 func (s *Service) UpdateAcademicTerm(ctx context.Context, termID, schoolID, yearID uuid.UUID, input UpdateAcademicTermInput) error {
+	term, err := s.store.GetAcademicTermByID(ctx, termID, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "academic term not found")
+		}
+		return apperr.New(apperr.INTERNAL_ERROR, "update term failed")
+	}
+	if term.IsLocked {
+		return apperr.New(apperr.PRECONDITION_FAILED, "this academic period is locked and cannot be modified")
+	}
+
 	startDate, err := time.Parse("2006-01-02", input.StartDate)
 	if err != nil {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid start_date")
@@ -119,7 +140,7 @@ func (s *Service) UpdateAcademicTerm(ctx context.Context, termID, schoolID, year
 		return apperr.New(apperr.INVALID_REQUEST, "invalid end_date")
 	}
 
-	if err := s.store.UpdateAcademicTerm(ctx, termID, schoolID, yearID, input.TermName, startDate, endDate, input.SortOrder); err != nil {
+	if err := s.store.UpdateAcademicTerm(ctx, termID, schoolID, yearID, input.TermName, startDate, endDate, input.SortOrder, input.IsActive, input.IsLocked); err != nil {
 		if err == sql.ErrNoRows {
 			return apperr.New(apperr.NOT_FOUND, "academic term not found")
 		}
@@ -155,22 +176,151 @@ func (s *Service) EnsureDefaultTerms(ctx context.Context, tx *sql.Tx, schoolID, 
 		startDate := time.Date(year.Year(), term.start, 1, 0, 0, 0, 0, time.UTC)
 		endDate := time.Date(year.Year(), term.end, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 1, -1)
 
-		if _, err := store.UpsertAcademicTerm(ctx, schoolID, academicYearID, term.name, startDate, endDate, term.sortOrder); err != nil {
+		if _, err := store.UpsertAcademicTerm(ctx, schoolID, academicYearID, term.name, startDate, endDate, term.sortOrder, false, false); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func toTermResponse(term *storegen.AcademicTerm) AcademicTermResponse {
-	return AcademicTermResponse{
-		ID:             term.ID.String(),
-		SchoolID:       term.SchoolID.String(),
-		AcademicYearID: term.AcademicYearID.String(),
-		TermName:       term.TermName,
-		StartDate:      term.StartDate.Format("2006-01-02"),
-		EndDate:        term.EndDate.Format("2006-01-02"),
-		SortOrder:      term.SortOrder,
-		CreatedAt:      term.CreatedAt,
+// GetActiveAcademicTerm returns the active academic term for a school and year.
+func (s *Service) GetActiveAcademicTerm(ctx context.Context, schoolID, yearID uuid.UUID) (*AcademicTermResponse, error) {
+	term, err := s.store.GetActiveAcademicTerm(ctx, schoolID, yearID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, apperr.New(apperr.NOT_FOUND, "no active academic term found")
+		}
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "get active academic term failed")
+	}
+	resp := toTermResponse(term)
+	return &resp, nil
+}
+
+// LockAcademicTerm locks an academic term, making it read-only.
+func (s *Service) LockAcademicTerm(ctx context.Context, termID, schoolID uuid.UUID) error {
+	term, err := s.store.GetAcademicTermByID(ctx, termID, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "academic term not found")
+		}
+		return apperr.New(apperr.INTERNAL_ERROR, "lock academic term failed")
+	}
+	if term.IsLocked {
+		return apperr.New(apperr.PRECONDITION_FAILED, "academic term is already locked")
+	}
+
+	if err := s.store.UpdateAcademicTerm(ctx, termID, schoolID, term.AcademicYearID, term.TermName, term.StartDate, term.EndDate, term.SortOrder, term.IsActive, true); err != nil {
+		return apperr.New(apperr.INTERNAL_ERROR, "lock academic term failed")
+	}
+	return nil
+}
+
+// UnlockAcademicTerm unlocks an academic term, allowing modifications again.
+func (s *Service) UnlockAcademicTerm(ctx context.Context, termID, schoolID uuid.UUID) error {
+	term, err := s.store.GetAcademicTermByID(ctx, termID, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "academic term not found")
+		}
+		return apperr.New(apperr.INTERNAL_ERROR, "unlock academic term failed")
+	}
+	if !term.IsLocked {
+		return apperr.New(apperr.PRECONDITION_FAILED, "academic term is not locked")
+	}
+
+	if err := s.store.UpdateAcademicTerm(ctx, termID, schoolID, term.AcademicYearID, term.TermName, term.StartDate, term.EndDate, term.SortOrder, term.IsActive, false); err != nil {
+		return apperr.New(apperr.INTERNAL_ERROR, "unlock academic term failed")
+	}
+	return nil
+}
+
+// toTermResponse converts any term row type to an API response.
+func toTermResponse(r any) AcademicTermResponse {
+	switch v := r.(type) {
+	case *storegen.CreateAcademicTermRow:
+		return termResponseFromRow(v)
+	case *storegen.ListAcademicTermsRow:
+		return termResponseFromRow(v)
+	case *storegen.GetAcademicTermByIDRow:
+		return termResponseFromRow(v)
+	case *storegen.UpsertAcademicTermRow:
+		return termResponseFromRow(v)
+	case *storegen.GetActiveAcademicTermRow:
+		return termResponseFromRow(v)
+	default:
+		return AcademicTermResponse{}
+	}
+}
+
+// termResponseFromRow converts a row with term fields to an API response.
+func termResponseFromRow(r any) AcademicTermResponse {
+	switch v := r.(type) {
+	case *storegen.CreateAcademicTermRow:
+		return AcademicTermResponse{
+			ID:             v.ID.String(),
+			SchoolID:       v.SchoolID.String(),
+			AcademicYearID: v.AcademicYearID.String(),
+			TermName:       v.TermName,
+			StartDate:      v.StartDate.Format("2006-01-02"),
+			EndDate:        v.EndDate.Format("2006-01-02"),
+			SortOrder:      v.SortOrder,
+			IsActive:       v.IsActive,
+			IsLocked:       v.IsLocked,
+			CreatedAt:      v.CreatedAt,
+		}
+	case *storegen.ListAcademicTermsRow:
+		return AcademicTermResponse{
+			ID:             v.ID.String(),
+			SchoolID:       v.SchoolID.String(),
+			AcademicYearID: v.AcademicYearID.String(),
+			TermName:       v.TermName,
+			StartDate:      v.StartDate.Format("2006-01-02"),
+			EndDate:        v.EndDate.Format("2006-01-02"),
+			SortOrder:      v.SortOrder,
+			IsActive:       v.IsActive,
+			IsLocked:       v.IsLocked,
+			CreatedAt:      v.CreatedAt,
+		}
+	case *storegen.GetAcademicTermByIDRow:
+		return AcademicTermResponse{
+			ID:             v.ID.String(),
+			SchoolID:       v.SchoolID.String(),
+			AcademicYearID: v.AcademicYearID.String(),
+			TermName:       v.TermName,
+			StartDate:      v.StartDate.Format("2006-01-02"),
+			EndDate:        v.EndDate.Format("2006-01-02"),
+			SortOrder:      v.SortOrder,
+			IsActive:       v.IsActive,
+			IsLocked:       v.IsLocked,
+			CreatedAt:      v.CreatedAt,
+		}
+	case *storegen.UpsertAcademicTermRow:
+		return AcademicTermResponse{
+			ID:             v.ID.String(),
+			SchoolID:       v.SchoolID.String(),
+			AcademicYearID: v.AcademicYearID.String(),
+			TermName:       v.TermName,
+			StartDate:      v.StartDate.Format("2006-01-02"),
+			EndDate:        v.EndDate.Format("2006-01-02"),
+			SortOrder:      v.SortOrder,
+			IsActive:       v.IsActive,
+			IsLocked:       v.IsLocked,
+			CreatedAt:      v.CreatedAt,
+		}
+	case *storegen.GetActiveAcademicTermRow:
+		return AcademicTermResponse{
+			ID:             v.ID.String(),
+			SchoolID:       v.SchoolID.String(),
+			AcademicYearID: v.AcademicYearID.String(),
+			TermName:       v.TermName,
+			StartDate:      v.StartDate.Format("2006-01-02"),
+			EndDate:        v.EndDate.Format("2006-01-02"),
+			SortOrder:      v.SortOrder,
+			IsActive:       v.IsActive,
+			IsLocked:       v.IsLocked,
+			CreatedAt:      v.CreatedAt,
+		}
+	default:
+		return AcademicTermResponse{}
 	}
 }

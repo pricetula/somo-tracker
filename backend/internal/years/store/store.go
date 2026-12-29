@@ -25,13 +25,14 @@ func (s *Store) WithTx(tx *sql.Tx) StoreInterface {
 }
 
 // CreateAcademicYear creates a new academic year for a school.
-func (s *Store) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.CreateAcademicYearRow, error) {
+func (s *Store) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive, isLocked bool) (*storegen.CreateAcademicYearRow, error) {
 	year, err := s.q.CreateAcademicYear(ctx, storegen.CreateAcademicYearParams{
 		SchoolID:  schoolID,
 		YearLabel: yearLabel,
 		StartDate: startDate,
 		EndDate:   endDate,
 		IsActive:  isActive,
+		IsLocked:  isLocked,
 	})
 	if err != nil {
 		return nil, err
@@ -49,7 +50,7 @@ func (s *Store) ListAcademicYearsPage(ctx context.Context, schoolID uuid.UUID, l
 }
 
 // UpdateAcademicYear updates an academic year, scoped to the given school.
-func (s *Store) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) error {
+func (s *Store) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive, isLocked bool) error {
 	// Verify the academic year exists before updating, so we can return
 	// sql.ErrNoRows for a non-existent year (the generated UpdateAcademicYear
 	// query uses Exec and does not report rows affected).
@@ -63,7 +64,17 @@ func (s *Store) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UU
 		StartDate: startDate,
 		EndDate:   endDate,
 		IsActive:  isActive,
+		IsLocked:  isLocked,
 	})
+}
+
+// GetActiveAcademicYear returns the single active academic year for a school.
+func (s *Store) GetActiveAcademicYear(ctx context.Context, schoolID uuid.UUID) (*storegen.GetActiveAcademicYearRow, error) {
+	year, err := s.q.GetActiveAcademicYear(ctx, schoolID)
+	if err != nil {
+		return nil, err
+	}
+	return &year, nil
 }
 
 // GetAcademicYearByID returns an academic year by ID, used for ownership checks.
@@ -77,13 +88,14 @@ func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*sto
 
 // UpsertAcademicYear creates or updates the academic year identified by the
 // school and year label. It is idempotent, so it can be re-run safely.
-func (s *Store) UpsertAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive bool) (*storegen.UpsertAcademicYearRow, error) {
+func (s *Store) UpsertAcademicYear(ctx context.Context, schoolID uuid.UUID, yearLabel string, startDate, endDate time.Time, isActive, isLocked bool) (*storegen.UpsertAcademicYearRow, error) {
 	year, err := s.q.UpsertAcademicYear(ctx, storegen.UpsertAcademicYearParams{
 		SchoolID:  schoolID,
 		YearLabel: yearLabel,
 		StartDate: startDate,
 		EndDate:   endDate,
 		IsActive:  isActive,
+		IsLocked:  isLocked,
 	})
 	if err != nil {
 		return nil, err

@@ -38,10 +38,10 @@ func (q *Queries) CheckTeacherAssignedToClass(ctx context.Context, arg CheckTeac
 
 const createAttendance = `-- name: CreateAttendance :one
 INSERT INTO attendance_records (school_id, student_id, class_id, academic_year_id,
-                                attendance_date, status, recorded_by_teacher_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+                                term_id, attendance_date, status, recorded_by_teacher_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id, school_id, student_id, class_id, academic_year_id,
-          attendance_date, status, recorded_by_teacher_id, recorded_at, updated_at
+          term_id, attendance_date, status, recorded_by_teacher_id, recorded_at, updated_at
 `
 
 type CreateAttendanceParams struct {
@@ -49,28 +49,45 @@ type CreateAttendanceParams struct {
 	StudentID           uuid.UUID
 	ClassID             uuid.UUID
 	AcademicYearID      uuid.UUID
+	TermID              uuid.UUID
 	AttendanceDate      time.Time
 	Status              string
 	RecordedByTeacherID uuid.UUID
 }
 
-func (q *Queries) CreateAttendance(ctx context.Context, arg CreateAttendanceParams) (AttendanceRecord, error) {
+type CreateAttendanceRow struct {
+	ID                  uuid.UUID
+	SchoolID            uuid.UUID
+	StudentID           uuid.UUID
+	ClassID             uuid.UUID
+	AcademicYearID      uuid.UUID
+	TermID              uuid.UUID
+	AttendanceDate      time.Time
+	Status              string
+	RecordedByTeacherID uuid.UUID
+	RecordedAt          time.Time
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) CreateAttendance(ctx context.Context, arg CreateAttendanceParams) (CreateAttendanceRow, error) {
 	row := q.db.QueryRowContext(ctx, createAttendance,
 		arg.SchoolID,
 		arg.StudentID,
 		arg.ClassID,
 		arg.AcademicYearID,
+		arg.TermID,
 		arg.AttendanceDate,
 		arg.Status,
 		arg.RecordedByTeacherID,
 	)
-	var i AttendanceRecord
+	var i CreateAttendanceRow
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
 		&i.StudentID,
 		&i.ClassID,
 		&i.AcademicYearID,
+		&i.TermID,
 		&i.AttendanceDate,
 		&i.Status,
 		&i.RecordedByTeacherID,
@@ -82,7 +99,7 @@ func (q *Queries) CreateAttendance(ctx context.Context, arg CreateAttendancePara
 
 const getAttendanceByDate = `-- name: GetAttendanceByDate :many
 SELECT ar.id, ar.school_id, ar.student_id, ar.class_id, ar.academic_year_id,
-       ar.attendance_date, ar.status, ar.recorded_by_teacher_id,
+       ar.term_id, ar.attendance_date, ar.status, ar.recorded_by_teacher_id,
        ar.recorded_at, ar.updated_at
 FROM attendance_records ar
 WHERE ar.school_id = $1 AND ar.attendance_date = $2
@@ -94,21 +111,36 @@ type GetAttendanceByDateParams struct {
 	AttendanceDate time.Time
 }
 
-func (q *Queries) GetAttendanceByDate(ctx context.Context, arg GetAttendanceByDateParams) ([]AttendanceRecord, error) {
+type GetAttendanceByDateRow struct {
+	ID                  uuid.UUID
+	SchoolID            uuid.UUID
+	StudentID           uuid.UUID
+	ClassID             uuid.UUID
+	AcademicYearID      uuid.UUID
+	TermID              uuid.UUID
+	AttendanceDate      time.Time
+	Status              string
+	RecordedByTeacherID uuid.UUID
+	RecordedAt          time.Time
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) GetAttendanceByDate(ctx context.Context, arg GetAttendanceByDateParams) ([]GetAttendanceByDateRow, error) {
 	rows, err := q.db.QueryContext(ctx, getAttendanceByDate, arg.SchoolID, arg.AttendanceDate)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AttendanceRecord
+	var items []GetAttendanceByDateRow
 	for rows.Next() {
-		var i AttendanceRecord
+		var i GetAttendanceByDateRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.SchoolID,
 			&i.StudentID,
 			&i.ClassID,
 			&i.AcademicYearID,
+			&i.TermID,
 			&i.AttendanceDate,
 			&i.Status,
 			&i.RecordedByTeacherID,
@@ -130,7 +162,7 @@ func (q *Queries) GetAttendanceByDate(ctx context.Context, arg GetAttendanceByDa
 
 const getAttendanceByID = `-- name: GetAttendanceByID :one
 SELECT ar.id, ar.school_id, ar.student_id, ar.class_id, ar.academic_year_id,
-       ar.attendance_date, ar.status, ar.recorded_by_teacher_id,
+       ar.term_id, ar.attendance_date, ar.status, ar.recorded_by_teacher_id,
        ar.recorded_at, ar.updated_at
 FROM attendance_records ar
 WHERE ar.id = $1 AND ar.school_id = $2
@@ -141,15 +173,30 @@ type GetAttendanceByIDParams struct {
 	SchoolID uuid.UUID
 }
 
-func (q *Queries) GetAttendanceByID(ctx context.Context, arg GetAttendanceByIDParams) (AttendanceRecord, error) {
+type GetAttendanceByIDRow struct {
+	ID                  uuid.UUID
+	SchoolID            uuid.UUID
+	StudentID           uuid.UUID
+	ClassID             uuid.UUID
+	AcademicYearID      uuid.UUID
+	TermID              uuid.UUID
+	AttendanceDate      time.Time
+	Status              string
+	RecordedByTeacherID uuid.UUID
+	RecordedAt          time.Time
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) GetAttendanceByID(ctx context.Context, arg GetAttendanceByIDParams) (GetAttendanceByIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getAttendanceByID, arg.ID, arg.SchoolID)
-	var i AttendanceRecord
+	var i GetAttendanceByIDRow
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
 		&i.StudentID,
 		&i.ClassID,
 		&i.AcademicYearID,
+		&i.TermID,
 		&i.AttendanceDate,
 		&i.Status,
 		&i.RecordedByTeacherID,
@@ -161,7 +208,7 @@ func (q *Queries) GetAttendanceByID(ctx context.Context, arg GetAttendanceByIDPa
 
 const getAttendanceByStudent = `-- name: GetAttendanceByStudent :many
 SELECT ar.id, ar.school_id, ar.student_id, ar.class_id, ar.academic_year_id,
-       ar.attendance_date, ar.status, ar.recorded_by_teacher_id,
+       ar.term_id, ar.attendance_date, ar.status, ar.recorded_by_teacher_id,
        ar.recorded_at, ar.updated_at
 FROM attendance_records ar
 WHERE ar.school_id = $1 AND ar.student_id = $2
@@ -177,7 +224,21 @@ type GetAttendanceByStudentParams struct {
 	Column4   time.Time
 }
 
-func (q *Queries) GetAttendanceByStudent(ctx context.Context, arg GetAttendanceByStudentParams) ([]AttendanceRecord, error) {
+type GetAttendanceByStudentRow struct {
+	ID                  uuid.UUID
+	SchoolID            uuid.UUID
+	StudentID           uuid.UUID
+	ClassID             uuid.UUID
+	AcademicYearID      uuid.UUID
+	TermID              uuid.UUID
+	AttendanceDate      time.Time
+	Status              string
+	RecordedByTeacherID uuid.UUID
+	RecordedAt          time.Time
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) GetAttendanceByStudent(ctx context.Context, arg GetAttendanceByStudentParams) ([]GetAttendanceByStudentRow, error) {
 	rows, err := q.db.QueryContext(ctx, getAttendanceByStudent,
 		arg.SchoolID,
 		arg.StudentID,
@@ -188,15 +249,16 @@ func (q *Queries) GetAttendanceByStudent(ctx context.Context, arg GetAttendanceB
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AttendanceRecord
+	var items []GetAttendanceByStudentRow
 	for rows.Next() {
-		var i AttendanceRecord
+		var i GetAttendanceByStudentRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.SchoolID,
 			&i.StudentID,
 			&i.ClassID,
 			&i.AcademicYearID,
+			&i.TermID,
 			&i.AttendanceDate,
 			&i.Status,
 			&i.RecordedByTeacherID,
@@ -246,7 +308,7 @@ func (q *Queries) GetUserSchoolByID(ctx context.Context, arg GetUserSchoolByIDPa
 
 const listAttendance = `-- name: ListAttendance :many
 SELECT ar.id, ar.school_id, ar.student_id, ar.class_id, ar.academic_year_id,
-       ar.attendance_date, ar.status, ar.recorded_by_teacher_id,
+       ar.term_id, ar.attendance_date, ar.status, ar.recorded_by_teacher_id,
        ar.recorded_at, ar.updated_at
 FROM attendance_records ar
 WHERE ar.school_id = $1
@@ -272,7 +334,21 @@ type ListAttendanceParams struct {
 	Offset   int32
 }
 
-func (q *Queries) ListAttendance(ctx context.Context, arg ListAttendanceParams) ([]AttendanceRecord, error) {
+type ListAttendanceRow struct {
+	ID                  uuid.UUID
+	SchoolID            uuid.UUID
+	StudentID           uuid.UUID
+	ClassID             uuid.UUID
+	AcademicYearID      uuid.UUID
+	TermID              uuid.UUID
+	AttendanceDate      time.Time
+	Status              string
+	RecordedByTeacherID uuid.UUID
+	RecordedAt          time.Time
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) ListAttendance(ctx context.Context, arg ListAttendanceParams) ([]ListAttendanceRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAttendance,
 		arg.SchoolID,
 		arg.Column2,
@@ -288,15 +364,16 @@ func (q *Queries) ListAttendance(ctx context.Context, arg ListAttendanceParams) 
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AttendanceRecord
+	var items []ListAttendanceRow
 	for rows.Next() {
-		var i AttendanceRecord
+		var i ListAttendanceRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.SchoolID,
 			&i.StudentID,
 			&i.ClassID,
 			&i.AcademicYearID,
+			&i.TermID,
 			&i.AttendanceDate,
 			&i.Status,
 			&i.RecordedByTeacherID,
@@ -336,16 +413,17 @@ func (q *Queries) UpdateAttendance(ctx context.Context, arg UpdateAttendancePara
 
 const upsertAttendance = `-- name: UpsertAttendance :one
 INSERT INTO attendance_records (school_id, student_id, class_id, academic_year_id,
-                                attendance_date, status, recorded_by_teacher_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+                                term_id, attendance_date, status, recorded_by_teacher_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (student_id, attendance_date) DO UPDATE SET
     class_id = EXCLUDED.class_id,
     academic_year_id = EXCLUDED.academic_year_id,
+    term_id = EXCLUDED.term_id,
     status = EXCLUDED.status,
     recorded_by_teacher_id = EXCLUDED.recorded_by_teacher_id,
     updated_at = NOW()
 RETURNING id, school_id, student_id, class_id, academic_year_id,
-          attendance_date, status, recorded_by_teacher_id, recorded_at, updated_at
+          term_id, attendance_date, status, recorded_by_teacher_id, recorded_at, updated_at
 `
 
 type UpsertAttendanceParams struct {
@@ -353,28 +431,45 @@ type UpsertAttendanceParams struct {
 	StudentID           uuid.UUID
 	ClassID             uuid.UUID
 	AcademicYearID      uuid.UUID
+	TermID              uuid.UUID
 	AttendanceDate      time.Time
 	Status              string
 	RecordedByTeacherID uuid.UUID
 }
 
-func (q *Queries) UpsertAttendance(ctx context.Context, arg UpsertAttendanceParams) (AttendanceRecord, error) {
+type UpsertAttendanceRow struct {
+	ID                  uuid.UUID
+	SchoolID            uuid.UUID
+	StudentID           uuid.UUID
+	ClassID             uuid.UUID
+	AcademicYearID      uuid.UUID
+	TermID              uuid.UUID
+	AttendanceDate      time.Time
+	Status              string
+	RecordedByTeacherID uuid.UUID
+	RecordedAt          time.Time
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) UpsertAttendance(ctx context.Context, arg UpsertAttendanceParams) (UpsertAttendanceRow, error) {
 	row := q.db.QueryRowContext(ctx, upsertAttendance,
 		arg.SchoolID,
 		arg.StudentID,
 		arg.ClassID,
 		arg.AcademicYearID,
+		arg.TermID,
 		arg.AttendanceDate,
 		arg.Status,
 		arg.RecordedByTeacherID,
 	)
-	var i AttendanceRecord
+	var i UpsertAttendanceRow
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
 		&i.StudentID,
 		&i.ClassID,
 		&i.AcademicYearID,
+		&i.TermID,
 		&i.AttendanceDate,
 		&i.Status,
 		&i.RecordedByTeacherID,

@@ -13,9 +13,9 @@ import (
 )
 
 const createAcademicYear = `-- name: CreateAcademicYear :one
-INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, school_id, year_label, start_date, end_date, is_active, created_at, updated_at
+INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active, is_locked)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, school_id, year_label, start_date, end_date, is_active, is_locked, created_at, updated_at
 `
 
 type CreateAcademicYearParams struct {
@@ -24,6 +24,7 @@ type CreateAcademicYearParams struct {
 	StartDate time.Time
 	EndDate   time.Time
 	IsActive  bool
+	IsLocked  bool
 }
 
 type CreateAcademicYearRow struct {
@@ -33,6 +34,7 @@ type CreateAcademicYearRow struct {
 	StartDate time.Time
 	EndDate   time.Time
 	IsActive  bool
+	IsLocked  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -44,6 +46,7 @@ func (q *Queries) CreateAcademicYear(ctx context.Context, arg CreateAcademicYear
 		arg.StartDate,
 		arg.EndDate,
 		arg.IsActive,
+		arg.IsLocked,
 	)
 	var i CreateAcademicYearRow
 	err := row.Scan(
@@ -53,6 +56,7 @@ func (q *Queries) CreateAcademicYear(ctx context.Context, arg CreateAcademicYear
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
+		&i.IsLocked,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -61,7 +65,7 @@ func (q *Queries) CreateAcademicYear(ctx context.Context, arg CreateAcademicYear
 
 const getAcademicYearByID = `-- name: GetAcademicYearByID :one
 SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
-       ay.is_active, ay.created_at, ay.updated_at
+       ay.is_active, ay.is_locked, ay.created_at, ay.updated_at
 FROM academic_years ay
 WHERE ay.id = $1 AND ay.deleted_at IS NULL
 `
@@ -73,6 +77,7 @@ type GetAcademicYearByIDRow struct {
 	StartDate time.Time
 	EndDate   time.Time
 	IsActive  bool
+	IsLocked  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -87,6 +92,43 @@ func (q *Queries) GetAcademicYearByID(ctx context.Context, id uuid.UUID) (GetAca
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
+		&i.IsLocked,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getActiveAcademicYear = `-- name: GetActiveAcademicYear :one
+SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
+       ay.is_active, ay.is_locked, ay.created_at, ay.updated_at
+FROM academic_years ay
+WHERE ay.school_id = $1 AND ay.is_active = TRUE AND ay.deleted_at IS NULL
+`
+
+type GetActiveAcademicYearRow struct {
+	ID        uuid.UUID
+	SchoolID  uuid.UUID
+	YearLabel string
+	StartDate time.Time
+	EndDate   time.Time
+	IsActive  bool
+	IsLocked  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) GetActiveAcademicYear(ctx context.Context, schoolID uuid.UUID) (GetActiveAcademicYearRow, error) {
+	row := q.db.QueryRowContext(ctx, getActiveAcademicYear, schoolID)
+	var i GetActiveAcademicYearRow
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.YearLabel,
+		&i.StartDate,
+		&i.EndDate,
+		&i.IsActive,
+		&i.IsLocked,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -95,7 +137,7 @@ func (q *Queries) GetAcademicYearByID(ctx context.Context, id uuid.UUID) (GetAca
 
 const listAcademicYearsPage = `-- name: ListAcademicYearsPage :many
 SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
-       ay.is_active, ay.created_at, ay.updated_at
+       ay.is_active, ay.is_locked, ay.created_at, ay.updated_at
 FROM academic_years ay
 WHERE ay.school_id = $1 AND ay.deleted_at IS NULL
 ORDER BY ay.start_date DESC
@@ -115,6 +157,7 @@ type ListAcademicYearsPageRow struct {
 	StartDate time.Time
 	EndDate   time.Time
 	IsActive  bool
+	IsLocked  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -135,6 +178,7 @@ func (q *Queries) ListAcademicYearsPage(ctx context.Context, arg ListAcademicYea
 			&i.StartDate,
 			&i.EndDate,
 			&i.IsActive,
+			&i.IsLocked,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -153,7 +197,7 @@ func (q *Queries) ListAcademicYearsPage(ctx context.Context, arg ListAcademicYea
 
 const updateAcademicYear = `-- name: UpdateAcademicYear :exec
 UPDATE academic_years
-SET year_label = $3, start_date = $4, end_date = $5, is_active = $6, updated_at = NOW()
+SET year_label = $3, start_date = $4, end_date = $5, is_active = $6, is_locked = $7, updated_at = NOW()
 WHERE id = $1 AND school_id = $2 AND deleted_at IS NULL
 `
 
@@ -164,6 +208,7 @@ type UpdateAcademicYearParams struct {
 	StartDate time.Time
 	EndDate   time.Time
 	IsActive  bool
+	IsLocked  bool
 }
 
 func (q *Queries) UpdateAcademicYear(ctx context.Context, arg UpdateAcademicYearParams) error {
@@ -174,19 +219,21 @@ func (q *Queries) UpdateAcademicYear(ctx context.Context, arg UpdateAcademicYear
 		arg.StartDate,
 		arg.EndDate,
 		arg.IsActive,
+		arg.IsLocked,
 	)
 	return err
 }
 
 const upsertAcademicYear = `-- name: UpsertAcademicYear :one
-INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO academic_years (school_id, year_label, start_date, end_date, is_active, is_locked)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (school_id, year_label) DO UPDATE SET
   start_date = EXCLUDED.start_date,
   end_date = EXCLUDED.end_date,
   is_active = EXCLUDED.is_active,
+  is_locked = EXCLUDED.is_locked,
   updated_at = NOW()
-RETURNING id, school_id, year_label, start_date, end_date, is_active, created_at, updated_at
+RETURNING id, school_id, year_label, start_date, end_date, is_active, is_locked, created_at, updated_at
 `
 
 type UpsertAcademicYearParams struct {
@@ -195,6 +242,7 @@ type UpsertAcademicYearParams struct {
 	StartDate time.Time
 	EndDate   time.Time
 	IsActive  bool
+	IsLocked  bool
 }
 
 type UpsertAcademicYearRow struct {
@@ -204,6 +252,7 @@ type UpsertAcademicYearRow struct {
 	StartDate time.Time
 	EndDate   time.Time
 	IsActive  bool
+	IsLocked  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -215,6 +264,7 @@ func (q *Queries) UpsertAcademicYear(ctx context.Context, arg UpsertAcademicYear
 		arg.StartDate,
 		arg.EndDate,
 		arg.IsActive,
+		arg.IsLocked,
 	)
 	var i UpsertAcademicYearRow
 	err := row.Scan(
@@ -224,6 +274,7 @@ func (q *Queries) UpsertAcademicYear(ctx context.Context, arg UpsertAcademicYear
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
+		&i.IsLocked,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

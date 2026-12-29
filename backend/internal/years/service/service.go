@@ -34,6 +34,7 @@ type AcademicYearResponse struct {
 	StartDate string    `json:"start_date"`
 	EndDate   string    `json:"end_date"`
 	IsActive  bool      `json:"is_active"`
+	IsLocked  bool      `json:"is_locked"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -44,6 +45,7 @@ type AcademicYearInput struct {
 	StartDate string `json:"start_date" validate:"required,datetime=2006-01-02"`
 	EndDate   string `json:"end_date" validate:"required,datetime=2006-01-02"`
 	IsActive  bool   `json:"is_active"`
+	IsLocked  bool   `json:"is_locked"`
 }
 
 // ListAcademicYears returns a page of academic years for a school.
@@ -62,6 +64,7 @@ func (s *Service) ListAcademicYears(ctx context.Context, schoolID uuid.UUID, lim
 			StartDate: y.StartDate.Format("2006-01-02"),
 			EndDate:   y.EndDate.Format("2006-01-02"),
 			IsActive:  y.IsActive,
+			IsLocked:  y.IsLocked,
 			CreatedAt: y.CreatedAt,
 			UpdatedAt: y.UpdatedAt,
 		}
@@ -80,7 +83,7 @@ func (s *Service) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, in
 		return nil, apperr.New(apperr.INVALID_REQUEST, "invalid end_date")
 	}
 
-	year, err := s.store.CreateAcademicYear(ctx, schoolID, input.YearLabel, startDate, endDate, input.IsActive)
+	year, err := s.store.CreateAcademicYear(ctx, schoolID, input.YearLabel, startDate, endDate, input.IsActive, input.IsLocked)
 	if err != nil {
 		return nil, apperr.New(apperr.INTERNAL_ERROR, "create academic year failed")
 	}
@@ -92,13 +95,29 @@ func (s *Service) CreateAcademicYear(ctx context.Context, schoolID uuid.UUID, in
 		StartDate: year.StartDate.Format("2006-01-02"),
 		EndDate:   year.EndDate.Format("2006-01-02"),
 		IsActive:  year.IsActive,
+		IsLocked:  year.IsLocked,
 		CreatedAt: year.CreatedAt,
 		UpdatedAt: year.UpdatedAt,
 	}, nil
 }
 
 // UpdateAcademicYear updates an academic year, scoped to the given school.
+// Returns 412 Precondition Failed if the year is locked.
 func (s *Service) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID, input AcademicYearInput) error {
+	year, err := s.store.GetAcademicYearByID(ctx, yearID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "academic year not found")
+		}
+		return apperr.New(apperr.INTERNAL_ERROR, "update academic year failed")
+	}
+	if year.SchoolID != schoolID {
+		return apperr.New(apperr.FORBIDDEN, "academic year does not belong to this school")
+	}
+	if year.IsLocked {
+		return apperr.New(apperr.PRECONDITION_FAILED, "this academic period is locked and cannot be modified")
+	}
+
 	startDate, err := time.Parse("2006-01-02", input.StartDate)
 	if err != nil {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid start_date")
@@ -108,11 +127,77 @@ func (s *Service) UpdateAcademicYear(ctx context.Context, yearID, schoolID uuid.
 		return apperr.New(apperr.INVALID_REQUEST, "invalid end_date")
 	}
 
-	if err := s.store.UpdateAcademicYear(ctx, yearID, schoolID, input.YearLabel, startDate, endDate, input.IsActive); err != nil {
+	if err := s.store.UpdateAcademicYear(ctx, yearID, schoolID, input.YearLabel, startDate, endDate, input.IsActive, input.IsLocked); err != nil {
 		if err == sql.ErrNoRows {
 			return apperr.New(apperr.NOT_FOUND, "academic year not found")
 		}
 		return apperr.New(apperr.INTERNAL_ERROR, "update academic year failed")
+	}
+	return nil
+}
+
+// GetActiveAcademicYear returns the single active academic year for a school.
+func (s *Service) GetActiveAcademicYear(ctx context.Context, schoolID uuid.UUID) (*AcademicYearResponse, error) {
+	year, err := s.store.GetActiveAcademicYear(ctx, schoolID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, apperr.New(apperr.NOT_FOUND, "no active academic year found")
+		}
+		return nil, apperr.New(apperr.INTERNAL_ERROR, "get active academic year failed")
+	}
+	return &AcademicYearResponse{
+		ID:        year.ID.String(),
+		SchoolID:  year.SchoolID.String(),
+		YearLabel: year.YearLabel,
+		StartDate: year.StartDate.Format("2006-01-02"),
+		EndDate:   year.EndDate.Format("2006-01-02"),
+		IsActive:  year.IsActive,
+		IsLocked:  year.IsLocked,
+		CreatedAt: year.CreatedAt,
+		UpdatedAt: year.UpdatedAt,
+	}, nil
+}
+
+// LockAcademicYear locks an academic year, making it read-only.
+func (s *Service) LockAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID) error {
+	year, err := s.store.GetAcademicYearByID(ctx, yearID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "academic year not found")
+		}
+		return apperr.New(apperr.INTERNAL_ERROR, "lock academic year failed")
+	}
+	if year.SchoolID != schoolID {
+		return apperr.New(apperr.FORBIDDEN, "academic year does not belong to this school")
+	}
+	if year.IsLocked {
+		return apperr.New(apperr.PRECONDITION_FAILED, "academic year is already locked")
+	}
+
+	if err := s.store.UpdateAcademicYear(ctx, yearID, schoolID, year.YearLabel, year.StartDate, year.EndDate, year.IsActive, true); err != nil {
+		return apperr.New(apperr.INTERNAL_ERROR, "lock academic year failed")
+	}
+	return nil
+}
+
+// UnlockAcademicYear unlocks an academic year, allowing modifications again.
+func (s *Service) UnlockAcademicYear(ctx context.Context, yearID, schoolID uuid.UUID) error {
+	year, err := s.store.GetAcademicYearByID(ctx, yearID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return apperr.New(apperr.NOT_FOUND, "academic year not found")
+		}
+		return apperr.New(apperr.INTERNAL_ERROR, "unlock academic year failed")
+	}
+	if year.SchoolID != schoolID {
+		return apperr.New(apperr.FORBIDDEN, "academic year does not belong to this school")
+	}
+	if !year.IsLocked {
+		return apperr.New(apperr.PRECONDITION_FAILED, "academic year is not locked")
+	}
+
+	if err := s.store.UpdateAcademicYear(ctx, yearID, schoolID, year.YearLabel, year.StartDate, year.EndDate, year.IsActive, false); err != nil {
+		return apperr.New(apperr.INTERNAL_ERROR, "unlock academic year failed")
 	}
 	return nil
 }
@@ -138,7 +223,7 @@ func (s *Service) EnsureDefaultAcademicYear(ctx context.Context, tx *sql.Tx, sch
 		store = s.store.WithTx(tx)
 	}
 
-	academicYear, err := store.UpsertAcademicYear(ctx, schoolID, yearLabel, startDate, endDate, true)
+	academicYear, err := store.UpsertAcademicYear(ctx, schoolID, yearLabel, startDate, endDate, true, false)
 	if err != nil {
 		return uuid.Nil, err
 	}

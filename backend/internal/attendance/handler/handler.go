@@ -210,8 +210,12 @@ func (h *Handler) RecordAttendance(c fiber.Ctx) error {
 	if err != nil {
 		return apperr.New(apperr.INVALID_REQUEST, "invalid class_id")
 	}
+	termID, err := uuid.Parse(req.TermID)
+	if err != nil {
+		return apperr.New(apperr.INVALID_REQUEST, "invalid term_id")
+	}
 
-	resp, err := h.svc.RecordAttendance(c.Context(), schoolID, studentID, classID, uuid.Nil, teacherID, req.AttendanceDate, req.Status)
+	resp, err := h.svc.RecordAttendance(c.Context(), schoolID, studentID, classID, uuid.Nil, termID, teacherID, req.AttendanceDate, req.Status)
 	if err != nil {
 		return err
 	}

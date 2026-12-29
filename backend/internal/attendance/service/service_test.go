@@ -23,32 +23,32 @@ type mockStore struct {
 	mock.Mock
 }
 
-func (m *mockStore) ListAttendance(ctx context.Context, schoolID uuid.UUID, classID, studentID, academicYearID *uuid.UUID, attendanceDate, startDate, endDate *string, limit, offset int32) ([]storegen.AttendanceRecord, error) {
+func (m *mockStore) ListAttendance(ctx context.Context, schoolID uuid.UUID, classID, studentID, academicYearID *uuid.UUID, attendanceDate, startDate, endDate *string, limit, offset int32) ([]storegen.ListAttendanceRow, error) {
 	args := m.Called(ctx, schoolID, classID, studentID, academicYearID, attendanceDate, startDate, endDate, limit, offset)
-	return args.Get(0).([]storegen.AttendanceRecord), args.Error(1)
+	return args.Get(0).([]storegen.ListAttendanceRow), args.Error(1)
 }
 
-func (m *mockStore) GetAttendanceByDate(ctx context.Context, schoolID uuid.UUID, attendanceDate string) ([]storegen.AttendanceRecord, error) {
+func (m *mockStore) GetAttendanceByDate(ctx context.Context, schoolID uuid.UUID, attendanceDate string) ([]storegen.GetAttendanceByDateRow, error) {
 	args := m.Called(ctx, schoolID, attendanceDate)
-	return args.Get(0).([]storegen.AttendanceRecord), args.Error(1)
+	return args.Get(0).([]storegen.GetAttendanceByDateRow), args.Error(1)
 }
 
-func (m *mockStore) GetAttendanceByStudent(ctx context.Context, schoolID, studentID uuid.UUID, startDate, endDate *string) ([]storegen.AttendanceRecord, error) {
+func (m *mockStore) GetAttendanceByStudent(ctx context.Context, schoolID, studentID uuid.UUID, startDate, endDate *string) ([]storegen.GetAttendanceByStudentRow, error) {
 	args := m.Called(ctx, schoolID, studentID, startDate, endDate)
-	return args.Get(0).([]storegen.AttendanceRecord), args.Error(1)
+	return args.Get(0).([]storegen.GetAttendanceByStudentRow), args.Error(1)
 }
 
-func (m *mockStore) GetAttendanceByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.AttendanceRecord, error) {
+func (m *mockStore) GetAttendanceByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.GetAttendanceByIDRow, error) {
 	args := m.Called(ctx, id, schoolID)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*storegen.AttendanceRecord), args.Error(1)
+	return args.Get(0).(*storegen.GetAttendanceByIDRow), args.Error(1)
 }
 
-func (m *mockStore) CreateAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.AttendanceRecord, error) {
-	args := m.Called(ctx, schoolID, studentID, classID, academicYearID, recordedByTeacherID, attendanceDate, status)
-	return args.Get(0).(*storegen.AttendanceRecord), args.Error(1)
+func (m *mockStore) CreateAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.CreateAttendanceRow, error) {
+	args := m.Called(ctx, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID, attendanceDate, status)
+	return args.Get(0).(*storegen.CreateAttendanceRow), args.Error(1)
 }
 
 func (m *mockStore) UpdateAttendance(ctx context.Context, id, schoolID uuid.UUID, status string) error {
@@ -56,9 +56,9 @@ func (m *mockStore) UpdateAttendance(ctx context.Context, id, schoolID uuid.UUID
 	return args.Error(0)
 }
 
-func (m *mockStore) UpsertAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.AttendanceRecord, error) {
-	args := m.Called(ctx, schoolID, studentID, classID, academicYearID, recordedByTeacherID, attendanceDate, status)
-	return args.Get(0).(*storegen.AttendanceRecord), args.Error(1)
+func (m *mockStore) UpsertAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.UpsertAttendanceRow, error) {
+	args := m.Called(ctx, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID, attendanceDate, status)
+	return args.Get(0).(*storegen.UpsertAttendanceRow), args.Error(1)
 }
 
 func (m *mockStore) CheckTeacherAssignedToClass(ctx context.Context, teacherID, classID, schoolID uuid.UUID) (bool, error) {
@@ -93,8 +93,9 @@ var (
 	testClassID        = uuid.MustParse("22222222-2222-2222-2222-222222222222")
 	testStudentID      = uuid.MustParse("33333333-3333-3333-3333-333333333333")
 	testAcademicYearID = uuid.MustParse("44444444-4444-4444-4444-444444444444")
-	testTeacherID      = uuid.MustParse("55555555-5555-5555-5555-555555555555")
-	testAttendanceID   = uuid.MustParse("66666666-6666-6666-6666-666666666666")
+	testTermID         = uuid.MustParse("55555555-5555-5555-5555-555555555555")
+	testTeacherID      = uuid.MustParse("66666666-6666-6666-6666-666666666666")
+	testAttendanceID   = uuid.MustParse("77777777-7777-7777-7777-777777777777")
 )
 
 func TestRecordAttendance(t *testing.T) {
@@ -104,24 +105,26 @@ func TestRecordAttendance(t *testing.T) {
 		ctx := context.Background()
 
 		ms.On("CheckTeacherAssignedToClass", mock.Anything, testTeacherID, testClassID, testSchoolID).Return(true, nil)
-		ms.On("UpsertAttendance", mock.Anything, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "2024-01-15", "present").Return(&storegen.AttendanceRecord{
-			ID:                 testAttendanceID,
-			SchoolID:           testSchoolID,
-			StudentID:          testStudentID,
-			ClassID:            testClassID,
-			AcademicYearID:     testAcademicYearID,
-			AttendanceDate:     time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
-			Status:             "present",
-			RecordedByTeacherID: testTeacherID,
-			RecordedAt:         time.Now(),
-			UpdatedAt:          time.Now(),
+		ms.On("UpsertAttendance", mock.Anything, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "2024-01-15", "present").Return(&storegen.UpsertAttendanceRow{
+			ID:                   testAttendanceID,
+			SchoolID:             testSchoolID,
+			StudentID:            testStudentID,
+			ClassID:              testClassID,
+			AcademicYearID:       testAcademicYearID,
+			TermID:               testTermID,
+			AttendanceDate:       time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
+			Status:               "present",
+			RecordedByTeacherID:  testTeacherID,
+			RecordedAt:           time.Now(),
+			UpdatedAt:            time.Now(),
 		}, nil)
 
-		resp, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "2024-01-15", "present")
+		resp, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "2024-01-15", "present")
 
 		require.NoError(t, err)
 		assert.Equal(t, "present", resp.Status)
 		assert.Equal(t, "2024-01-15", resp.AttendanceDate)
+		assert.Equal(t, testTermID.String(), resp.TermID)
 	})
 
 	t.Run("rejects when teacher is not assigned to class", func(t *testing.T) {
@@ -131,7 +134,7 @@ func TestRecordAttendance(t *testing.T) {
 
 		ms.On("CheckTeacherAssignedToClass", mock.Anything, testTeacherID, testClassID, testSchoolID).Return(false, nil)
 
-		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "2024-01-15", "present")
+		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "2024-01-15", "present")
 		require.Error(t, err)
 		assert.True(t, apperr.IsCode(err, apperr.FORBIDDEN))
 		assert.Contains(t, err.Error(), "not assigned to this class")
@@ -142,7 +145,7 @@ func TestRecordAttendance(t *testing.T) {
 		svc := newTestService(ms)
 		ctx := context.Background()
 
-		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "2024-01-15", "latee")
+		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "2024-01-15", "latee")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "one of")
 	})
@@ -153,7 +156,7 @@ func TestRecordAttendance(t *testing.T) {
 		ctx := context.Background()
 
 		futureDate := time.Now().AddDate(0, 0, 1).Format("2006-01-02")
-		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, futureDate, "present")
+		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, futureDate, "present")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "cannot be in the future")
 	})
@@ -163,7 +166,7 @@ func TestRecordAttendance(t *testing.T) {
 		svc := newTestService(ms)
 		ctx := context.Background()
 
-		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "not-a-date", "present")
+		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "not-a-date", "present")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "attendance_date")
 	})
@@ -172,25 +175,29 @@ func TestRecordAttendance(t *testing.T) {
 		ms := &mockStore{}
 		svc := newTestService(ms)
 		ctx := context.Background()
-		today := time.Now().Format("2006-01-02")
 
 		ms.On("CheckTeacherAssignedToClass", mock.Anything, testTeacherID, testClassID, testSchoolID).Return(true, nil)
-		ms.On("UpsertAttendance", mock.Anything, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, today, "absent").Return(&storegen.AttendanceRecord{
-			ID:                 testAttendanceID,
-			SchoolID:           testSchoolID,
-			StudentID:          testStudentID,
-			ClassID:            testClassID,
-			AcademicYearID:     testAcademicYearID,
-			AttendanceDate:     time.Now().Truncate(24 * time.Hour),
-			Status:             "absent",
-			RecordedByTeacherID: testTeacherID,
-			RecordedAt:         time.Now(),
-			UpdatedAt:          time.Now(),
+		ms.On("UpsertAttendance", mock.Anything, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, mock.Anything, "absent").Return(&storegen.UpsertAttendanceRow{
+			ID:                   testAttendanceID,
+			SchoolID:             testSchoolID,
+			StudentID:            testStudentID,
+			ClassID:              testClassID,
+			AcademicYearID:       testAcademicYearID,
+			TermID:               testTermID,
+			AttendanceDate:       time.Now().Truncate(24 * time.Hour),
+			Status:               "absent",
+			RecordedByTeacherID:  testTeacherID,
+			RecordedAt:           time.Now(),
+			UpdatedAt:            time.Now(),
 		}, nil)
 
-		resp, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "", "absent")
+		resp, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "", "absent")
 		require.NoError(t, err)
-		assert.Equal(t, today, resp.AttendanceDate)
+		// Date may differ by a day if run near midnight; accept today or yesterday.
+		parsed, err := time.Parse("2006-01-02", resp.AttendanceDate)
+		require.NoError(t, err)
+		now := time.Now().Truncate(24 * time.Hour)
+		assert.True(t, parsed.Equal(now) || parsed.Equal(now.AddDate(0, 0, -1)), "attendance date %s not today or yesterday", resp.AttendanceDate)
 	})
 
 	t.Run("upserts on duplicate student + date", func(t *testing.T) {
@@ -199,37 +206,39 @@ func TestRecordAttendance(t *testing.T) {
 		ctx := context.Background()
 
 		ms.On("CheckTeacherAssignedToClass", mock.Anything, testTeacherID, testClassID, testSchoolID).Return(true, nil)
-		ms.On("UpsertAttendance", mock.Anything, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "2024-01-15", "present").Return(&storegen.AttendanceRecord{
-			ID:                 testAttendanceID,
-			SchoolID:           testSchoolID,
-			StudentID:          testStudentID,
-			ClassID:            testClassID,
-			AcademicYearID:     testAcademicYearID,
-			AttendanceDate:     time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
-			Status:             "present",
-			RecordedByTeacherID: testTeacherID,
-			RecordedAt:         time.Now(),
-			UpdatedAt:          time.Now(),
+		ms.On("UpsertAttendance", mock.Anything, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "2024-01-15", "present").Return(&storegen.UpsertAttendanceRow{
+			ID:                   testAttendanceID,
+			SchoolID:             testSchoolID,
+			StudentID:            testStudentID,
+			ClassID:              testClassID,
+			AcademicYearID:       testAcademicYearID,
+			TermID:               testTermID,
+			AttendanceDate:       time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
+			Status:               "present",
+			RecordedByTeacherID:  testTeacherID,
+			RecordedAt:           time.Now(),
+			UpdatedAt:            time.Now(),
 		}, nil)
-		ms.On("UpsertAttendance", mock.Anything, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "2024-01-15", "absent").Return(&storegen.AttendanceRecord{
-			ID:                 testAttendanceID,
-			SchoolID:           testSchoolID,
-			StudentID:          testStudentID,
-			ClassID:            testClassID,
-			AcademicYearID:     testAcademicYearID,
-			AttendanceDate:     time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
-			Status:             "absent",
-			RecordedByTeacherID: testTeacherID,
-			RecordedAt:         time.Now(),
-			UpdatedAt:          time.Now(),
+		ms.On("UpsertAttendance", mock.Anything, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "2024-01-15", "absent").Return(&storegen.UpsertAttendanceRow{
+			ID:                   testAttendanceID,
+			SchoolID:             testSchoolID,
+			StudentID:            testStudentID,
+			ClassID:              testClassID,
+			AcademicYearID:       testAcademicYearID,
+			TermID:               testTermID,
+			AttendanceDate:       time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
+			Status:               "absent",
+			RecordedByTeacherID:  testTeacherID,
+			RecordedAt:           time.Now(),
+			UpdatedAt:            time.Now(),
 		}, nil)
 
 		// First record
-		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "2024-01-15", "present")
+		_, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "2024-01-15", "present")
 		require.NoError(t, err)
 
 		// Re-record (upsert)
-		resp, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTeacherID, "2024-01-15", "absent")
+		resp, err := svc.RecordAttendance(ctx, testSchoolID, testStudentID, testClassID, testAcademicYearID, testTermID, testTeacherID, "2024-01-15", "absent")
 		require.NoError(t, err)
 		assert.Equal(t, "absent", resp.Status)
 	})
@@ -241,7 +250,7 @@ func TestListAttendance(t *testing.T) {
 		svc := newTestService(ms)
 		ctx := context.Background()
 
-		ms.On("ListAttendance", mock.Anything, testSchoolID, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, int32(10), int32(0)).Return([]storegen.AttendanceRecord{
+		ms.On("ListAttendance", mock.Anything, testSchoolID, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, int32(10), int32(0)).Return([]storegen.ListAttendanceRow{
 			{ID: testAttendanceID, SchoolID: testSchoolID, StudentID: testStudentID, Status: "present"},
 		}, nil)
 
@@ -258,7 +267,7 @@ func TestGetAttendanceByDate(t *testing.T) {
 		svc := newTestService(ms)
 		ctx := context.Background()
 
-		ms.On("GetAttendanceByDate", mock.Anything, testSchoolID, "2024-01-15").Return([]storegen.AttendanceRecord{
+		ms.On("GetAttendanceByDate", mock.Anything, testSchoolID, "2024-01-15").Return([]storegen.GetAttendanceByDateRow{
 			{ID: testAttendanceID, SchoolID: testSchoolID, StudentID: testStudentID, Status: "present"},
 		}, nil)
 
@@ -275,7 +284,7 @@ func TestGetAttendanceByStudent(t *testing.T) {
 		svc := newTestService(ms)
 		ctx := context.Background()
 
-		ms.On("GetAttendanceByStudent", mock.Anything, testSchoolID, testStudentID, mock.Anything, mock.Anything).Return([]storegen.AttendanceRecord{
+		ms.On("GetAttendanceByStudent", mock.Anything, testSchoolID, testStudentID, mock.Anything, mock.Anything).Return([]storegen.GetAttendanceByStudentRow{
 			{ID: testAttendanceID, SchoolID: testSchoolID, StudentID: testStudentID, Status: "absent"},
 		}, nil)
 
@@ -292,7 +301,7 @@ func TestGetAttendance(t *testing.T) {
 		svc := newTestService(ms)
 		ctx := context.Background()
 
-		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.AttendanceRecord{
+		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.GetAttendanceByIDRow{
 			ID:           testAttendanceID,
 			SchoolID:     testSchoolID,
 			Status:       "present",
@@ -322,18 +331,18 @@ func TestUpdateAttendance(t *testing.T) {
 		svc := newTestService(ms)
 		ctx := context.Background()
 
-		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.AttendanceRecord{
-			ID:                 testAttendanceID,
-			SchoolID:           testSchoolID,
-			Status:             "present",
-			RecordedByTeacherID: testTeacherID,
+		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.GetAttendanceByIDRow{
+			ID:                   testAttendanceID,
+			SchoolID:             testSchoolID,
+			Status:               "present",
+			RecordedByTeacherID:  testTeacherID,
 		}, nil).Once()
 		ms.On("UpdateAttendance", mock.Anything, testAttendanceID, testSchoolID, "absent").Return(nil)
-		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.AttendanceRecord{
-			ID:                 testAttendanceID,
-			SchoolID:           testSchoolID,
-			Status:             "absent",
-			RecordedByTeacherID: testTeacherID,
+		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.GetAttendanceByIDRow{
+			ID:                   testAttendanceID,
+			SchoolID:             testSchoolID,
+			Status:               "absent",
+			RecordedByTeacherID:  testTeacherID,
 		}, nil)
 
 		resp, err := svc.UpdateAttendance(ctx, testAttendanceID, testSchoolID, testTeacherID, "absent")
@@ -347,10 +356,10 @@ func TestUpdateAttendance(t *testing.T) {
 		ctx := context.Background()
 		otherTeacher := uuid.MustParse("99999999-9999-9999-9999-999999999999")
 
-		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.AttendanceRecord{
-			ID:                 testAttendanceID,
-			SchoolID:           testSchoolID,
-			RecordedByTeacherID: testTeacherID,
+		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.GetAttendanceByIDRow{
+			ID:                   testAttendanceID,
+			SchoolID:             testSchoolID,
+			RecordedByTeacherID:  testTeacherID,
 		}, nil)
 
 		_, err := svc.UpdateAttendance(ctx, testAttendanceID, testSchoolID, otherTeacher, "absent")
@@ -363,10 +372,10 @@ func TestUpdateAttendance(t *testing.T) {
 		svc := newTestService(ms)
 		ctx := context.Background()
 
-		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.AttendanceRecord{
-			ID:                 testAttendanceID,
-			SchoolID:           testSchoolID,
-			RecordedByTeacherID: testTeacherID,
+		ms.On("GetAttendanceByID", mock.Anything, testAttendanceID, testSchoolID).Return(&storegen.GetAttendanceByIDRow{
+			ID:                   testAttendanceID,
+			SchoolID:             testSchoolID,
+			RecordedByTeacherID:  testTeacherID,
 		}, nil)
 
 		_, err := svc.UpdateAttendance(ctx, testAttendanceID, testSchoolID, testTeacherID, "latee")

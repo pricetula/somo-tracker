@@ -14,9 +14,9 @@ import (
 )
 
 const createAcademicTerm = `-- name: CreateAcademicTerm :one
-INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort_order, created_at
+INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order, is_active, is_locked)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort_order, is_active, is_locked, created_at
 `
 
 type CreateAcademicTermParams struct {
@@ -26,9 +26,24 @@ type CreateAcademicTermParams struct {
 	StartDate      time.Time
 	EndDate        time.Time
 	SortOrder      int32
+	IsActive       bool
+	IsLocked       bool
 }
 
-func (q *Queries) CreateAcademicTerm(ctx context.Context, arg CreateAcademicTermParams) (AcademicTerm, error) {
+type CreateAcademicTermRow struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
+	IsActive       bool
+	IsLocked       bool
+	CreatedAt      time.Time
+}
+
+func (q *Queries) CreateAcademicTerm(ctx context.Context, arg CreateAcademicTermParams) (CreateAcademicTermRow, error) {
 	row := q.db.QueryRowContext(ctx, createAcademicTerm,
 		arg.SchoolID,
 		arg.AcademicYearID,
@@ -36,8 +51,10 @@ func (q *Queries) CreateAcademicTerm(ctx context.Context, arg CreateAcademicTerm
 		arg.StartDate,
 		arg.EndDate,
 		arg.SortOrder,
+		arg.IsActive,
+		arg.IsLocked,
 	)
-	var i AcademicTerm
+	var i CreateAcademicTermRow
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
@@ -46,6 +63,51 @@ func (q *Queries) CreateAcademicTerm(ctx context.Context, arg CreateAcademicTerm
 		&i.StartDate,
 		&i.EndDate,
 		&i.SortOrder,
+		&i.IsActive,
+		&i.IsLocked,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getAcademicTermByID = `-- name: GetAcademicTermByID :one
+SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
+       at.end_date, at.sort_order, at.is_active, at.is_locked, at.created_at
+FROM academic_terms at
+WHERE at.id = $1 AND at.school_id = $2
+`
+
+type GetAcademicTermByIDParams struct {
+	ID       uuid.UUID
+	SchoolID uuid.UUID
+}
+
+type GetAcademicTermByIDRow struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
+	IsActive       bool
+	IsLocked       bool
+	CreatedAt      time.Time
+}
+
+func (q *Queries) GetAcademicTermByID(ctx context.Context, arg GetAcademicTermByIDParams) (GetAcademicTermByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getAcademicTermByID, arg.ID, arg.SchoolID)
+	var i GetAcademicTermByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.AcademicYearID,
+		&i.TermName,
+		&i.StartDate,
+		&i.EndDate,
+		&i.SortOrder,
+		&i.IsActive,
+		&i.IsLocked,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -53,7 +115,7 @@ func (q *Queries) CreateAcademicTerm(ctx context.Context, arg CreateAcademicTerm
 
 const getAcademicYearByID = `-- name: GetAcademicYearByID :one
 SELECT ay.id, ay.school_id, ay.year_label, ay.start_date, ay.end_date,
-       ay.is_active, ay.created_at, ay.updated_at
+       ay.is_active, ay.is_locked, ay.created_at, ay.updated_at
 FROM academic_years ay
 WHERE ay.id = $1 AND ay.deleted_at IS NULL
 `
@@ -65,6 +127,7 @@ type GetAcademicYearByIDRow struct {
 	StartDate time.Time
 	EndDate   time.Time
 	IsActive  bool
+	IsLocked  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -79,15 +142,59 @@ func (q *Queries) GetAcademicYearByID(ctx context.Context, id uuid.UUID) (GetAca
 		&i.StartDate,
 		&i.EndDate,
 		&i.IsActive,
+		&i.IsLocked,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
 }
 
+const getActiveAcademicTerm = `-- name: GetActiveAcademicTerm :one
+SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
+       at.end_date, at.sort_order, at.is_active, at.is_locked, at.created_at
+FROM academic_terms at
+WHERE at.school_id = $1 AND at.academic_year_id = $2 AND at.is_active = TRUE
+`
+
+type GetActiveAcademicTermParams struct {
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+}
+
+type GetActiveAcademicTermRow struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
+	IsActive       bool
+	IsLocked       bool
+	CreatedAt      time.Time
+}
+
+func (q *Queries) GetActiveAcademicTerm(ctx context.Context, arg GetActiveAcademicTermParams) (GetActiveAcademicTermRow, error) {
+	row := q.db.QueryRowContext(ctx, getActiveAcademicTerm, arg.SchoolID, arg.AcademicYearID)
+	var i GetActiveAcademicTermRow
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolID,
+		&i.AcademicYearID,
+		&i.TermName,
+		&i.StartDate,
+		&i.EndDate,
+		&i.SortOrder,
+		&i.IsActive,
+		&i.IsLocked,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listAcademicTerms = `-- name: ListAcademicTerms :many
 SELECT at.id, at.school_id, at.academic_year_id, at.term_name, at.start_date,
-       at.end_date, at.sort_order, at.created_at
+       at.end_date, at.sort_order, at.is_active, at.is_locked, at.created_at
 FROM academic_terms at
 WHERE at.school_id = $1 AND at.academic_year_id = $2
 ORDER BY at.sort_order
@@ -101,7 +208,20 @@ type ListAcademicTermsParams struct {
 	Offset         int32
 }
 
-func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsParams) ([]AcademicTerm, error) {
+type ListAcademicTermsRow struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
+	IsActive       bool
+	IsLocked       bool
+	CreatedAt      time.Time
+}
+
+func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsParams) ([]ListAcademicTermsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAcademicTerms,
 		arg.SchoolID,
 		arg.AcademicYearID,
@@ -112,9 +232,9 @@ func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsPa
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AcademicTerm
+	var items []ListAcademicTermsRow
 	for rows.Next() {
-		var i AcademicTerm
+		var i ListAcademicTermsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.SchoolID,
@@ -123,6 +243,8 @@ func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsPa
 			&i.StartDate,
 			&i.EndDate,
 			&i.SortOrder,
+			&i.IsActive,
+			&i.IsLocked,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -140,7 +262,7 @@ func (q *Queries) ListAcademicTerms(ctx context.Context, arg ListAcademicTermsPa
 
 const updateAcademicTerm = `-- name: UpdateAcademicTerm :execresult
 UPDATE academic_terms
-SET term_name = $4, start_date = $5, end_date = $6, sort_order = $7
+SET term_name = $4, start_date = $5, end_date = $6, sort_order = $7, is_active = $8, is_locked = $9
 WHERE id = $1 AND school_id = $2 AND academic_year_id = $3
 `
 
@@ -152,6 +274,8 @@ type UpdateAcademicTermParams struct {
 	StartDate      time.Time
 	EndDate        time.Time
 	SortOrder      int32
+	IsActive       bool
+	IsLocked       bool
 }
 
 func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTermParams) (sql.Result, error) {
@@ -163,17 +287,22 @@ func (q *Queries) UpdateAcademicTerm(ctx context.Context, arg UpdateAcademicTerm
 		arg.StartDate,
 		arg.EndDate,
 		arg.SortOrder,
+		arg.IsActive,
+		arg.IsLocked,
 	)
 }
 
 const upsertAcademicTerm = `-- name: UpsertAcademicTerm :one
-INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO academic_terms (school_id, academic_year_id, term_name, start_date, end_date, sort_order, is_active, is_locked)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (school_id, academic_year_id, sort_order) DO UPDATE SET
   term_name = EXCLUDED.term_name,
   start_date = EXCLUDED.start_date,
-  end_date = EXCLUDED.end_date
-RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort_order, created_at
+  end_date = EXCLUDED.end_date,
+  is_active = EXCLUDED.is_active,
+  is_locked = EXCLUDED.is_locked,
+  updated_at = NOW()
+RETURNING id, school_id, academic_year_id, term_name, start_date, end_date, sort_order, is_active, is_locked, created_at
 `
 
 type UpsertAcademicTermParams struct {
@@ -183,9 +312,24 @@ type UpsertAcademicTermParams struct {
 	StartDate      time.Time
 	EndDate        time.Time
 	SortOrder      int32
+	IsActive       bool
+	IsLocked       bool
 }
 
-func (q *Queries) UpsertAcademicTerm(ctx context.Context, arg UpsertAcademicTermParams) (AcademicTerm, error) {
+type UpsertAcademicTermRow struct {
+	ID             uuid.UUID
+	SchoolID       uuid.UUID
+	AcademicYearID uuid.UUID
+	TermName       string
+	StartDate      time.Time
+	EndDate        time.Time
+	SortOrder      int32
+	IsActive       bool
+	IsLocked       bool
+	CreatedAt      time.Time
+}
+
+func (q *Queries) UpsertAcademicTerm(ctx context.Context, arg UpsertAcademicTermParams) (UpsertAcademicTermRow, error) {
 	row := q.db.QueryRowContext(ctx, upsertAcademicTerm,
 		arg.SchoolID,
 		arg.AcademicYearID,
@@ -193,8 +337,10 @@ func (q *Queries) UpsertAcademicTerm(ctx context.Context, arg UpsertAcademicTerm
 		arg.StartDate,
 		arg.EndDate,
 		arg.SortOrder,
+		arg.IsActive,
+		arg.IsLocked,
 	)
-	var i AcademicTerm
+	var i UpsertAcademicTermRow
 	err := row.Scan(
 		&i.ID,
 		&i.SchoolID,
@@ -203,6 +349,8 @@ func (q *Queries) UpsertAcademicTerm(ctx context.Context, arg UpsertAcademicTerm
 		&i.StartDate,
 		&i.EndDate,
 		&i.SortOrder,
+		&i.IsActive,
+		&i.IsLocked,
 		&i.CreatedAt,
 	)
 	return i, err

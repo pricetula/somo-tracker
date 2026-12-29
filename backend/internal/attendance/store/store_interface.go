@@ -8,16 +8,16 @@ import (
 	storegen "somotracker/internal/attendance/store/gen"
 )
 
-// StoreInterface defines the methods the attendance service needs from the store.
+// StoreInterface defines the methods the attendance store needs from the store.
 type StoreInterface interface {
 	// Attendance records
-	ListAttendance(ctx context.Context, schoolID uuid.UUID, classID, studentID, academicYearID *uuid.UUID, attendanceDate, startDate, endDate *string, limit, offset int32) ([]storegen.AttendanceRecord, error)
-	GetAttendanceByDate(ctx context.Context, schoolID uuid.UUID, attendanceDate string) ([]storegen.AttendanceRecord, error)
-	GetAttendanceByStudent(ctx context.Context, schoolID, studentID uuid.UUID, startDate, endDate *string) ([]storegen.AttendanceRecord, error)
-	GetAttendanceByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.AttendanceRecord, error)
-	CreateAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.AttendanceRecord, error)
+	ListAttendance(ctx context.Context, schoolID uuid.UUID, classID, studentID, academicYearID *uuid.UUID, attendanceDate, startDate, endDate *string, limit, offset int32) ([]storegen.ListAttendanceRow, error)
+	GetAttendanceByDate(ctx context.Context, schoolID uuid.UUID, attendanceDate string) ([]storegen.GetAttendanceByDateRow, error)
+	GetAttendanceByStudent(ctx context.Context, schoolID, studentID uuid.UUID, startDate, endDate *string) ([]storegen.GetAttendanceByStudentRow, error)
+	GetAttendanceByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.GetAttendanceByIDRow, error)
+	CreateAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.CreateAttendanceRow, error)
 	UpdateAttendance(ctx context.Context, id, schoolID uuid.UUID, status string) error
-	UpsertAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.AttendanceRecord, error)
+	UpsertAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.UpsertAttendanceRow, error)
 
 	// Teacher assignment
 	CheckTeacherAssignedToClass(ctx context.Context, teacherID, classID, schoolID uuid.UUID) (bool, error)

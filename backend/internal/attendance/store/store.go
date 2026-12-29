@@ -44,7 +44,7 @@ func parseDate(s string) time.Time {
 }
 
 // ListAttendance returns a page of attendance records for a school with optional filters.
-func (s *Store) ListAttendance(ctx context.Context, schoolID uuid.UUID, classID, studentID, academicYearID *uuid.UUID, attendanceDate, startDate, endDate *string, limit, offset int32) ([]storegen.AttendanceRecord, error) {
+func (s *Store) ListAttendance(ctx context.Context, schoolID uuid.UUID, classID, studentID, academicYearID *uuid.UUID, attendanceDate, startDate, endDate *string, limit, offset int32) ([]storegen.ListAttendanceRow, error) {
 	var attDate, start, end time.Time
 	if attendanceDate != nil && *attendanceDate != "" {
 		attDate = parseDate(*attendanceDate)
@@ -70,7 +70,7 @@ func (s *Store) ListAttendance(ctx context.Context, schoolID uuid.UUID, classID,
 }
 
 // GetAttendanceByDate returns all attendance records for a given date in a school.
-func (s *Store) GetAttendanceByDate(ctx context.Context, schoolID uuid.UUID, attendanceDate string) ([]storegen.AttendanceRecord, error) {
+func (s *Store) GetAttendanceByDate(ctx context.Context, schoolID uuid.UUID, attendanceDate string) ([]storegen.GetAttendanceByDateRow, error) {
 	return s.q.GetAttendanceByDate(ctx, storegen.GetAttendanceByDateParams{
 		SchoolID:       schoolID,
 		AttendanceDate: parseDate(attendanceDate),
@@ -78,7 +78,7 @@ func (s *Store) GetAttendanceByDate(ctx context.Context, schoolID uuid.UUID, att
 }
 
 // GetAttendanceByStudent returns attendance history for a student within a date range.
-func (s *Store) GetAttendanceByStudent(ctx context.Context, schoolID, studentID uuid.UUID, startDate, endDate *string) ([]storegen.AttendanceRecord, error) {
+func (s *Store) GetAttendanceByStudent(ctx context.Context, schoolID, studentID uuid.UUID, startDate, endDate *string) ([]storegen.GetAttendanceByStudentRow, error) {
 	var start, end time.Time
 	if startDate != nil && *startDate != "" {
 		start = parseDate(*startDate)
@@ -96,7 +96,7 @@ func (s *Store) GetAttendanceByStudent(ctx context.Context, schoolID, studentID 
 }
 
 // GetAttendanceByID returns a single attendance record by ID within a school.
-func (s *Store) GetAttendanceByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.AttendanceRecord, error) {
+func (s *Store) GetAttendanceByID(ctx context.Context, id, schoolID uuid.UUID) (*storegen.GetAttendanceByIDRow, error) {
 	row, err := s.q.GetAttendanceByID(ctx, storegen.GetAttendanceByIDParams{
 		ID:       id,
 		SchoolID: schoolID,
@@ -108,12 +108,13 @@ func (s *Store) GetAttendanceByID(ctx context.Context, id, schoolID uuid.UUID) (
 }
 
 // CreateAttendance creates a new attendance record.
-func (s *Store) CreateAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.AttendanceRecord, error) {
+func (s *Store) CreateAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.CreateAttendanceRow, error) {
 	row, err := s.q.CreateAttendance(ctx, storegen.CreateAttendanceParams{
 		SchoolID:            schoolID,
 		StudentID:           studentID,
 		ClassID:             classID,
 		AcademicYearID:      academicYearID,
+		TermID:              termID,
 		AttendanceDate:      parseDate(attendanceDate),
 		Status:              status,
 		RecordedByTeacherID: recordedByTeacherID,
@@ -135,12 +136,13 @@ func (s *Store) UpdateAttendance(ctx context.Context, id, schoolID uuid.UUID, st
 
 // UpsertAttendance inserts or updates an attendance record.
 // Uses ON CONFLICT (student_id, attendance_date) to enforce one record per student per day.
-func (s *Store) UpsertAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.AttendanceRecord, error) {
+func (s *Store) UpsertAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID uuid.UUID, attendanceDate string, status string) (*storegen.UpsertAttendanceRow, error) {
 	row, err := s.q.UpsertAttendance(ctx, storegen.UpsertAttendanceParams{
 		SchoolID:            schoolID,
 		StudentID:           studentID,
 		ClassID:             classID,
 		AcademicYearID:      academicYearID,
+		TermID:              termID,
 		AttendanceDate:      parseDate(attendanceDate),
 		Status:              status,
 		RecordedByTeacherID: recordedByTeacherID,

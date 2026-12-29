@@ -33,16 +33,17 @@ func New(s store.StoreInterface, cfg *config.Config, log *logger.Logger) *Servic
 
 // AttendanceResponse represents an attendance record in the API response.
 type AttendanceResponse struct {
-	ID                 string    `json:"id"`
-	SchoolID           string    `json:"school_id"`
-	StudentID          string    `json:"student_id"`
-	ClassID            string    `json:"class_id"`
-	AcademicYearID     string    `json:"academic_year_id"`
-	AttendanceDate     string    `json:"attendance_date"`
-	Status             string    `json:"status"`
-	RecordedByTeacherID string   `json:"recorded_by_teacher_id"`
-	RecordedAt         time.Time `json:"recorded_at"`
-	UpdatedAt          time.Time `json:"updated_at"`
+	ID                   string    `json:"id"`
+	SchoolID             string    `json:"school_id"`
+	StudentID            string    `json:"student_id"`
+	ClassID              string    `json:"class_id"`
+	AcademicYearID       string    `json:"academic_year_id"`
+	TermID               string    `json:"term_id"`
+	AttendanceDate       string    `json:"attendance_date"`
+	Status               string    `json:"status"`
+	RecordedByTeacherID  string    `json:"recorded_by_teacher_id"`
+	RecordedAt           time.Time `json:"recorded_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
 }
 
 // AttendanceListResponse is the response for listing attendance.
@@ -54,10 +55,11 @@ type AttendanceListResponse struct {
 
 // RecordAttendanceRequest is the request body for POST /api/v1/attendance.
 type RecordAttendanceRequest struct {
-	StudentID        string `json:"student_id" validate:"required,uuid"`
-	ClassID          string `json:"class_id" validate:"required,uuid"`
-	AttendanceDate   string `json:"attendance_date,omitempty" validate:"omitempty,datetime=2006-01-02"`
-	Status           string `json:"status" validate:"required,oneof=present absent late excused"`
+	StudentID    string `json:"student_id" validate:"required,uuid"`
+	ClassID      string `json:"class_id" validate:"required,uuid"`
+	TermID       string `json:"term_id" validate:"required,uuid"`
+	AttendanceDate string `json:"attendance_date,omitempty" validate:"omitempty,datetime=2006-01-02"`
+	Status       string `json:"status" validate:"required,oneof=present absent late excused"`
 }
 
 // UpdateAttendanceRequest is the request body for PATCH /api/v1/attendance/:id.
@@ -65,26 +67,124 @@ type UpdateAttendanceRequest struct {
 	Status string `json:"status" validate:"required,oneof=present absent late excused"`
 }
 
-// toAttendanceResponse converts a gen AttendanceRecord to an API response.
-func toAttendanceResponse(r storegen.AttendanceRecord) AttendanceResponse {
-	return AttendanceResponse{
-		ID:                 r.ID.String(),
-		SchoolID:           r.SchoolID.String(),
-		StudentID:          r.StudentID.String(),
-		ClassID:            r.ClassID.String(),
-		AcademicYearID:     r.AcademicYearID.String(),
-		AttendanceDate:     r.AttendanceDate.Format("2006-01-02"),
-		Status:             r.Status,
-		RecordedByTeacherID: r.RecordedByTeacherID.String(),
-		RecordedAt:         r.RecordedAt,
-		UpdatedAt:          r.UpdatedAt,
+// toAttendanceResponse converts any attendance row type to an API response.
+func toAttendanceResponse(r any) AttendanceResponse {
+	switch v := r.(type) {
+	case storegen.ListAttendanceRow:
+		return attendanceResponseFromRow(v)
+	case storegen.GetAttendanceByDateRow:
+		return attendanceResponseFromRow(v)
+	case storegen.GetAttendanceByStudentRow:
+		return attendanceResponseFromRow(v)
+	case storegen.GetAttendanceByIDRow:
+		return attendanceResponseFromRow(v)
+	case storegen.CreateAttendanceRow:
+		return attendanceResponseFromRow(v)
+	case storegen.UpsertAttendanceRow:
+		return attendanceResponseFromRow(v)
+	default:
+		return AttendanceResponse{}
+	}
+}
+
+// attendanceResponseFromRow converts a row with attendance fields to an API response.
+// All sqlc-generated attendance row types share the same field names.
+func attendanceResponseFromRow(r any) AttendanceResponse {
+	// Use reflection-free field access via type switch on concrete types.
+	switch v := r.(type) {
+	case storegen.ListAttendanceRow:
+		return AttendanceResponse{
+			ID:                   v.ID.String(),
+			SchoolID:             v.SchoolID.String(),
+			StudentID:            v.StudentID.String(),
+			ClassID:              v.ClassID.String(),
+			AcademicYearID:       v.AcademicYearID.String(),
+			TermID:               v.TermID.String(),
+			AttendanceDate:       v.AttendanceDate.Format("2006-01-02"),
+			Status:               v.Status,
+			RecordedByTeacherID:  v.RecordedByTeacherID.String(),
+			RecordedAt:           v.RecordedAt,
+			UpdatedAt:            v.UpdatedAt,
+		}
+	case storegen.GetAttendanceByDateRow:
+		return AttendanceResponse{
+			ID:                   v.ID.String(),
+			SchoolID:             v.SchoolID.String(),
+			StudentID:            v.StudentID.String(),
+			ClassID:              v.ClassID.String(),
+			AcademicYearID:       v.AcademicYearID.String(),
+			TermID:               v.TermID.String(),
+			AttendanceDate:       v.AttendanceDate.Format("2006-01-02"),
+			Status:               v.Status,
+			RecordedByTeacherID:  v.RecordedByTeacherID.String(),
+			RecordedAt:           v.RecordedAt,
+			UpdatedAt:            v.UpdatedAt,
+		}
+	case storegen.GetAttendanceByStudentRow:
+		return AttendanceResponse{
+			ID:                   v.ID.String(),
+			SchoolID:             v.SchoolID.String(),
+			StudentID:            v.StudentID.String(),
+			ClassID:              v.ClassID.String(),
+			AcademicYearID:       v.AcademicYearID.String(),
+			TermID:               v.TermID.String(),
+			AttendanceDate:       v.AttendanceDate.Format("2006-01-02"),
+			Status:               v.Status,
+			RecordedByTeacherID:  v.RecordedByTeacherID.String(),
+			RecordedAt:           v.RecordedAt,
+			UpdatedAt:            v.UpdatedAt,
+		}
+	case storegen.GetAttendanceByIDRow:
+		return AttendanceResponse{
+			ID:                   v.ID.String(),
+			SchoolID:             v.SchoolID.String(),
+			StudentID:            v.StudentID.String(),
+			ClassID:              v.ClassID.String(),
+			AcademicYearID:       v.AcademicYearID.String(),
+			TermID:               v.TermID.String(),
+			AttendanceDate:       v.AttendanceDate.Format("2006-01-02"),
+			Status:               v.Status,
+			RecordedByTeacherID:  v.RecordedByTeacherID.String(),
+			RecordedAt:           v.RecordedAt,
+			UpdatedAt:            v.UpdatedAt,
+		}
+	case storegen.CreateAttendanceRow:
+		return AttendanceResponse{
+			ID:                   v.ID.String(),
+			SchoolID:             v.SchoolID.String(),
+			StudentID:            v.StudentID.String(),
+			ClassID:              v.ClassID.String(),
+			AcademicYearID:       v.AcademicYearID.String(),
+			TermID:               v.TermID.String(),
+			AttendanceDate:       v.AttendanceDate.Format("2006-01-02"),
+			Status:               v.Status,
+			RecordedByTeacherID:  v.RecordedByTeacherID.String(),
+			RecordedAt:           v.RecordedAt,
+			UpdatedAt:            v.UpdatedAt,
+		}
+	case storegen.UpsertAttendanceRow:
+		return AttendanceResponse{
+			ID:                   v.ID.String(),
+			SchoolID:             v.SchoolID.String(),
+			StudentID:            v.StudentID.String(),
+			ClassID:              v.ClassID.String(),
+			AcademicYearID:       v.AcademicYearID.String(),
+			TermID:               v.TermID.String(),
+			AttendanceDate:       v.AttendanceDate.Format("2006-01-02"),
+			Status:               v.Status,
+			RecordedByTeacherID:  v.RecordedByTeacherID.String(),
+			RecordedAt:           v.RecordedAt,
+			UpdatedAt:            v.UpdatedAt,
+		}
+	default:
+		return AttendanceResponse{}
 	}
 }
 
 // RecordAttendance records attendance for a student.
 // The teacher must be assigned to the class. One record per student per day
 // (upsert behavior on duplicate).
-func (s *Service) RecordAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, recordedByTeacherID uuid.UUID, attendanceDate, status string) (*AttendanceResponse, error) {
+func (s *Service) RecordAttendance(ctx context.Context, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID uuid.UUID, attendanceDate, status string) (*AttendanceResponse, error) {
 	// Validate status.
 	validStatuses := map[string]bool{"present": true, "absent": true, "late": true, "excused": true}
 	if !validStatuses[status] {
@@ -115,7 +215,7 @@ func (s *Service) RecordAttendance(ctx context.Context, schoolID, studentID, cla
 		return nil, apperr.New(apperr.FORBIDDEN, "teacher is not assigned to this class")
 	}
 
-	row, err := s.store.UpsertAttendance(ctx, schoolID, studentID, classID, academicYearID, recordedByTeacherID, attendanceDate, status)
+	row, err := s.store.UpsertAttendance(ctx, schoolID, studentID, classID, academicYearID, termID, recordedByTeacherID, attendanceDate, status)
 	if err != nil {
 		s.log.Error(ctx, err, "record attendance failed",
 			"school_id", schoolID, "student_id", studentID, "class_id", classID)

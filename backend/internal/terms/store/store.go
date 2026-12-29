@@ -25,7 +25,7 @@ func (s *Store) WithTx(tx *sql.Tx) StoreInterface {
 }
 
 // CreateAcademicTerm creates a new academic term for a school.
-func (s *Store) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) (*storegen.AcademicTerm, error) {
+func (s *Store) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32, isActive, isLocked bool) (*storegen.CreateAcademicTermRow, error) {
 	term, err := s.q.CreateAcademicTerm(ctx, storegen.CreateAcademicTermParams{
 		SchoolID:       schoolID,
 		AcademicYearID: academicYearID,
@@ -33,6 +33,8 @@ func (s *Store) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID
 		StartDate:      startDate,
 		EndDate:        endDate,
 		SortOrder:      sortOrder,
+		IsActive:       isActive,
+		IsLocked:       isLocked,
 	})
 	if err != nil {
 		return nil, err
@@ -41,7 +43,7 @@ func (s *Store) CreateAcademicTerm(ctx context.Context, schoolID, academicYearID
 }
 
 // ListAcademicTerms returns a page of academic terms for a school and year.
-func (s *Store) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID, limit, offset int32) ([]storegen.AcademicTerm, error) {
+func (s *Store) ListAcademicTerms(ctx context.Context, schoolID, academicYearID uuid.UUID, limit, offset int32) ([]storegen.ListAcademicTermsRow, error) {
 	return s.q.ListAcademicTerms(ctx, storegen.ListAcademicTermsParams{
 		SchoolID:       schoolID,
 		AcademicYearID: academicYearID,
@@ -51,7 +53,7 @@ func (s *Store) ListAcademicTerms(ctx context.Context, schoolID, academicYearID 
 }
 
 // UpdateAcademicTerm updates an academic term, scoped to the given school and year.
-func (s *Store) UpdateAcademicTerm(ctx context.Context, termID, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) error {
+func (s *Store) UpdateAcademicTerm(ctx context.Context, termID, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32, isActive, isLocked bool) error {
 	result, err := s.q.UpdateAcademicTerm(ctx, storegen.UpdateAcademicTermParams{
 		ID:             termID,
 		SchoolID:       schoolID,
@@ -60,6 +62,8 @@ func (s *Store) UpdateAcademicTerm(ctx context.Context, termID, schoolID, academ
 		StartDate:      startDate,
 		EndDate:        endDate,
 		SortOrder:      sortOrder,
+		IsActive:       isActive,
+		IsLocked:       isLocked,
 	})
 	if err != nil {
 		return err
@@ -74,6 +78,18 @@ func (s *Store) UpdateAcademicTerm(ctx context.Context, termID, schoolID, academ
 	return nil
 }
 
+// GetActiveAcademicTerm returns the active academic term for a school and year.
+func (s *Store) GetActiveAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID) (*storegen.GetActiveAcademicTermRow, error) {
+	term, err := s.q.GetActiveAcademicTerm(ctx, storegen.GetActiveAcademicTermParams{
+		SchoolID:       schoolID,
+		AcademicYearID: academicYearID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &term, nil
+}
+
 // GetAcademicYearByID returns an academic year by ID, used for ownership checks.
 func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*storegen.GetAcademicYearByIDRow, error) {
 	year, err := s.q.GetAcademicYearByID(ctx, yearID)
@@ -83,10 +99,22 @@ func (s *Store) GetAcademicYearByID(ctx context.Context, yearID uuid.UUID) (*sto
 	return &year, nil
 }
 
+// GetAcademicTermByID returns an academic term by ID, used for ownership checks.
+func (s *Store) GetAcademicTermByID(ctx context.Context, termID, schoolID uuid.UUID) (*storegen.GetAcademicTermByIDRow, error) {
+	term, err := s.q.GetAcademicTermByID(ctx, storegen.GetAcademicTermByIDParams{
+		ID:       termID,
+		SchoolID: schoolID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &term, nil
+}
+
 // UpsertAcademicTerm creates or updates the academic term identified by the
 // school, academic year, and sort order. It is idempotent, so it can be
 // re-run safely.
-func (s *Store) UpsertAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32) (*storegen.AcademicTerm, error) {
+func (s *Store) UpsertAcademicTerm(ctx context.Context, schoolID, academicYearID uuid.UUID, termName string, startDate, endDate time.Time, sortOrder int32, isActive, isLocked bool) (*storegen.UpsertAcademicTermRow, error) {
 	term, err := s.q.UpsertAcademicTerm(ctx, storegen.UpsertAcademicTermParams{
 		SchoolID:       schoolID,
 		AcademicYearID: academicYearID,
@@ -94,6 +122,8 @@ func (s *Store) UpsertAcademicTerm(ctx context.Context, schoolID, academicYearID
 		StartDate:      startDate,
 		EndDate:        endDate,
 		SortOrder:      sortOrder,
+		IsActive:       isActive,
+		IsLocked:       isLocked,
 	})
 	if err != nil {
 		return nil, err

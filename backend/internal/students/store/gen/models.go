@@ -237,6 +237,9 @@ type AcademicTerm struct {
 	EndDate        time.Time
 	SortOrder      int32
 	CreatedAt      time.Time
+	IsActive       bool
+	IsLocked       bool
+	UpdatedAt      time.Time
 }
 
 type AcademicYear struct {
@@ -249,6 +252,7 @@ type AcademicYear struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	DeletedAt sql.NullTime
+	IsLocked  bool
 }
 
 type AccountRecoveryAuditLog struct {
@@ -305,6 +309,7 @@ type AttendanceRecord struct {
 	RecordedByTeacherID uuid.UUID
 	RecordedAt          time.Time
 	UpdatedAt           time.Time
+	TermID              uuid.UUID
 }
 
 type BackupStatus struct {

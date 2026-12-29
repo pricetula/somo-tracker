@@ -26,7 +26,6 @@ export function AuthorizedLayout({
               orientation="vertical"
               className="mr-2 data-vertical:h-4 data-vertical:self-auto"
             />
-            <div>breadcrumb</div>
           </div>
         </header>
         <div className="md:max-w-[calc(100vw-240px)] px-5">{children}</div>

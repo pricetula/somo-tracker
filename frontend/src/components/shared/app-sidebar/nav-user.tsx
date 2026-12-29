@@ -120,7 +120,7 @@ export function NavUser() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={handleLogout}>
+              <DropdownMenuItem onSelect={handleLogout}>
                 <LogOutIcon className="mr-2 size-4" /> Log out
               </DropdownMenuItem>
             </DropdownMenuGroup>

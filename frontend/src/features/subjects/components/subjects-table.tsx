@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table";
 import type { DataTablePage } from "@/components/shared/data-table/types";
 import type { FilterGroup } from "@/components/shared/data-table/types";
@@ -46,19 +45,7 @@ export function SubjectsTable() {
     rowId: string;
     refresh: () => void;
   }) => {
-    return (
-      <>
-        <Button variant="ghost" size="sm" onClick={() => {}}>
-          View
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => {}}>
-          Edit
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => {}}>
-          Toggle Active
-        </Button>
-      </>
-    );
+    return null;
   };
 
   return (

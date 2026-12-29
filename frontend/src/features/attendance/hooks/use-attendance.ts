@@ -1,10 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  listAttendance,
-  recordAttendance,
-  updateAttendance,
-} from "../api/attendance.api";
-import { attendanceKeys } from "../api/attendance.keys";
+import { recordAttendance, updateAttendance } from "../api/attendance.api";
+import { attendanceOptions } from "../api/attendance.queries";
 
 export function useAttendance(params: {
   class_id?: string;
@@ -16,11 +12,7 @@ export function useAttendance(params: {
   limit?: number;
   offset?: number;
 }) {
-  return useQuery({
-    queryKey: [...attendanceKeys.list(), params],
-    queryFn: () => listAttendance(params),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(attendanceOptions().list(params));
 }
 
 export function useRecordAttendance() {
@@ -30,7 +22,9 @@ export function useRecordAttendance() {
     mutationFn: (input: Parameters<typeof recordAttendance>[0]) =>
       recordAttendance(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: attendanceKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: attendanceOptions().list({}).queryKey,
+      });
     },
   });
 }
@@ -47,7 +41,9 @@ export function useUpdateAttendance() {
       input: Parameters<typeof updateAttendance>[1];
     }) => updateAttendance(id, input),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: attendanceKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: attendanceOptions().list({}).queryKey,
+      });
     },
   });
 }

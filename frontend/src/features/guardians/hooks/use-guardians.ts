@@ -2,26 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createGuardian,
   deleteGuardian,
-  getGuardian,
   linkStudentGuardian,
-  listGuardians,
   unlinkStudentGuardian,
   updateGuardian,
 } from "../api/guardians.api";
-import { guardianKeys } from "../api/guardians.keys";
+import { guardianOptions } from "../api/guardians.queries";
 
 export function useGuardians() {
-  return useQuery({
-    queryKey: guardianKeys.list(),
-    queryFn: () =>
-      listGuardians({
-        cursor: null,
-        limit: 20,
-        sorting: [{ id: "full_name", desc: false }],
-        filters: {},
-      }),
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(guardianOptions().list());
 }
 
 export function useCreateGuardian() {
@@ -37,7 +25,9 @@ export function useCreateGuardian() {
       is_emergency_contact?: boolean;
     }) => createGuardian(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: guardianKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: guardianOptions().list().queryKey,
+      });
     },
   });
 }
@@ -56,7 +46,9 @@ export function useUpdateGuardian() {
       is_emergency_contact?: boolean;
     }) => updateGuardian(input.id, input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: guardianKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: guardianOptions().list().queryKey,
+      });
     },
   });
 }
@@ -67,7 +59,9 @@ export function useDeleteGuardian() {
   return useMutation({
     mutationFn: (id: string) => deleteGuardian(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: guardianKeys.list() });
+      queryClient.invalidateQueries({
+        queryKey: guardianOptions().list().queryKey,
+      });
     },
   });
 }
@@ -82,7 +76,9 @@ export function useLinkStudentGuardian() {
       is_primary?: boolean;
     }) => linkStudentGuardian(input),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: guardianKeys.studentGuardians() });
+      queryClient.invalidateQueries({
+        queryKey: guardianOptions().list().queryKey,
+      });
     },
   });
 }
@@ -93,16 +89,13 @@ export function useUnlinkStudentGuardian() {
   return useMutation({
     mutationFn: (id: string) => unlinkStudentGuardian(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: guardianKeys.studentGuardians() });
+      queryClient.invalidateQueries({
+        queryKey: guardianOptions().list().queryKey,
+      });
     },
   });
 }
 
 export function useGuardian(id: string) {
-  return useQuery({
-    queryKey: guardianKeys.detail(id),
-    queryFn: () => getGuardian(id),
-    enabled: !!id,
-    staleTime: 5 * 60 * 1000,
-  });
+  return useQuery(guardianOptions().detail(id));
 }

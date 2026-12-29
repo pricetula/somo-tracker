@@ -5,4 +5,5 @@ export const authKeys = {
   onboard: () => [...authKeys.all, "onboard"] as const,
   session: () => [...authKeys.all, "session"] as const,
   me: () => [...authKeys.all, "me"] as const,
+  logout: () => [...authKeys.all, "logout"] as const,
 };

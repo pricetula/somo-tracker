@@ -30,9 +30,9 @@ export function ModeToggle({ className }: ModeToggleProps = {}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger>
-        <button aria-label="Theme" className={className}>
+        <div aria-label="Theme" className={className}>
           {theme === "dark" ? <MoonIcon className="size-4" /> : <SunIcon className="size-4" />}
-        </button>
+        </div>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuItem onSelect={() => setTheme("light")}>

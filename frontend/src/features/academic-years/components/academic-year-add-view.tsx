@@ -1,13 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Controller, FormProvider, useForm } from "react-hook-form";
+import { useController, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Input } from "@/components/ui/input";
+import {
+  Form,
+  FormControl,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { useCreateAcademicYear } from "@/features/academic-years";
 import { academicYearCreateSchema } from "@/features/academic-years/schemas/academic-year.schema";
 import type { AcademicYearCreateFormValues } from "@/features/academic-years/schemas/academic-year.schema";
@@ -20,6 +26,10 @@ type AcademicYearAddViewProps = {
 
 /**
  * Create academic year form shared by the full-page route and the intercepted dialog.
+ *
+ * Uses react-hook-form + zod for state and validation. Each field is bound
+ * with `useController` so the date picker stays fully controlled by form
+ * state (no duplicated internal date logic).
  */
 export default function AcademicYearAddView({
   exitHref,
@@ -47,13 +57,22 @@ export default function AcademicYearAddView({
     mode: "onChange",
   });
 
+  const yearLabel = useController({
+    control: form.control,
+    name: "year_label",
+  });
+  const startDate = useController({
+    control: form.control,
+    name: "start_date",
+  });
+  const endDate = useController({
+    control: form.control,
+    name: "end_date",
+  });
+
   const handleSubmit = async (values: AcademicYearCreateFormValues) => {
     try {
-      await createAcademicYear.mutateAsync({
-        year_label: values.year_label,
-        start_date: values.start_date,
-        end_date: values.end_date,
-      });
+      await createAcademicYear.mutateAsync(values);
       toast({ title: "Academic year created", description: values.year_label });
       handleExit();
     } catch {
@@ -62,64 +81,52 @@ export default function AcademicYearAddView({
   };
 
   return (
-    <FormProvider {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="year_label">Year label</Label>
-          <Input
-            id="year_label"
-            placeholder="e.g. 2025-2026"
-            {...form.register("year_label")}
-            disabled={createAcademicYear.isPending}
-          />
-          {form.formState.errors.year_label && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.year_label.message}
-            </p>
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        <FormItem>
+          <FormLabel>Year label</FormLabel>
+          <FormControl>
+            <Input
+              id="year_label"
+              placeholder="e.g. 2025-2026"
+              disabled={createAcademicYear.isPending}
+              {...yearLabel.field}
+            />
+          </FormControl>
+          {yearLabel.fieldState.error && (
+            <FormMessage>{yearLabel.fieldState.error.message}</FormMessage>
           )}
-        </div>
+        </FormItem>
 
-        <div className="space-y-2">
-          <Controller
-            control={form.control}
-            name="start_date"
-            render={({ field }) => (
-              <DatePicker
-                label="Start date"
-                required
-                value={field.value ?? null}
-                onChange={field.onChange}
-                disabled={createAcademicYear.isPending}
-              />
-            )}
-          />
-          {form.formState.errors.start_date && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.start_date.message}
-            </p>
+        <FormItem>
+          <FormLabel>Start date</FormLabel>
+          <FormControl>
+            <DatePicker
+              id="start_date"
+              value={startDate.field.value ?? null}
+              onChange={startDate.field.onChange}
+              disabled={createAcademicYear.isPending}
+            />
+          </FormControl>
+          {startDate.fieldState.error && (
+            <FormMessage>{startDate.fieldState.error.message}</FormMessage>
           )}
-        </div>
+        </FormItem>
 
-        <div className="space-y-2">
-          <Controller
-            control={form.control}
-            name="end_date"
-            render={({ field }) => (
-              <DatePicker
-                label="End date"
-                required
-                value={field.value ?? null}
-                onChange={field.onChange}
-                disabled={createAcademicYear.isPending}
-              />
-            )}
-          />
-          {form.formState.errors.end_date && (
-            <p className="text-sm text-destructive">
-              {form.formState.errors.end_date.message}
-            </p>
+        <FormItem>
+          <FormLabel>End date</FormLabel>
+          <FormControl>
+            <DatePicker
+              id="end_date"
+              value={endDate.field.value ?? null}
+              onChange={endDate.field.onChange}
+              disabled={createAcademicYear.isPending}
+            />
+          </FormControl>
+          {endDate.fieldState.error && (
+            <FormMessage>{endDate.fieldState.error.message}</FormMessage>
           )}
-        </div>
+        </FormItem>
 
         {createAcademicYear.error && (
           <p className="text-sm text-destructive">
@@ -144,6 +151,6 @@ export default function AcademicYearAddView({
           </Button>
         </div>
       </form>
-    </FormProvider>
+    </Form>
   );
 }

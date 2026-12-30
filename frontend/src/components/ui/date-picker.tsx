@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Calendar as CalendarIcon } from "lucide-react"
-import { format, parseISO, startOfDay, endOfDay } from "date-fns"
+import { format, parseISO } from "date-fns"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -14,41 +14,34 @@ interface DatePickerProps {
   placeholder?: string
   className?: string
   disabled?: boolean
+  id?: string
   label?: string
   required?: boolean
-  min?: string
-  max?: string
 }
 
+/**
+ * Minimal, fully controlled date picker.
+ *
+ * The selected date is derived entirely from the `value` prop so the picker
+ * stays in sync with form state. `open` is the only local state (UI chrome).
+ */
 export function DatePicker({
   value,
   onChange,
   placeholder = "Pick a date",
   className,
   disabled = false,
+  id,
   label,
   required,
-  min,
-  max,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
-  const [selected, setSelected] = React.useState<Date | undefined>(
-    value ? parseISO(value) : undefined
-  )
-
-  const minDate = min ? parseISO(min) : undefined
-  const maxDate = max ? parseISO(max) : undefined
+  const generatedId = React.useId()
+  const selected = value ? parseISO(value) : undefined
 
   const handleSelect = (date: Date) => {
-    setSelected(date)
     setOpen(false)
     onChange(format(date, "yyyy-MM-dd"))
-  }
-
-  const handleClear = () => {
-    setSelected(undefined)
-    setOpen(false)
-    onChange(null)
   }
 
   return (
@@ -56,7 +49,7 @@ export function DatePicker({
       {label && (
         <label
           className="block text-xs font-medium text-muted-foreground mb-1"
-          htmlFor={`date-picker-${React.useId()}`}
+          htmlFor={id ?? `date-picker-${generatedId}`}
         >
           {label}{required && <span className="text-destructive"> *</span>}
         </label>
@@ -79,7 +72,7 @@ export function DatePicker({
           aria-expanded={open}
         >
           <CalendarIcon className="mr-2 size-3.5" />
-          {selected ? format(selected, "PPP") : <span>Pick a date</span>}
+          {selected ? format(selected, "PPP") : <span>{placeholder}</span>}
         </Button>
       </div>
 
@@ -95,19 +88,7 @@ export function DatePicker({
             selected={selected}
             onSelect={handleSelect}
             showOutsideDays={false}
-            defaultMonth={
-              selected ??
-              (minDate ? startOfDay(minDate) : new Date())
-            }
-            disabled={
-              minDate || maxDate
-                ? (day: Date) => {
-                    if (minDate && day < startOfDay(minDate)) return true
-                    if (maxDate && day > endOfDay(maxDate)) return true
-                    return false
-                  }
-                : undefined
-            }
+            defaultMonth={selected ?? new Date()}
           />
         </div>
       )}

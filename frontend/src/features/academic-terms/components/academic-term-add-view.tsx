@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormProvider, useForm } from "react-hook-form";
+import { Controller, FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { Button } from "@/components/ui/button";
@@ -102,14 +102,18 @@ export default function AcademicTermAddView({
         </div>
 
         <div className="space-y-2">
-          <DatePicker
-            label="Start date"
-            required
-            value={form.getValues("start_date") ?? null}
-            onChange={(value) =>
-              form.setValue("start_date", value ?? "")
-            }
-            disabled={createAcademicTerm.isPending}
+          <Controller
+            control={form.control}
+            name="start_date"
+            render={({ field }) => (
+              <DatePicker
+                label="Start date"
+                required
+                value={field.value ?? null}
+                onChange={field.onChange}
+                disabled={createAcademicTerm.isPending}
+              />
+            )}
           />
           {form.formState.errors.start_date && (
             <p className="text-sm text-destructive">
@@ -119,12 +123,18 @@ export default function AcademicTermAddView({
         </div>
 
         <div className="space-y-2">
-          <DatePicker
-            label="End date"
-            required
-            value={form.getValues("end_date") ?? null}
-            onChange={(value) => form.setValue("end_date", value ?? "")}
-            disabled={createAcademicTerm.isPending}
+          <Controller
+            control={form.control}
+            name="end_date"
+            render={({ field }) => (
+              <DatePicker
+                label="End date"
+                required
+                value={field.value ?? null}
+                onChange={field.onChange}
+                disabled={createAcademicTerm.isPending}
+              />
+            )}
           />
           {form.formState.errors.end_date && (
             <p className="text-sm text-destructive">

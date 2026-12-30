@@ -93,6 +93,8 @@ export default function AcademicYearTermsAddView({
     from: Date | null;
     to: Date | null;
   }>({ from: null, to: null });
+  const [editingNameIndex, setEditingNameIndex] = useState<number | null>(null);
+  const [termNameDraft, setTermNameDraft] = useState("");
 
   const values = form.getValues();
   const startDateValue = values.start_date;
@@ -175,7 +177,28 @@ export default function AcademicYearTermsAddView({
   const removeTerm = useCallback((index: number) => {
     setTerms(terms.filter((_, i) => i !== index));
     setRangeState({ from: null, to: null });
+    if (editingNameIndex === index) {
+      setEditingNameIndex(null);
+      setTermNameDraft("");
+    }
+  }, [terms, editingNameIndex]);
+
+  const startEditingName = useCallback((index: number) => {
+    setTermNameDraft(terms[index].term_name);
+    setEditingNameIndex(index);
   }, [terms]);
+
+  const saveName = useCallback((index: number) => {
+    const trimmed = termNameDraft.trim();
+    if (!trimmed) return;
+    setTerms(
+      terms.map((t, i) =>
+        i === index ? { ...t, term_name: trimmed } : t
+      ),
+    );
+    setEditingNameIndex(null);
+    setTermNameDraft("");
+  }, [termNameDraft, terms]);
 
   const clearRange = useCallback(() => {
     setRangeState({ from: null, to: null });
@@ -464,6 +487,7 @@ export default function AcademicYearTermsAddView({
                     const weeks = Math.ceil(
                       differenceInCalendarDays(end, start) / 7
                     );
+                    const isEditingName = editingNameIndex === index;
                     return (
                       <div
                         key={index}
@@ -476,10 +500,53 @@ export default function AcademicYearTermsAddView({
                           >
                             T{index + 1}
                           </span>
-                          <div>
-                            <span className="text-sm font-medium">
-                              {term.term_name}
-                            </span>
+                          <div className="flex flex-col gap-1">
+                            {isEditingName ? (
+                              <Input
+                                value={termNameDraft}
+                                onChange={(e) =>
+                                  setTermNameDraft(e.target.value)
+                                }
+                                onBlur={() => saveName(index)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    saveName(index);
+                                  }
+                                  if (e.key === "Escape") {
+                                    setEditingNameIndex(null);
+                                    setTermNameDraft("");
+                                  }
+                                }}
+                                className="text-sm w-32"
+                                autoFocus
+                              />
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium">
+                                  {term.term_name}
+                                </span>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => startEditingName(index)}
+                                >
+                                  <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                  </svg>
+                                </Button>
+                              </div>
+                            )}
                             <p className="text-xs text-muted-foreground">
                               {format(start, "MMM d")} –
                               {format(end, "MMM d, yyyy")} ·

@@ -8,7 +8,6 @@ import { format, parseISO, differenceInCalendarDays } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
@@ -88,20 +87,14 @@ export default function AcademicYearTermsEditView({
 
   const form = useForm<{
     year_label: string;
-    start_date: string;
-    end_date: string;
   }>({
     resolver: zodResolver(
       academicYearTermsSchema.pick({
         year_label: true,
-        start_date: true,
-        end_date: true,
       })
     ),
     defaultValues: {
       year_label: year?.year_label ?? "",
-      start_date: year?.start_date ?? "",
-      end_date: year?.end_date ?? "",
     },
     mode: "onChange",
   });
@@ -109,19 +102,9 @@ export default function AcademicYearTermsEditView({
   const [termEdits, setTermEdits] = useState<Map<string, TermDraft>>(
     new Map(terms.map((t) => [t.id ?? "", { ...t }]))
   );
+  const [selected, setSelected] = useState<DateRange | undefined>(undefined);
   const [editingNameId, setEditingNameId] = useState<string | null>(null);
   const [termNameDraft, setTermNameDraft] = useState("");
-
-  const values = form.getValues();
-  const yearStart = parseISO(values.start_date);
-  const yearEnd = parseISO(values.end_date);
-
-  const handleYearDateChange = useCallback(
-    (field: "start_date" | "end_date") => (value: string | null) => {
-      form.setValue(field, value ?? "");
-    },
-    [form]
-  );
 
   const blockedRanges = useMemo(
     () =>
@@ -135,22 +118,6 @@ export default function AcademicYearTermsEditView({
 
   const blockedDays = useMemo(() => {
     const days = new Set<string>();
-    const yStart = year ? new Date(year.start_date) : new Date();
-    const yEnd = year ? new Date(year.end_date) : new Date();
-    let d = new Date(yStart);
-    d.setDate(d.getDate() - 1);
-    while (d < yStart) {
-      days.add(format(d, "yyyy-MM-dd"));
-      d = new Date(d);
-      d.setDate(d.getDate() + 1);
-    }
-    d = new Date(yEnd);
-    d.setDate(d.getDate() + 1);
-    while (d > yEnd) {
-      days.add(format(d, "yyyy-MM-dd"));
-      d = new Date(d);
-      d.setDate(d.getDate() - 1);
-    }
     blockedRanges.forEach(({ start, end }) => {
       let day = new Date(start);
       const endD = new Date(end);
@@ -161,7 +128,7 @@ export default function AcademicYearTermsEditView({
       }
     });
     return days;
-  }, [year, blockedRanges]);
+  }, [blockedRanges]);
 
   const handleRangeSelect = useCallback(
     (selection: DateRange | undefined) => {
@@ -187,6 +154,7 @@ export default function AcademicYearTermsEditView({
         next.set("", newTerm);
         return next;
       });
+      setSelected(undefined);
     },
     [termEdits, blockedDays]
   );
@@ -251,20 +219,18 @@ export default function AcademicYearTermsEditView({
     return null;
   }
 
-  const handleSubmit = async (values: {
-    year_label: string;
-    start_date: string;
-    end_date: string;
-  }) => {
+  const handleSubmit = async (values: { year_label: string }) => {
     try {
+      const termList = Array.from(termEdits.values());
+      const yearStart = termList[0].start_date;
+      const yearEnd = termList[termList.length - 1].end_date;
+
       await updateAcademicYear.mutateAsync({
         id: yearId,
         year_label: values.year_label,
-        start_date: values.start_date,
-        end_date: values.end_date,
+        start_date: yearStart,
+        end_date: yearEnd,
       });
-
-      const termList = Array.from(termEdits.values());
 
       await Promise.all(
         termList.map((term, index) =>
@@ -315,55 +281,19 @@ export default function AcademicYearTermsEditView({
           )}
         </FormItem>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormItem>
-            <FormLabel>Year start date</FormLabel>
-            <FormControl>
-              <DatePicker
-                id="start_date"
-                label="Start date"
-                value={(values.start_date ?? null)}
-                onChange={handleYearDateChange("start_date")}
-                disabled={updateAcademicYear.isPending}
-              />
-            </FormControl>
-            {form.formState.errors.start_date && (
-              <FormMessage>
-                {form.formState.errors.start_date.message}
-              </FormMessage>
-            )}
-          </FormItem>
-
-          <FormItem>
-            <FormLabel>Year end date</FormLabel>
-            <FormControl>
-              <DatePicker
-                id="end_date"
-                label="End date"
-                value={(values.end_date ?? null)}
-                onChange={handleYearDateChange("end_date")}
-                disabled={updateAcademicYear.isPending}
-              />
-            </FormControl>
-            {form.formState.errors.end_date && (
-              <FormMessage>
-                {form.formState.errors.end_date.message}
-              </FormMessage>
-            )}
-          </FormItem>
-        </div>
-
         <Card>
           <CardContent className="p-0">
             <Calendar
               mode="range"
+              defaultMonth={new Date()}
+              selected={selected}
+              onSelect={handleRangeSelect as any}
+              disabled={isDayBlocked}
               captionLayout="dropdown"
               formatters={{
                 formatMonthDropdown: (date) =>
                   date.toLocaleString("default", { month: "long" }),
               }}
-              disabled={isDayBlocked}
-              onSelect={handleRangeSelect as any}
               className="[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
             />
           </CardContent>
@@ -471,16 +401,16 @@ export default function AcademicYearTermsEditView({
               })}
             </div>
           )}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {}}
-          >
-            + Add term
-          </Button>
         </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setSelected(undefined)}
+        >
+          + Add term
+        </Button>
 
         {updateAcademicYear.error && (
           <p className="text-sm text-destructive">

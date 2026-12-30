@@ -4,13 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useCallback, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  format,
-  parseISO,
-  isBefore,
-  isAfter,
-  differenceInCalendarDays,
-} from "date-fns";
+import { format, parseISO, isBefore, isAfter, differenceInCalendarDays } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -113,15 +107,23 @@ export default function AcademicYearTermsEditView({
   const [termEdits, setTermEdits] = useState<Map<string, TermDraft>>(
     new Map(terms.map((t) => [t.id ?? "", { ...t }]))
   );
-  const [month, setMonth] = useState<Date>(
-    year ? parseISO(year.start_date) : new Date()
-  );
-  const [rangeState, setRangeState] = useState<{
-    from: Date | null;
-    to: Date | null;
-  }>({ from: null, to: null });
+  const [selectedRange, setSelectedRange] = useState<{
+    from: Date;
+    to: Date;
+  } | null>(null);
   const [editingNameId, setEditingNameId] = useState<string | null>(null);
   const [termNameDraft, setTermNameDraft] = useState("");
+
+  const values = form.getValues();
+  const yearStart = parseISO(values.start_date);
+  const yearEnd = parseISO(values.end_date);
+
+  const handleYearDateChange = useCallback(
+    (field: "start_date" | "end_date") => (value: string | null) => {
+      form.setValue(field, value ?? "");
+    },
+    [form]
+  );
 
   const blockedRanges = useMemo(
     () =>
@@ -133,65 +135,33 @@ export default function AcademicYearTermsEditView({
     [termEdits]
   );
 
-  const selectedRange = useMemo(
-    () =>
-      rangeState.from && rangeState.to
-        ? { from: rangeState.from, to: rangeState.to }
-        : null,
-    [rangeState.from, rangeState.to]
-  );
-
-  const weeksBetween = useMemo(() => {
-    if (!selectedRange) return 0;
-    return Math.ceil(
-      differenceInCalendarDays(selectedRange.to, selectedRange.from) / 7
-    );
-  }, [selectedRange]);
-
-  const handleYearDateChange = useCallback(
-    (field: "start_date" | "end_date") => (value: string | null) => {
-      form.setValue(field, value ?? "");
-      if (value) {
-        setMonth(parseISO(value));
-      }
-    },
-    [form]
-  );
-
-  const handleDayRangeChange = useCallback(
-    (range: { from: Date | null; to: Date | null } | null) => {
-      setRangeState({
-        from: range?.from ?? null,
-        to: range?.to ?? null,
+  /**
+   * Called automatically when the user picks a range (second click).
+   * Adds the term and resets calendar selection.
+   */
+  const handleRangeConfirm = useCallback(
+    (range: { from: Date; to: Date }) => {
+      const termName = `Term ${Array.from(termEdits.values()).length + 1}`;
+      const newTerm: TermDraft = {
+        term_name: termName,
+        start_date: format(range.from, "yyyy-MM-dd"),
+        end_date: format(range.to, "yyyy-MM-dd"),
+      };
+      setTermEdits((prev) => {
+        const next = new Map(prev);
+        next.set("", newTerm);
+        return next;
       });
+      setSelectedRange(null);
     },
-    []
+    [termEdits],
   );
-
-  const confirmTerm = useCallback(() => {
-    if (!selectedRange) return;
-    const termName = `Term ${Array.from(termEdits.values()).length + 1}`;
-    const newTerm: TermDraft = {
-      term_name: termName,
-      start_date: format(selectedRange.from, "yyyy-MM-dd"),
-      end_date: format(selectedRange.to, "yyyy-MM-dd"),
-    };
-    setTermEdits((prev) => {
-      const next = new Map(prev);
-      next.set("", newTerm);
-      return next;
-    });
-    setRangeState({ from: null, to: null });
-  }, [selectedRange, termEdits]);
 
   const editTermRange = useCallback(
     (termId: string) => {
       const term = termEdits.get(termId);
       if (!term) return;
-      setRangeState({
-        from: parseISO(term.start_date),
-        to: parseISO(term.end_date),
-      });
+      setSelectedRange(null);
       setTermEdits((prev) => {
         const next = new Map(prev);
         next.delete(termId);
@@ -207,7 +177,7 @@ export default function AcademicYearTermsEditView({
       next.delete(termId);
       return next;
     });
-    setRangeState({ from: null, to: null });
+    setSelectedRange(null);
   }, []);
 
   const startEditingName = useCallback((termId: string) => {
@@ -233,23 +203,15 @@ export default function AcademicYearTermsEditView({
     setTermNameDraft("");
   }, [termNameDraft]);
 
-  const clearRange = useCallback(() => {
-    setRangeState({ from: null, to: null });
-  }, []);
+  const canSave =
+    form.formState.isValid &&
+    !updateAcademicYear.isPending &&
+    !updateAcademicTerm.isPending;
 
   // Early return after all hooks
   if (yearLoading || termsLoading || yearError || !year) {
     return null;
   }
-
-  const values = form.getValues();
-  const yearStart = parseISO(values.start_date);
-  const yearEnd = parseISO(values.end_date);
-
-  const canSave =
-    form.formState.isValid &&
-    !updateAcademicYear.isPending &&
-    !updateAcademicTerm.isPending;
 
   const handleSubmit = async (values: {
     year_label: string;
@@ -361,143 +323,15 @@ export default function AcademicYearTermsEditView({
           </FormItem>
         </div>
 
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <Label>Select term range</Label>
-            <p className="text-xs text-muted-foreground">
-              Click a start day, then an end day.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setMonth(
-                  new Date(month.getFullYear(), month.getMonth() - 1, 1)
-                );
-              }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-            </Button>
-            <select
-              value={month.getMonth()}
-              onChange={(e) =>
-                setMonth(
-                  new Date(
-                    month.getFullYear(),
-                    Number(e.target.value),
-                    1
-                  )
-                )}
-              className="border border-input rounded-md px-2 py-1.5 text-xs bg-background"
-            >
-              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((m) => (
-                <option key={m} value={m}>
-                  {[
-                    "Jan",
-                    "Feb",
-                    "Mar",
-                    "Apr",
-                    "May",
-                    "Jun",
-                    "Jul",
-                    "Aug",
-                    "Sep",
-                    "Oct",
-                    "Nov",
-                    "Dec",
-                  ][m]}
-                </option>
-              ))}
-            </select>
-            <select
-              value={month.getFullYear()}
-              onChange={(e) =>
-                setMonth(
-                  new Date(
-                    Number(e.target.value),
-                    month.getMonth(),
-                    1
-                  )
-                )}
-              className="border border-input rounded-md px-2 py-1.5 text-xs bg-background"
-            >
-              {[...Array(11).keys()]
-                .map((i) => new Date().getFullYear() - 5 + i)
-                .map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-            </select>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setMonth(
-                  new Date(month.getFullYear(), month.getMonth() + 1, 1)
-                );
-              }}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </Button>
-          </div>
-        </div>
-
         <div className="rounded-md border border-input p-1">
           <TermCalendar
             yearStart={year.start_date}
             yearEnd={year.end_date}
             blockedRanges={blockedRanges}
-            selectedRange={selectedRange}
-            onRangeChange={handleDayRangeChange}
-            month={month}
-            onMonthChange={setMonth}
+            selected={selectedRange}
+            onRangeConfirm={handleRangeConfirm}
           />
         </div>
-
-        {selectedRange && (
-          <div className="mt-4 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">
-                {format(selectedRange.from, "MMM d")} –
-                {format(selectedRange.to, "MMM d, yyyy")} ·
-                {weeksBetween} week{weeksBetween !== 1 ? "s" : ""}
-              </span>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={clearRange}>
-                  Clear
-                </Button>
-                <Button size="sm" onClick={confirmTerm}>
-                  Confirm Term
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
 
         <div className="mt-6">
           <h2 className="text-sm font-semibold mb-3">Terms</h2>
@@ -607,7 +441,7 @@ export default function AcademicYearTermsEditView({
             variant="outline"
             size="sm"
             onClick={() => {
-              setRangeState({ from: null, to: null });
+              setSelectedRange(null);
             }}
           >
             + Add term

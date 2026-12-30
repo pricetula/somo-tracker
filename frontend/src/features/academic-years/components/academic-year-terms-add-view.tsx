@@ -4,14 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useCallback, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  format,
-  parseISO,
-  isBefore,
-  isAfter,
-  differenceInCalendarDays,
-} from "date-fns";
-import { cn } from "cn";
+import { format, parseISO, differenceInCalendarDays } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -88,11 +81,10 @@ export default function AcademicYearTermsAddView({
   });
 
   const [terms, setTerms] = useState<TermDraft[]>([]);
-  const [month, setMonth] = useState<Date>(new Date());
-  const [rangeState, setRangeState] = useState<{
-    from: Date | null;
-    to: Date | null;
-  }>({ from: null, to: null });
+  const [selectedRange, setSelectedRange] = useState<{
+    from: Date;
+    to: Date;
+  } | null>(null);
   const [editingNameIndex, setEditingNameIndex] = useState<number | null>(null);
   const [termNameDraft, setTermNameDraft] = useState("");
 
@@ -113,62 +105,38 @@ export default function AcademicYearTermsAddView({
     [terms]
   );
 
-  const selectedRange = useMemo(
-    () =>
-      rangeState.from && rangeState.to
-        ? { from: rangeState.from, to: rangeState.to }
-        : null,
-    [rangeState.from, rangeState.to]
-  );
-
-  const weeksBetween = useMemo(() => {
-    if (!selectedRange) return 0;
-    return Math.ceil(
-      differenceInCalendarDays(selectedRange.to, selectedRange.from) / 7
-    );
-  }, [selectedRange]);
-
   const handleYearDateChange = useCallback(
     (field: "start_date" | "end_date") => (value: string | null) => {
       form.setValue(field, value ?? "");
-      if (value) {
-        setMonth(parseISO(value));
-      }
     },
     [form]
   );
 
-  const handleDayRangeChange = useCallback(
-    (range: { from: Date | null; to: Date | null } | null) => {
-      setRangeState({
-        from: range?.from ?? null,
-        to: range?.to ?? null,
-      });
+  /**
+   * Called automatically when the user picks a range (second click).
+   * Adds the term and resets calendar selection.
+   */
+  const handleRangeConfirm = useCallback(
+    (range: { from: Date; to: Date }) => {
+      const termName = `Term ${terms.length + 1}`;
+      setTerms([
+        ...terms,
+        {
+          term_name: termName,
+          start_date: format(range.from, "yyyy-MM-dd"),
+          end_date: format(range.to, "yyyy-MM-dd"),
+        },
+      ]);
+      setSelectedRange(null);
     },
-    []
+    [terms],
   );
-
-  const confirmTerm = useCallback(() => {
-    if (!selectedRange) return;
-    const termName = `Term ${terms.length + 1}`;
-    setTerms([
-      ...terms,
-      {
-        term_name: termName,
-        start_date: format(selectedRange.from, "yyyy-MM-dd"),
-        end_date: format(selectedRange.to, "yyyy-MM-dd"),
-      },
-    ]);
-    setRangeState({ from: null, to: null });
-  }, [selectedRange, terms]);
 
   const editTerm = useCallback(
     (index: number) => {
       const term = terms[index];
-      setRangeState({
-        from: parseISO(term.start_date),
-        to: parseISO(term.end_date),
-      });
+      // Remove the term so its dates become available again,
+      // then the user can pick a new range on the calendar.
       setTerms(terms.filter((_, i) => i !== index));
     },
     [terms]
@@ -176,7 +144,7 @@ export default function AcademicYearTermsAddView({
 
   const removeTerm = useCallback((index: number) => {
     setTerms(terms.filter((_, i) => i !== index));
-    setRangeState({ from: null, to: null });
+    setSelectedRange(null);
     if (editingNameIndex === index) {
       setEditingNameIndex(null);
       setTermNameDraft("");
@@ -199,10 +167,6 @@ export default function AcademicYearTermsAddView({
     setEditingNameIndex(null);
     setTermNameDraft("");
   }, [termNameDraft, terms]);
-
-  const clearRange = useCallback(() => {
-    setRangeState({ from: null, to: null });
-  }, []);
 
   const canSave =
     form.formState.isValid &&
@@ -242,18 +206,6 @@ export default function AcademicYearTermsAddView({
       // Mutation errors are surfaced by the error fields below.
     }
   };
-
-  const isDayDisabled = useCallback(
-    (day: Date) => {
-      if (!yearStart || !yearEnd) return true;
-      if (isBefore(day, yearStart) || isAfter(day, yearEnd)) return true;
-      return blockedRanges.some(
-        (r) =>
-          !isBefore(day, parseISO(r.start)) && !isAfter(day, parseISO(r.end))
-      );
-    },
-    [yearStart, yearEnd, blockedRanges]
-  );
 
   return (
     <Form {...form}>
@@ -326,151 +278,15 @@ export default function AcademicYearTermsAddView({
           </div>
         ) : (
           <>
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <Label>Select term range</Label>
-                <p className="text-xs text-muted-foreground">
-                  Click a start day, then an end day.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setMonth(
-                      new Date(month.getFullYear(), month.getMonth() - 1, 1)
-                    );
-                  }}
-                  disabled={!yearStart || !yearEnd}
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="15 18 9 12 15 6" />
-                  </svg>
-                </Button>
-                <select
-                  value={month.getMonth()}
-                  onChange={(e) =>
-                    setMonth(
-                      new Date(
-                        month.getFullYear(),
-                        Number(e.target.value),
-                        1
-                      )
-                    )}
-                  disabled={!yearStart || !yearEnd}
-                  className="border border-input rounded-md px-2 py-1.5 text-xs bg-background"
-                >
-                  {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((m) => (
-                    <option key={m} value={m}>
-                      {[
-                        "Jan",
-                        "Feb",
-                        "Mar",
-                        "Apr",
-                        "May",
-                        "Jun",
-                        "Jul",
-                        "Aug",
-                        "Sep",
-                        "Oct",
-                        "Nov",
-                        "Dec",
-                      ][m]}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={month.getFullYear()}
-                  onChange={(e) =>
-                    setMonth(
-                      new Date(
-                        Number(e.target.value),
-                        month.getMonth(),
-                        1
-                      )
-                    )}
-                  disabled={!yearStart || !yearEnd}
-                  className="border border-input rounded-md px-2 py-1.5 text-xs bg-background"
-                >
-                  {[...Array(11).keys()]
-                    .map((i) => new Date().getFullYear() - 5 + i)
-                    .map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                </select>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setMonth(
-                      new Date(month.getFullYear(), month.getMonth() + 1, 1)
-                    );
-                  }}
-                  disabled={!yearStart || !yearEnd}
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                </Button>
-              </div>
-            </div>
-
             <div className="rounded-md border border-input p-1">
               <TermCalendar
                 yearStart={startDateValue ?? null}
                 yearEnd={endDateValue ?? null}
                 blockedRanges={blockedRanges}
-                selectedRange={selectedRange}
-                onRangeChange={handleDayRangeChange}
-                month={month}
-                onMonthChange={setMonth}
+                selected={selectedRange}
+                onRangeConfirm={handleRangeConfirm}
               />
             </div>
-
-            {selectedRange && (
-              <div className="mt-4 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">
-                    {format(selectedRange.from, "MMM d")} –
-                    {format(selectedRange.to, "MMM d, yyyy")} ·
-                    {weeksBetween} week{weeksBetween !== 1 ? "s" : ""}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={clearRange}
-                    >
-                      Clear
-                    </Button>
-                    <Button size="sm" onClick={confirmTerm}>
-                      Confirm Term
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
 
             <div className="mt-6">
               <h2 className="text-sm font-semibold mb-3">Confirmed terms</h2>
@@ -575,18 +391,6 @@ export default function AcademicYearTermsAddView({
                   })}
                 </div>
               )}
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setRangeState({ from: null, to: null });
-                }}
-                disabled={!yearStart || !yearEnd}
-              >
-                + Add term
-              </Button>
             </div>
           </>
         )}

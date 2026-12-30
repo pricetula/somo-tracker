@@ -13,10 +13,7 @@ export default function AcademicYearAddOverlayPage() {
       title="Create academic year"
       description="Add a new academic year with its terms."
     >
-      <AcademicYearTermsAddView
-        exitHref="/academic-years"
-        onExit={() => router.back()}
-      />
+      <AcademicYearTermsAddView />
     </OverlayDialog>
   );
 }

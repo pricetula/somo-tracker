@@ -9,7 +9,7 @@ export default function AcademicYearAddPage() {
           Add a new academic year with its terms.
         </p>
       </header>
-      <AcademicYearTermsAddView exitHref="/academic-years" />
+      <AcademicYearTermsAddView />
     </div>
   );
 }

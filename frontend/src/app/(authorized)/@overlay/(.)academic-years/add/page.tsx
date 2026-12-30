@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-import { AcademicYearAddView } from "@/features/academic-years";
+import { AcademicYearTermsAddView } from "@/features/academic-years";
 import { OverlayDialog } from "@/components/shared/overlay/overlay-dialog";
 
 export default function AcademicYearAddOverlayPage() {
@@ -11,9 +11,9 @@ export default function AcademicYearAddOverlayPage() {
   return (
     <OverlayDialog
       title="Create academic year"
-      description="Add a new academic year for your school."
+      description="Add a new academic year with its terms."
     >
-      <AcademicYearAddView
+      <AcademicYearTermsAddView
         exitHref="/academic-years"
         onExit={() => router.back()}
       />

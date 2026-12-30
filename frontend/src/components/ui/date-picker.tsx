@@ -85,8 +85,8 @@ export function DatePicker({
           onClick={(e) => e.stopPropagation()}
         >
           <Calendar
-            selected={selected}
-            onSelect={handleSelect}
+            selected={selected as any}
+            onSelect={handleSelect as any}
             showOutsideDays={false}
             defaultMonth={selected ?? new Date()}
           />

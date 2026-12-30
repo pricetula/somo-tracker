@@ -4,12 +4,15 @@ import { useRouter } from "next/navigation";
 import { useState, useCallback, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format, parseISO, isBefore, isAfter, differenceInCalendarDays } from "date-fns";
+import { format, parseISO, differenceInCalendarDays } from "date-fns";
+import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
+import { Calendar } from "@/components/ui/calendar";
 import {
   Form,
   FormControl,
@@ -26,7 +29,6 @@ import {
   useAcademicTerms,
 } from "@/features/academic-terms/hooks/use-academic-terms";
 import { academicYearTermsSchema } from "@/features/academic-years/schemas/academic-year-terms.schema";
-import { TermCalendar } from "./term-calendar";
 import { useToast } from "@/components/ui/use-toast";
 
 interface TermDraft {
@@ -107,10 +109,6 @@ export default function AcademicYearTermsEditView({
   const [termEdits, setTermEdits] = useState<Map<string, TermDraft>>(
     new Map(terms.map((t) => [t.id ?? "", { ...t }]))
   );
-  const [selectedRange, setSelectedRange] = useState<{
-    from: Date;
-    to: Date;
-  } | null>(null);
   const [editingNameId, setEditingNameId] = useState<string | null>(null);
   const [termNameDraft, setTermNameDraft] = useState("");
 
@@ -135,33 +133,68 @@ export default function AcademicYearTermsEditView({
     [termEdits]
   );
 
-  /**
-   * Called automatically when the user picks a range (second click).
-   * Adds the term and resets calendar selection.
-   */
-  const handleRangeConfirm = useCallback(
-    (range: { from: Date; to: Date }) => {
+  const blockedDays = useMemo(() => {
+    const days = new Set<string>();
+    const yStart = year ? new Date(year.start_date) : new Date();
+    const yEnd = year ? new Date(year.end_date) : new Date();
+    let d = new Date(yStart);
+    d.setDate(d.getDate() - 1);
+    while (d < yStart) {
+      days.add(format(d, "yyyy-MM-dd"));
+      d = new Date(d);
+      d.setDate(d.getDate() + 1);
+    }
+    d = new Date(yEnd);
+    d.setDate(d.getDate() + 1);
+    while (d > yEnd) {
+      days.add(format(d, "yyyy-MM-dd"));
+      d = new Date(d);
+      d.setDate(d.getDate() - 1);
+    }
+    blockedRanges.forEach(({ start, end }) => {
+      let day = new Date(start);
+      const endD = new Date(end);
+      while (day <= endD) {
+        days.add(format(day, "yyyy-MM-dd"));
+        day = new Date(day);
+        day.setDate(day.getDate() + 1);
+      }
+    });
+    return days;
+  }, [year, blockedRanges]);
+
+  const handleRangeSelect = useCallback(
+    (selection: DateRange | undefined) => {
+      if (!selection?.from || !selection.to) return;
+
+      const { from, to } = selection;
+
+      if (
+        blockedDays.has(format(from, "yyyy-MM-dd")) ||
+        blockedDays.has(format(to, "yyyy-MM-dd"))
+      ) {
+        return;
+      }
+
       const termName = `Term ${Array.from(termEdits.values()).length + 1}`;
       const newTerm: TermDraft = {
         term_name: termName,
-        start_date: format(range.from, "yyyy-MM-dd"),
-        end_date: format(range.to, "yyyy-MM-dd"),
+        start_date: format(from, "yyyy-MM-dd"),
+        end_date: format(to, "yyyy-MM-dd"),
       };
       setTermEdits((prev) => {
         const next = new Map(prev);
         next.set("", newTerm);
         return next;
       });
-      setSelectedRange(null);
     },
-    [termEdits],
+    [termEdits, blockedDays]
   );
 
   const editTermRange = useCallback(
     (termId: string) => {
       const term = termEdits.get(termId);
       if (!term) return;
-      setSelectedRange(null);
       setTermEdits((prev) => {
         const next = new Map(prev);
         next.delete(termId);
@@ -177,7 +210,6 @@ export default function AcademicYearTermsEditView({
       next.delete(termId);
       return next;
     });
-    setSelectedRange(null);
   }, []);
 
   const startEditingName = useCallback((termId: string) => {
@@ -208,7 +240,13 @@ export default function AcademicYearTermsEditView({
     !updateAcademicYear.isPending &&
     !updateAcademicTerm.isPending;
 
-  // Early return after all hooks
+  const isDayBlocked = useCallback(
+    (day: Date) => {
+      return blockedDays.has(format(day, "yyyy-MM-dd"));
+    },
+    [blockedDays]
+  );
+
   if (yearLoading || termsLoading || yearError || !year) {
     return null;
   }
@@ -246,14 +284,6 @@ export default function AcademicYearTermsEditView({
     } catch {
       // Errors surfaced by mutation error fields
     }
-  };
-
-  const isDayDisabled = (day: Date) => {
-    if (isBefore(day, yearStart) || isAfter(day, yearEnd)) return true;
-    return blockedRanges.some(
-      (r) =>
-        !isBefore(day, parseISO(r.start)) && !isAfter(day, parseISO(r.end))
-    );
   };
 
   const termList = Array.from(termEdits.values());
@@ -323,15 +353,21 @@ export default function AcademicYearTermsEditView({
           </FormItem>
         </div>
 
-        <div className="rounded-md border border-input p-1">
-          <TermCalendar
-            yearStart={year.start_date}
-            yearEnd={year.end_date}
-            blockedRanges={blockedRanges}
-            selected={selectedRange}
-            onRangeConfirm={handleRangeConfirm}
-          />
-        </div>
+        <Card>
+          <CardContent className="p-0">
+            <Calendar
+              mode="range"
+              captionLayout="dropdown"
+              formatters={{
+                formatMonthDropdown: (date) =>
+                  date.toLocaleString("default", { month: "long" }),
+              }}
+              disabled={isDayBlocked}
+              onSelect={handleRangeSelect as any}
+              className="[--cell-size:--spacing(10)] md:[--cell-size:--spacing(12)]"
+            />
+          </CardContent>
+        </Card>
 
         <div className="mt-6">
           <h2 className="text-sm font-semibold mb-3">Terms</h2>
@@ -440,9 +476,7 @@ export default function AcademicYearTermsEditView({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => {
-              setSelectedRange(null);
-            }}
+            onClick={() => {}}
           >
             + Add term
           </Button>

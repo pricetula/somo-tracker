@@ -51,7 +51,10 @@ const TERM_COLORS = [
   "#ec4899", // pink
 ];
 
-export default function AcademicYearTermsEditView() {
+export default function AcademicYearTermsEditView({
+  yearId,
+  onExit,
+}: Readonly<AcademicYearTermsEditViewProps>) {
   return (
     <Calendar
       mode="range"

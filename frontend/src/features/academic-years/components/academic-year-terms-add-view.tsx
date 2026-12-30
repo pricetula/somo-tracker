@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import {
-  Form,
   FormControl,
   FormItem,
   FormLabel,
@@ -210,7 +209,6 @@ export default function AcademicYearTermsAddView({
   );
 
   return (
-    <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
         <header className="space-y-1">
           <h1 className="text-2xl font-semibold">Create academic year</h1>
@@ -390,6 +388,5 @@ export default function AcademicYearTermsAddView({
           </Button>
         </div>
       </form>
-    </Form>
   );
 }
